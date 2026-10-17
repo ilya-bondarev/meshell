@@ -15,7 +15,9 @@ import java.util.regex.Pattern;
 
 /** Inline Markdown presentation shared by prose, headings and table cells. */
 final class MarkdownInline {
-    private static final Pattern INLINE=Pattern.compile("\\*\\*(.+?)\\*\\*|__([^_]+)__|`([^`\\n]+)`|~~(.+?)~~|\\[([^]\\n]+)]\\((https?://[^)\\s]+)\\)|(?<!\\*)\\*([^*\\n]+)\\*");
+    private static final Pattern WEB_URL=Pattern.compile("(?i:https?://)[^\\s<>`]+");
+    private static final Pattern INLINE=Pattern.compile("\\*\\*(.+?)\\*\\*|__([^_]+)__|(?<!`)(`+)(?!`)([^\\n]+?)(?<!`)\\3(?!`)|~~(.+?)~~|\\[([^]\\n]+)]\\(|(?<!\\*)\\*([^*\\n]+)\\*|<("+WEB_URL.pattern()+")>|(?<![\\w@])("+WEB_URL.pattern()+")|\\\\([\\\\`*{}_\\[\\]()~])");
+    private static final int MAX_NESTING=16;
 
     static CharSequence render(String source,boolean streaming) {
         if(streaming) {
@@ -28,22 +30,81 @@ final class MarkdownInline {
             if(code%2!=0) source+='`';
             if(bold%2!=0) source+="**";
         }
+        return render(source,streaming,true,0);
+    }
+    private static CharSequence render(String source,boolean streaming,boolean links,int depth) {
+        if(depth>=MAX_NESTING) return source; // Model output must not cause unbounded recursion.
         SpannableStringBuilder result=new SpannableStringBuilder(); Matcher m=INLINE.matcher(source); int from=0;
-        while(m.find()) {
-            result.append(source,from,m.start()); int start=result.length();
-            String value=m.group(1)!=null?m.group(1):m.group(2)!=null?m.group(2):m.group(3)!=null?m.group(3):m.group(4)!=null?m.group(4):m.group(5)!=null?m.group(5):m.group(7);
-            result.append(value); int end=result.length();
-            if(m.group(1)!=null || m.group(2)!=null) result.setSpan(new StyleSpan(Typeface.BOLD),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            else if(m.group(3)!=null) {
+        while(m.find(from)) {
+            result.append(source,from,m.start()); int start=result.length(),next=m.end();
+            if(m.group(4)!=null) {
+                result.append(m.group(4)); int end=result.length();
                 result.setSpan(new TypefaceSpan("monospace"),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 result.setSpan(new RelativeSizeSpan(.9f),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 result.setSpan(new ForegroundColorSpan(Ui.MINT),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 result.setSpan(new BackgroundColorSpan(Ui.PANEL),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            } else if(m.group(4)!=null) result.setSpan(new StrikethroughSpan(),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            else if(m.group(5)!=null) result.setSpan(new URLSpan(m.group(6)),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            else result.setSpan(new StyleSpan(Typeface.ITALIC),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            from=m.end();
+            } else if(m.group(6)!=null) {
+                int end=linkEnd(source,next);
+                String url=source.substring(next,end<0?source.length():end);
+                if(links && WEB_URL.matcher(url).matches()) {
+                    // A partial destination is display-only until its closing parenthesis arrives.
+                    if(end>=0 || streaming) result.append(render(m.group(6),false,false,depth+1));
+                    else result.append(source,m.start(),source.length());
+                    if(end>=0) link(result,start,url);
+                    next=end<0?source.length():end+1;
+                } else if(end>=0) { next=end+1; result.append(source,m.start(),next); }
+                else result.append(m.group());
+            } else if(m.group(8)!=null || m.group(9)!=null) {
+                String url=m.group(8)!=null?m.group(8):m.group(9);
+                int end=m.group(8)!=null?url.length():bareEnd(url);
+                if(links && WEB_URL.matcher(url.substring(0,end)).matches()) {
+                    result.append(url,0,end); link(result,start,url.substring(0,end));
+                    result.append(url,end,url.length());
+                } else result.append(m.group());
+            } else if(m.group(10)!=null) result.append(m.group(10));
+            else {
+                String value=m.group(1)!=null?m.group(1):m.group(2)!=null?m.group(2):m.group(5)!=null?m.group(5):m.group(7);
+                result.append(render(value,streaming && next==source.length(),links,depth+1));
+                if(result.length()>start) {
+                    Object style=m.group(5)!=null?new StrikethroughSpan():new StyleSpan(m.group(7)!=null?Typeface.ITALIC:Typeface.BOLD);
+                    result.setSpan(style,start,result.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+            from=next;
         }
         result.append(source,from,source.length()); return result;
+    }
+    private static void link(SpannableStringBuilder result,int start,String url) {
+        if(result.length()>start) result.setSpan(new URLSpan(url),start,result.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+    private static int linkEnd(String source,int start) {
+        int nesting=0;
+        for(int i=start;i<source.length();i++) {
+            char ch=source.charAt(i);
+            if(Character.isWhitespace(ch) || ch=='<' || ch=='>') return -1;
+            if(ch=='(') nesting++;
+            else if(ch==')') { if(nesting==0) return i; nesting--; }
+        }
+        return -1;
+    }
+    private static int bareEnd(String url) {
+        int round=0,square=0,curly=0;
+        for(int i=0;i<url.length();i++) {
+            switch(url.charAt(i)) {
+                case '(': round++; break; case ')': round--; break;
+                case '[': square++; break; case ']': square--; break;
+                case '{': curly++; break; case '}': curly--; break;
+            }
+        }
+        int end=url.length();
+        while(end>0) {
+            char ch=url.charAt(end-1);
+            if(".,!?;:\"'".indexOf(ch)>=0) end--;
+            else if(ch==')' && round<0) { end--; round++; }
+            else if(ch==']' && square<0) { end--; square++; }
+            else if(ch=='}' && curly<0) { end--; curly++; }
+            else break;
+        }
+        return end;
     }
 }

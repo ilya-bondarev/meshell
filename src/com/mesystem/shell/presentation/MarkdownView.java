@@ -4,6 +4,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Typeface;
+import android.text.method.LinkMovementMethod;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -92,7 +93,7 @@ final class MarkdownView {
             android.widget.TableRow line=new android.widget.TableRow(c);
             for(int col=0;col<columns;col++) {
                 TextView cell=Ui.text(c,"",14,Ui.INK); cell.setText(MarkdownInline.render(col<cells.size()?cells.get(col):"",false));
-                cell.setTextIsSelectable(true); cell.setLinkTextColor(Ui.MINT); Ui.pad(cell,12,10,12,10);
+                selectableLinks(cell); Ui.pad(cell,12,10,12,10);
                 String a=align.get(col); cell.setGravity(android.view.Gravity.TOP|(a.endsWith(":")?(a.startsWith(":")?android.view.Gravity.CENTER_HORIZONTAL:android.view.Gravity.RIGHT):android.view.Gravity.LEFT));
                 if(row==0) cell.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
                 cell.setBackground(Ui.shape(c,row==0?Ui.PANEL2:Ui.PANEL,0,Ui.BORDER));
@@ -101,6 +102,11 @@ final class MarkdownView {
             grid.addView(line);
         }
         scroll.addView(grid); parent.addView(scroll); if(previous>0) scroll.post(() -> scroll.scrollTo(previous,0));
+    }
+    private static void selectableLinks(TextView text) {
+        text.setTextIsSelectable(true);
+        text.setLinkTextColor(Ui.MINT);
+        text.setMovementMethod(LinkMovementMethod.getInstance());
     }
     private static String trimLastNewline(String text) { return text.endsWith("\n")?text.substring(0,text.length()-1):text; }
     private static Rendered create(Context c,String kind,Runnable terminal) {
@@ -125,7 +131,7 @@ final class MarkdownView {
         }
         int size=kind.equals("h1")?25:kind.equals("h2")?22:kind.startsWith("h")?18:16;
         r.textView=kind.startsWith("h")?Ui.bold(c,"",size,Ui.INK):Ui.text(c,"",size,Ui.INK);
-        r.textView.setTextIsSelectable(true); r.textView.setLinkTextColor(Ui.MINT); r.textView.setLineSpacing(Ui.dp(c,5),1);
+        selectableLinks(r.textView); r.textView.setLineSpacing(Ui.dp(c,5),1);
         r.container.addView(r.textView); return r;
     }
 }
