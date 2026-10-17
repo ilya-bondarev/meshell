@@ -4,15 +4,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Typeface;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.BackgroundColorSpan;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.RelativeSizeSpan;
-import android.text.style.StrikethroughSpan;
-import android.text.style.StyleSpan;
-import android.text.style.TypefaceSpan;
-import android.text.style.URLSpan;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -23,7 +14,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class MarkdownView {
-    private static final Pattern INLINE=Pattern.compile("\\*\\*(.+?)\\*\\*|__([^_]+)__|`([^`\\n]+)`|~~(.+?)~~|\\[([^]\\n]+)]\\((https?://[^)\\s]+)\\)|(?<!\\*)\\*([^*\\n]+)\\*");
     private static final Pattern FENCE=Pattern.compile("^ {0,3}(`{3,}|~{3,})(.*)$");
     private static final class Block {
         final String kind,text,language;
@@ -36,35 +26,6 @@ final class MarkdownView {
         boolean tail;
     }
     private static final class State { final List<Rendered> blocks=new ArrayList<>(); }
-    private static CharSequence inline(String source,boolean streaming) {
-        if(streaming) {
-            int code=0,bold=0;
-            for(int i=0;i<source.length();i++) {
-                if(source.charAt(i)=='`') { code++; continue; }
-                if(code%2!=0) continue;
-                if(i+1<source.length() && source.charAt(i)=='*' && source.charAt(i+1)=='*') { bold++; i++; }
-            }
-            if(code%2!=0) source+='`';
-            if(bold%2!=0) source+="**";
-        }
-        SpannableStringBuilder result=new SpannableStringBuilder(); Matcher m=INLINE.matcher(source); int from=0;
-        while(m.find()) {
-            result.append(source,from,m.start()); int start=result.length();
-            String value=m.group(1)!=null?m.group(1):m.group(2)!=null?m.group(2):m.group(3)!=null?m.group(3):m.group(4)!=null?m.group(4):m.group(5)!=null?m.group(5):m.group(7);
-            result.append(value); int end=result.length();
-            if(m.group(1)!=null || m.group(2)!=null) result.setSpan(new StyleSpan(Typeface.BOLD),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            else if(m.group(3)!=null) {
-                result.setSpan(new TypefaceSpan("monospace"),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                result.setSpan(new RelativeSizeSpan(.9f),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                result.setSpan(new ForegroundColorSpan(Ui.MINT),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                result.setSpan(new BackgroundColorSpan(Ui.PANEL),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            } else if(m.group(4)!=null) result.setSpan(new StrikethroughSpan(),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            else if(m.group(5)!=null) result.setSpan(new URLSpan(m.group(6)),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            else result.setSpan(new StyleSpan(Typeface.ITALIC),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            from=m.end();
-        }
-        result.append(source,from,source.length()); return result;
-    }
     private static void flush(List<Block> blocks,StringBuilder prose) {
         String text=prose.toString().trim(); if(!text.isEmpty()) blocks.add(new Block("text",text,"")); prose.setLength(0);
     }
@@ -109,7 +70,7 @@ final class MarkdownView {
                 r.text=block.text; r.language=block.language;
                 r.tail=tail;
                 if(block.kind.equals("table")) table(r.container,block.text);
-                if(r.textView!=null) r.textView.setText(block.kind.equals("code")?trimLastNewline(block.text):inline(block.text,streaming && i==blocks.size()-1));
+                if(r.textView!=null) r.textView.setText(block.kind.equals("code")?trimLastNewline(block.text):MarkdownInline.render(block.text,streaming && i==blocks.size()-1));
                 if(r.label!=null) r.label.setText(block.language.isEmpty()?Language.text(R.string.code):block.language);
             }
         }
@@ -130,7 +91,7 @@ final class MarkdownView {
             if(row==1) continue; List<String> cells=MarkdownTables.cells(rows[row]);
             android.widget.TableRow line=new android.widget.TableRow(c);
             for(int col=0;col<columns;col++) {
-                TextView cell=Ui.text(c,"",14,Ui.INK); cell.setText(inline(col<cells.size()?cells.get(col):"",false));
+                TextView cell=Ui.text(c,"",14,Ui.INK); cell.setText(MarkdownInline.render(col<cells.size()?cells.get(col):"",false));
                 cell.setTextIsSelectable(true); cell.setLinkTextColor(Ui.MINT); Ui.pad(cell,12,10,12,10);
                 String a=align.get(col); cell.setGravity(android.view.Gravity.TOP|(a.endsWith(":")?(a.startsWith(":")?android.view.Gravity.CENTER_HORIZONTAL:android.view.Gravity.RIGHT):android.view.Gravity.LEFT));
                 if(row==0) cell.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
