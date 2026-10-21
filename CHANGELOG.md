@@ -1,5 +1,11 @@
 # Changes
 
+## 0.10.2
+
+- Render nested Markdown links in assistant messages as compact, clickable labels, including headings and tables; preserve text selection and literal code.
+- Make bare HTTP(S) URLs clickable without trailing sentence punctuation; keep unfinished streamed Markdown destinations inactive until complete.
+- Version code 26 replaces a locally built 0.10.1 (25) that predated the 0.10.0 module database and could not start.
+
 ## 0.10.0
 
 - **Module catalogue** in **Modules → Catalogue**: search, categories, popular/top/new sorting, author, permissions, size, downloads, ratings and reviews; one-tap install after a permission prompt, update badges, rating from the app.

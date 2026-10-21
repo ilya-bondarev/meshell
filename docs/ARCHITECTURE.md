@@ -27,6 +27,7 @@ The Java directory groups retain one package. This keeps existing package-privat
 - Device measurements: `TelemetryModule`, [rules](DEVICE_RULES.md).
 - File mutations, secret masking and updater: [environment rules](ENVIRONMENT_RULES.md).
 - Model catalogue and the reported Codex client version: `OpenAiClient`. Settings only triggers the update.
+- Chat Markdown presentation: `MarkdownView` (blocks), `MarkdownInline` (inline spans), `MarkdownTables` (table cells), [rules](MARKDOWN_RULES.md).
 
 Views call owner contracts instead of reading another module's database. Store migrations remain with their store. Presentation can format or lay out values; quota thresholds and measurement conversions are not view rules.
 
