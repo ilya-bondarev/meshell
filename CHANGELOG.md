@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.10.3
 
 - Prefer native Responses compaction with complete canonical-window retention; replace fixed small text chunks with token-budget batches and checkpoint each successful prefix.
 - Reduce repeated tool-result context using explicit head/tail excerpts, preserve original evidence, and add read-only `read_tool_result` retrieval instead of command replay.
