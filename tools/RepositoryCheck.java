@@ -44,6 +44,9 @@ public final class RepositoryCheck {
                 if(relative.startsWith("src/services/") && Pattern.compile("import (android|com\\.mesystem)").matcher(text).find()) fail("Domain platform dependency: "+relative);
                 if(!relative.contains("/persistence/") && Pattern.compile("rawQuery\\(|execSQL\\(|get(?:Readable|Writable)Database\\(").matcher(text).find()) fail("Storage outside persistence: "+relative);
                 if(relative.contains("/presentation/") && Pattern.compile("100-used|left<=|optInt\\(\"enabled\"\\).*>=|1073741824|optDouble\\(\"(?:rx|tx)_per_second\".*?/1024").matcher(text).find()) fail("Rule in rendering: "+relative);
+                if(relative.endsWith("/CompactContext.java") && Pattern.compile("import android\\.|Language\\.text|SharedPreferences|HttpsURLConnection").matcher(text).find()) fail("Compaction policy depends on platform/transport: "+relative);
+                if(relative.contains("/presentation/") && Pattern.compile("(?:CompactContext\\.(?:run|live|needsCompaction|needsLive|cutoff)|ContextBudget\\.(?:history|projectWire|estimate))\\s*\\(").matcher(text).find()) fail("Context rule in rendering: "+relative);
+                if(!relative.endsWith("/ContextBudget.java") && (text.contains("\"_context_window\"") || text.contains("\"_context_model\""))) fail("Context checkpoint schema outside its owner: "+relative);
                 if(text.contains("setTooltipText(")) fail("Tooltip: "+relative);
                 if(Pattern.compile("static final .*Language\\.text").matcher(text).find()) fail("Locale-dependent constant: "+relative);
             }

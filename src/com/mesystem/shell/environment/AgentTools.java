@@ -27,6 +27,7 @@ final class AgentTools {
         "run_shell executes Android sh locally on the phone as uid 2000 (ADB shell), not root or a desktop computer. Each call has its own cwd; the user terminal has a separate PTY. Results include output, exit_code and timeout status. "+
         "MeShell source: /data/local/tmp/meshell/home/source. HOME: /data/local/tmp/meshell/home. Shared files: /sdcard/MeShell. Tool availability is reported by the environment tools. "+
         "read_file reads UTF-8 line ranges; write_file atomically replaces a text file; replace_text replaces exactly one matching fragment; list_dir lists a directory. "+
+        "Tool outputs in context can be excerpts. read_tool_result reads original saved output or arguments by message_id and action_index in this chat, without executing anything; omit action_index to list recent saved actions. Re-read needed evidence rather than re-run modifying or paid tools. "+
         "device_ui returns the Android UI tree and coordinates; device_screenshot returns a screenshot. Android input/am/cmd commands are available through run_shell. usb_devices reports attached USB devices and permissions; usb_transfer performs control or bulk transfers. "+
         "vault_list returns secret aliases and types, not values. env_secrets maps CLI environment variable names to vault aliases. Secret generation and file import keep secret values in the vault. "+
         "module_list lists modules, actions and parameters; module_run executes an enabled action. module_install and module_manage configure modules. module_catalog searches the community catalogue; the user installs from Modules → Catalogue. "+
@@ -50,6 +51,12 @@ final class AgentTools {
             .put("env_secrets",new JSONObject().put("type","object").put("description","ENV names mapped to string-secret aliases in the vault").put("additionalProperties",new JSONObject().put("type","string"))),"command");
         tool(tools,"read_file","Read UTF-8 file lines.",new JSONObject().put("path",field("string","Absolute path"))
             .put("start_line",field("integer","Starts at 1")) .put("line_count",field("integer","Up to 1000 lines")),"path");
+        tool(tools,"read_tool_result","Read saved tool evidence in this chat without re-execution. Omit action_index for a recent catalogue.",new JSONObject()
+            .put("message_id",field("integer","Message ID from context; current response ID is in instructions"))
+            .put("action_index",field("integer","Zero-based saved action index"))
+            .put("part",field("string","output (default) or arguments"))
+            .put("start_char",field("integer","UTF-16 character offset, default 0"))
+            .put("char_count",field("integer","1.."+ContextBudget.RESULT_PAGE_CHARS+"; default "+ContextBudget.RESULT_PAGE_DEFAULT)),"message_id");
         tool(tools,"write_file","Atomically create/replace a text file, creating parent directories.",new JSONObject()
             .put("path",field("string","Absolute path")) .put("content",field("string","Complete UTF-8 content")),"path","content");
         tool(tools,"replace_text","Replace exactly one matching fragment. Ambiguous matches fail.",new JSONObject()

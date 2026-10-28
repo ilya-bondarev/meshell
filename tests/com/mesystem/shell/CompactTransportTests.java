@@ -1,0 +1,201 @@
+package com.mesystem.shell;
+
+import android.content.Context;
+import java.io.*;
+import java.net.*;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.util.*;
+import java.util.concurrent.*;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.*;
+
+/** Every HTTPS URL is intercepted in this test process. No socket or real account is used. */
+final class CompactTransportTests {
+    private static int checks;
+    private static void check(boolean ok,String label) { if(!ok) throw new AssertionError(label); checks++; }
+    private static final Queue<Reply> replies=new ArrayDeque<>();
+    private static final List<Connection> requests=new ArrayList<>();
+    private static final class Reply {
+        final String path,body; final int status;
+        Reply(String path,int status,String body) { this.path=path; this.status=status; this.body=body; }
+    }
+    private static final class Connection extends HttpsURLConnection {
+        final Reply reply; final ByteArrayOutputStream sent=new ByteArrayOutputStream();
+        final CountDownLatch disconnected=new CountDownLatch(1);
+        Connection(URL url,Reply reply) { super(url); this.reply=reply; }
+        public void disconnect() { disconnected.countDown(); }
+        public boolean usingProxy() { return false; }
+        public void connect() { }
+        public String getCipherSuite() { return "offline"; }
+        public Certificate[] getLocalCertificates() { return null; }
+        public Certificate[] getServerCertificates() { return null; }
+        public OutputStream getOutputStream() { return sent; }
+        public int getResponseCode() { return reply.status; }
+        public InputStream getInputStream() { return new ByteArrayInputStream(reply.body.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+        public InputStream getErrorStream() { return getInputStream(); }
+        JSONObject body() throws Exception { return new JSONObject(new String(sent.toByteArray(),java.nio.charset.StandardCharsets.UTF_8)); }
+    }
+    private static String repeat(String value,int count) { StringBuilder text=new StringBuilder(); for(int i=0;i<count;i++) text.append(value); return text.toString(); }
+    private static ChatStore.Message conversation(ChatStore db,long thread) throws Exception {
+        for(int i=0;i<6;i++) {
+            List<ChatStore.Message> pair=db.addTurn(thread,"turn-"+i+repeat("u",13000),"[]");
+            pair.get(1).text=repeat("a",13000); pair.get(1).state="complete"; db.save(pair.get(1));
+        }
+        return db.addTurn(thread,"Current goal: preserve decisions, do not replay tools.","[]").get(1);
+    }
+    @SuppressWarnings("unchecked")
+    private static void respond(ChatEngine engine,ChatStore.Message answer,AgentConfig config) throws Exception {
+        java.lang.reflect.Field field=ChatEngine.class.getDeclaredField("executing"); field.setAccessible(true);
+        ThreadLocal<AgentTask> executing=(ThreadLocal<AgentTask>)field.get(engine);
+        executing.set(new AgentTask(answer,config,new OpenAiClient.Cancel(),"offline fixture"));
+        java.lang.reflect.Method respond=ChatEngine.class.getDeclaredMethod("respond",ChatStore.Message.class,AgentConfig.class,OpenAiClient.Cancel.class); respond.setAccessible(true);
+        try { respond.invoke(engine,answer,config,executing.get().token); } finally { executing.remove(); }
+    }
+    static int run(Context isolated,ChatEngine engine,ChatStore db) throws Exception {
+        URL.setURLStreamHandlerFactory(protocol -> !"https".equals(protocol)?null:new URLStreamHandler() {
+            protected URLConnection openConnection(URL url) throws IOException {
+                Reply reply=replies.poll();
+                if(reply==null || !url.getPath().equals(reply.path)) throw new IOException("Unscheduled HTTPS request denied: "+url.getPath());
+                Connection connection=new Connection(url,reply); requests.add(connection); return connection;
+            }
+        });
+        Class.forName("android.security.keystore2.AndroidKeyStoreProvider").getMethod("install").invoke(null);
+        String alias="meshell-offline-compact-test-"+android.os.Process.myPid();
+        SecretStore store=new SecretStore(isolated,"offline-compact-test",alias);
+        try {
+            store.save(new JSONObject().put("access_token","offline-access-fixture").put("refresh_token","offline-refresh-fixture")
+                .put("account_id","offline-account-fixture").put("expires",System.currentTimeMillis()/1000+3600));
+            OpenAiClient client=new OpenAiClient(store); int[] usage={0}; StringBuilder text=new StringBuilder();
+            OpenAiClient.Output sink=new OpenAiClient.Output() {
+                public void delta(String value) { text.append(value); }
+                public void completed(String model,int tokens) { usage[0]+=tokens; }
+            };
+            JSONArray window=new JSONArray().put(ContextBudget.message("user","retained constraint"))
+                .put(new JSONObject().put("type","compaction").put("encrypted_content","opaque-offline-fixture"));
+            String response=new JSONObject().put("output",window).put("usage",new JSONObject().put("total_tokens",73)).toString();
+            replies.add(new Reply("/backend-api/codex/responses/compact",200,response));
+            JSONArray result=client.compact("model-test",new JSONArray().put(ContextBudget.message("user","goal")),"checkpoint rules",new OpenAiClient.Cancel(),sink);
+            Connection first=requests.get(0);
+            check(result.toString().equals(window.toString()) && usage[0]==73,"HTTP native canonical result and usage");
+            check(first.getRequestMethod().equals("POST") && first.getRequestProperty("Accept").equals("application/json"),"native nonstream JSON protocol");
+            check(first.body().length()==3 && !first.body().has("reasoning") && !first.body().has("store"),"Codex native request schema");
+            check(first.disconnected.getCount()==0 && first.getReadTimeout()==90000,"native timeout configured and connection closed");
+            int before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses/compact",401,"{\"error\":{\"message\":\"expired\"}}"));
+            replies.add(new Reply("/oauth/token",200,"{\"access_token\":\"offline-renewed-fixture\",\"expires_in\":3600}"));
+            replies.add(new Reply("/backend-api/codex/responses/compact",200,response));
+            client.compact("model-test",new JSONArray(),"rules",new OpenAiClient.Cancel(),sink);
+            check(requests.size()==before+3 && store.load().getString("access_token").equals("offline-renewed-fixture"),"401 refreshes credentials exactly once");
+            check(requests.get(requests.size()-1).getRequestProperty("Authorization").equals("Bearer offline-renewed-fixture"),"retry uses refreshed credential");
+            before=requests.size(); replies.add(new Reply("/backend-api/codex/responses/compact",429,"{\"error\":{\"code\":\"rate_limit_exceeded\",\"message\":\"quota\"}}"));
+            boolean quota=false; try { client.compact("model-test",new JSONArray(),"rules",new OpenAiClient.Cancel(),sink); }
+            catch(OpenAiClient.HttpFailure e) { quota=e.status==429 && e.code.equals("rate_limit_exceeded"); }
+            check(quota && requests.size()==before+1,"429 not retried or classified unsupported");
+            before=requests.size(); replies.add(new Reply("/backend-api/codex/responses/compact",404,"{\"error\":{\"message\":\"unsupported\"}}"));
+            int unsupported=0;
+            for(int i=0;i<2;i++) try { client.compact("unsupported-model",new JSONArray(),"rules",new OpenAiClient.Cancel(),sink); }
+            catch(CompactContext.Unsupported e) { unsupported++; }
+            check(unsupported==2 && requests.size()==before+1,"unsupported capability cached per model for session");
+            JSONObject assistant=ContextBudget.message("assistant","working checkpoint").put("type","message");
+            JSONObject completed=new JSONObject().put("type","response.completed").put("response",new JSONObject().put("model","model-test")
+                .put("output",new JSONArray().put(assistant)).put("usage",new JSONObject().put("total_tokens",11)));
+            replies.add(new Reply("/backend-api/codex/responses",200,"data: "+completed+"\n\n"));
+            client.summarize("model-test","low",new JSONArray().put(ContextBudget.message("user","source")),"summary rules",new OpenAiClient.Cancel(),sink);
+            JSONObject fallback=requests.get(requests.size()-1).body();
+            check(fallback.getJSONObject("reasoning").getString("effort").equals("low") && !fallback.has("tools") && !fallback.getBoolean("store"),"fallback low effort with tools disabled and no server storage");
+            check(text.toString().equals("working checkpoint") && usage[0]==157,"fallback completion output and native usage counted");
+            OpenAiClient.Cancel stopped=new OpenAiClient.Cancel(); stopped.stop(); before=requests.size();
+            boolean cancelled=false; try { client.compact("model-test",new JSONArray(),"rules",stopped,sink); } catch(IOException e) { cancelled=true; }
+            check(cancelled && requests.size()==before,"cancelled request never opens transport");
+            java.lang.reflect.Method deadline=OpenAiClient.class.getDeclaredMethod("deadline",HttpsURLConnection.class,int.class); deadline.setAccessible(true);
+            Connection stalled=new Connection(new URL("https://offline.invalid"),new Reply("",200,""));
+            deadline.invoke(null,stalled,20);
+            check(stalled.disconnected.await(2,TimeUnit.SECONDS),"hard deadline disconnects stalled request");
+            Connection finished=new Connection(new URL("https://offline.invalid"),new Reply("",200,""));
+            ScheduledFuture<?> timer=(ScheduledFuture<?>)deadline.invoke(null,finished,100);
+            java.lang.reflect.Method clear=OpenAiClient.class.getDeclaredMethod("clearDeadline",ScheduledFuture.class); clear.setAccessible(true); clear.invoke(null,timer);
+            check(!finished.disconnected.await(150,TimeUnit.MILLISECONDS),"completed deadline cannot cancel next request");
+            java.lang.reflect.Field clientField=ChatEngine.class.getDeclaredField("client"); clientField.setAccessible(true); clientField.set(engine,client);
+            String sse="data: "+completed+"\n\n";
+            AgentConfig config=new AgentConfig("offline","model-test","high",64000,false,"");
+            long thread=db.create(); ChatStore.Message answer=conversation(db,thread);
+            int sourceCount=db.messages(thread).size(); before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses/compact",200,response));
+            replies.add(new Reply("/backend-api/codex/responses",200,sse));
+            respond(engine,answer,config);
+            JSONObject persisted=new JSONObject(isolated.getSharedPreferences("chat-ui",Context.MODE_PRIVATE).getString("compact-"+thread,"{}"));
+            check(answer.state.equals("complete") && requests.size()==before+2 && persisted.has("window"),"engine compacts history then completes answer");
+            check(db.messages(thread).size()==sourceCount && db.messages(thread).get(0).text.contains("turn-0"),"engine compaction preserves source DB history");
+            JSONObject sent=requests.get(requests.size()-1).body();
+            check(sent.getJSONArray("input").toString().contains("opaque-offline-fixture") && !sent.getJSONArray("input").toString().contains("turn-0"),"engine chains canonical checkpoint instead of old source");
+            check(sent.getJSONArray("input").toString().contains("turn-5") && sent.getJSONArray("input").toString().contains("Current goal"),"engine keeps latest two user turns outside checkpoint");
+            long failureThread=db.create(); ChatStore.Message failureAnswer=conversation(db,failureThread); before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses/compact",429,"{\"error\":{\"code\":\"rate_limit_exceeded\",\"message\":\"quota\"}}"));
+            replies.add(new Reply("/backend-api/codex/responses",200,sse));
+            respond(engine,failureAnswer,config);
+            check(failureAnswer.state.equals("complete") && requests.size()==before+2,"AutoCompact failure can continue when all original context fits");
+            check(requests.get(requests.size()-1).body().getJSONArray("input").toString().contains("turn-0") && !isolated.getSharedPreferences("chat-ui",Context.MODE_PRIVATE).contains("compact-"+failureThread),"AutoCompact failure never hides old context or commits bogus checkpoint");
+            long liveThread=db.create(); ChatStore.Message liveAnswer=db.addTurn(liveThread,"Continue the existing task, verify unknown outcomes.","[]").get(1);
+            JSONArray raw=new JSONArray(); String largeOutput=repeat("v",30000);
+            for(int i=0;i<10;i++) {
+                raw.put(new JSONObject().put("type","function_call").put("call_id","engine-call-"+i).put("name","run_shell").put("arguments","{}"));
+                raw.put(new JSONObject().put("type","function_call_output").put("call_id","engine-call-"+i).put("output",largeOutput));
+            }
+            liveAnswer.wire=raw.toString(); db.save(liveAnswer); before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses/compact",200,response));
+            replies.add(new Reply("/backend-api/codex/responses",200,sse));
+            respond(engine,liveAnswer,new AgentConfig("offline","model-test","high",16000,false,""));
+            check(liveAnswer.state.equals("complete") && requests.size()==before+2,"engine compacts active tool chain, not just old turns");
+            JSONArray savedJournal=new JSONArray(db.messages(liveThread).get(1).wire);
+            check(savedJournal.getJSONObject(1).getString("output").equals(largeOutput) && savedJournal.toString().contains("_context_window"),"active checkpoint durable with original raw tool outputs");
+            check(!requests.get(requests.size()-1).body().getJSONArray("input").toString().contains("_context_window"),"private journal metadata not sent by engine");
+            long overflowThread=db.create(); ChatStore.Message overflow=conversation(db,overflowThread); before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses/compact",429,"{\"error\":{\"message\":\"quota\"}}"));
+            respond(engine,overflow,new AgentConfig("offline","model-test","high",40000,false,""));
+            check(overflow.state.equals("error") && requests.size()==before+1,"AutoCompact failure stops rather than silently discard decisions when original cannot fit");
+            check(db.messages(overflowThread).get(0).text.contains("turn-0"),"failed overflow leaves original history intact");
+            long evidenceThread=db.create(); List<ChatStore.Message> evidencePair=db.addTurn(evidenceThread,"Earlier task","[]");
+            ChatStore.Message evidence=evidencePair.get(1); String originalEvidence=repeat("z",5000)+"verified-middle-evidence"+repeat("q",5000);
+            evidence.actions=new JSONArray().put(new JSONObject().put("name","write_file").put("arguments","{path:/original}").put("output",originalEvidence).put("state","done")).toString(); evidence.state="complete"; db.save(evidence);
+            ChatStore.Message reader=db.addTurn(evidenceThread,"Inspect the earlier result without repeating the command.","[]").get(1);
+            JSONObject readArgs=new JSONObject().put("message_id",evidence.id).put("action_index",0).put("start_char",5000).put("char_count",24);
+            JSONObject readCall=new JSONObject().put("type","function_call").put("name","read_tool_result").put("call_id","read-evidence").put("arguments",readArgs.toString());
+            JSONObject readCompletion=new JSONObject().put("type","response.completed").put("response",new JSONObject().put("output",new JSONArray().put(readCall)));
+            before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses",200,"data: "+readCompletion+"\n\n"));
+            replies.add(new Reply("/backend-api/codex/responses",200,sse));
+            respond(engine,reader,new AgentConfig("offline","model-test","high",64000,true,""));
+            check(reader.state.equals("complete") && requests.size()==before+2,"engine retrieves evidence through tool protocol without rerunning original tool");
+            JSONObject fetched=new JSONObject(new JSONArray(reader.actions).getJSONObject(0).getString("output"));
+            check(fetched.getString("output").equals(originalEvidence.substring(5000,5024)) && fetched.getLong("message_id")==evidence.id,"middle of stored output returned exactly");
+            check(db.messages(evidenceThread).get(1).actions.equals(evidence.actions),"read-only evidence fetch leaves original journal unchanged");
+            java.lang.reflect.Method scopedRead=ChatEngine.class.getDeclaredMethod("readToolResult",long.class,JSONObject.class); scopedRead.setAccessible(true);
+            boolean denied=false; try { scopedRead.invoke(engine,liveThread,readArgs); } catch(java.lang.reflect.InvocationTargetException e) { denied=e.getCause() instanceof IllegalArgumentException; }
+            check(denied,"saved evidence cannot cross chat boundaries");
+            long onceThread=db.create(); ChatStore.Message once=conversation(db,onceThread);
+            JSONObject inspectCall=new JSONObject().put("type","function_call").put("name","read_tool_result").put("call_id","inspect-once")
+                .put("arguments",new JSONObject().put("message_id",once.id).toString());
+            JSONObject inspectStep=new JSONObject().put("type","response.completed").put("response",new JSONObject().put("output",new JSONArray().put(inspectCall)));
+            before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses/compact",429,"{\"error\":{\"message\":\"quota\"}}"));
+            replies.add(new Reply("/backend-api/codex/responses",200,"data: "+inspectStep+"\n\n"));
+            replies.add(new Reply("/backend-api/codex/responses",200,sse));
+            respond(engine,once,new AgentConfig("offline","model-test","high",64000,true,""));
+            check(once.state.equals("complete") && requests.size()==before+3,"AutoCompact failure is not retried between later tool steps when full context still fits");
+            long growingThread=db.create(); ChatStore.Message growing=conversation(db,growingThread);
+            inspectCall=new JSONObject(inspectCall.toString()).put("call_id","inspect-growing").put("arguments",new JSONObject().put("message_id",growing.id).toString());
+            JSONObject lengthy=ContextBudget.message("assistant",repeat("context",6000)).put("type","message");
+            JSONObject growingStep=new JSONObject().put("type","response.completed").put("response",new JSONObject().put("output",new JSONArray().put(lengthy).put(inspectCall)));
+            before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses/compact",429,"{\"error\":{\"message\":\"quota\"}}"));
+            replies.add(new Reply("/backend-api/codex/responses",200,"data: "+growingStep+"\n\n"));
+            respond(engine,growing,new AgentConfig("offline","model-test","high",64000,true,""));
+            check(growing.state.equals("error") && requests.size()==before+2 && !new JSONArray(growing.actions).getJSONObject(0).optString("output").isEmpty(),"context growth after failed compaction stops without trimming or replay and keeps the completed tool result");
+            check(replies.isEmpty(),"all protocol fixtures consumed without any live HTTPS request");
+        } finally {
+            store.clear(); KeyStore keys=KeyStore.getInstance("AndroidKeyStore"); keys.load(null); if(keys.containsAlias(alias)) keys.deleteEntry(alias);
+        }
+        System.out.println("COMPACT_TRANSPORT_TESTS_OK "+checks); return checks;
+    }
+}

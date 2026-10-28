@@ -57,7 +57,9 @@ final class OpenAiClient {
     }
     static final class HttpFailure extends IOException {
         final int status;
-        HttpFailure(int status,String message) { super(message); this.status=status; }
+        final String code;
+        HttpFailure(int status,String message) { this(status,"",message); }
+        HttpFailure(int status,String code,String message) { super(message); this.status=status; this.code=code; }
     }
     static final class DeviceCode {
         final String id,code; final int interval;
@@ -77,7 +79,7 @@ final class OpenAiClient {
         HttpsURLConnection conn=(HttpsURLConnection)new URL(url).openConnection();
         cancel.attach(conn);
         try {
-        conn.setConnectTimeout(15000); conn.setReadTimeout(url.endsWith("/responses")?180000:20000);
+        conn.setConnectTimeout(15000); conn.setReadTimeout(url.endsWith("/responses/compact")?COMPACT_TIMEOUT_MILLIS:url.endsWith("/responses")?180000:20000);
         conn.setInstanceFollowRedirects(false); conn.setUseCaches(false); conn.setRequestMethod(method);
         conn.setRequestProperty("User-Agent","MeShell/0.4.0 (Android)");
         conn.setRequestProperty("Accept",url.endsWith("/responses")?"text/event-stream":"application/json");
@@ -91,12 +93,15 @@ final class OpenAiClient {
         if(body!=null) {
             conn.setDoOutput(true); conn.setRequestProperty("Content-Type",contentType);
             conn.setFixedLengthStreamingMode(body.length);
-            try(java.io.OutputStream out=conn.getOutputStream()) { out.write(body); }
         }
             return conn;
         } catch(Exception error) {
             cancel.detach(conn); conn.disconnect(); throw error;
         }
+    }
+    private static void send(HttpsURLConnection conn,byte[] body) throws Exception {
+        // Caller attaches the deadline before the first socket I/O, including uploads.
+        if(body!=null) try(java.io.OutputStream out=conn.getOutputStream()) { out.write(body); }
     }
     private static String read(InputStream input,int limit) throws Exception {
         if(input==null) return "";
@@ -109,28 +114,44 @@ final class OpenAiClient {
             return new String(out.toByteArray(),StandardCharsets.UTF_8);
         }
     }
+    private static final int COMPACT_TIMEOUT_MILLIS=90000;
+    private static final java.util.concurrent.ScheduledThreadPoolExecutor deadlines=requestDeadlines();
+    private static java.util.concurrent.ScheduledThreadPoolExecutor requestDeadlines() {
+        java.util.concurrent.ScheduledThreadPoolExecutor executor=new java.util.concurrent.ScheduledThreadPoolExecutor(1,r -> {
+            Thread thread=new Thread(r,"meshell-request-deadline"); thread.setDaemon(true); return thread;
+        });
+        executor.setRemoveOnCancelPolicy(true); return executor;
+    }
+    private static java.util.concurrent.ScheduledFuture<?> deadline(HttpsURLConnection conn,int millis) {
+        return millis<=0?null:deadlines.schedule(conn::disconnect,millis,java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+    private static void clearDeadline(java.util.concurrent.ScheduledFuture<?> future) { if(future!=null) future.cancel(false); }
     private static HttpFailure rejected(HttpsURLConnection conn) throws Exception {
-        int status=conn.getResponseCode(); String detail="";
+        int status=conn.getResponseCode(); String detail="",code="";
         String raw=read(conn.getErrorStream(),65536);
         try {
             JSONObject body=new JSONObject(raw); JSONObject error=body.optJSONObject("error");
             detail=error!=null?error.optString("message"):body.optString("error_description",body.optString("detail",""));
+            if(error!=null) code=error.optString("code");
         } catch(Exception ignored) { }
         if(detail.length()>350) detail=detail.substring(0,350);
         String hint=status==401?Language.text(R.string.sign_in_expired_reconnect_chatgpt):
             status==429?Language.text(R.string.quota_exhausted_or_too_many_requests_try_later):
             status==403?Language.text(R.string.openai_denied_access_check_vpn_and_codex_subscription_access):
             status>=500?Language.text(R.string.openai_temporarily_unavailable_retry):Language.text(R.string.openai_returned_an_error);
-        return new HttpFailure(status,hint+" (HTTP "+status+")"+(detail.isEmpty()?"":"\n"+detail));
+        return new HttpFailure(status,code,hint+" (HTTP "+status+")"+(detail.isEmpty()?"":"\n"+detail));
     }
     private static JSONObject json(String url,String method,String body,String type,JSONObject auth,Cancel cancel) throws Exception {
-        HttpsURLConnection conn=null;
+        HttpsURLConnection conn=null; java.util.concurrent.ScheduledFuture<?> timer=null;
         try {
-            conn=open(url,method,body==null?null:body.getBytes(StandardCharsets.UTF_8),type,auth,cancel);
+            byte[] encoded=body==null?null:body.getBytes(StandardCharsets.UTF_8);
+            conn=open(url,method,encoded,type,auth,cancel);
+            if(url.endsWith("/responses/compact")) timer=deadline(conn,COMPACT_TIMEOUT_MILLIS);
+            send(conn,encoded);
             int code=conn.getResponseCode();
             if(code<200 || code>=300) throw rejected(conn);
             return new JSONObject(read(conn.getInputStream(),2*1024*1024));
-        } finally { if(conn!=null) { cancel.detach(conn); conn.disconnect(); } }
+        } finally { clearDeadline(timer); if(conn!=null) { cancel.detach(conn); conn.disconnect(); } }
     }
     static DeviceCode deviceCode(Cancel cancel) throws Exception {
         return new DeviceCode(json(AUTH+"/api/accounts/deviceauth/usercode","POST",
@@ -218,7 +239,38 @@ final class OpenAiClient {
         }
         throw new IOException(Language.text(R.string.sign_in_expired));
     }
+    private final java.util.Set<String> compactUnsupported=java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    static JSONObject compactRequest(String model,JSONArray input,String instructions) throws Exception {
+        return new JSONObject().put("model",model).put("input",input).put("instructions",instructions);
+    }
+    static boolean unsupportedCompaction(HttpFailure error) {
+        return error.status==404 || error.status==405 || error.status==501 || (error.status==400 &&
+            ("unsupported_model".equals(error.code) || "model_not_supported".equals(error.code) || "unsupported_endpoint".equals(error.code)));
+    }
+    JSONArray compact(String model,JSONArray input,String instructions,Cancel cancel,Output output) throws Exception {
+        if(compactUnsupported.contains(model)) throw new CompactContext.Unsupported("Native compaction unavailable for this model.");
+        for(int attempt=0;attempt<2;attempt++) {
+            cancel.check();
+            try {
+                JSONObject result=json(BACKEND+"/responses/compact","POST",compactRequest(model,input,instructions).toString(),"application/json",credential(cancel,attempt>0),cancel);
+                cancel.check(); JSONObject usage=result.optJSONObject("usage");
+                output.completed(result.optString("model",model),usage==null?0:usage.optInt("total_tokens"));
+                return result.getJSONArray("output");
+            } catch(HttpFailure error) {
+                if(error.status==401 && attempt==0) continue;
+                if(unsupportedCompaction(error)) { compactUnsupported.add(model); throw new CompactContext.Unsupported(error.getMessage()); }
+                throw error;
+            }
+        }
+        throw new IOException(Language.text(R.string.sign_in_expired));
+    }
+    JSONObject summarize(String model,String effort,JSONArray input,String instructions,Cancel cancel,Output output) throws Exception {
+        return stream(model,effort,input,new JSONArray(),instructions,cancel,output,COMPACT_TIMEOUT_MILLIS);
+    }
     JSONObject stream(String model,String effort,JSONArray messages,JSONArray tools,String instructions,Cancel cancel,Output output) throws Exception {
+        return stream(model,effort,messages,tools,instructions,cancel,output,0);
+    }
+    private JSONObject stream(String model,String effort,JSONArray messages,JSONArray tools,String instructions,Cancel cancel,Output output,int deadlineMillis) throws Exception {
         String endpoint=BACKEND+"/responses";
         JSONObject request=new JSONObject().put("model",model).put("stream",true).put("store",false)
             .put("instructions",instructions).put("input",messages).put("reasoning",new JSONObject().put("effort",effort))
@@ -226,10 +278,13 @@ final class OpenAiClient {
         if(tools!=null && tools.length()>0) request.put("tools",tools).put("parallel_tool_calls",false);
         final JSONObject[] completed={null};
         for(int attempt=0;attempt<2;attempt++) {
-            HttpsURLConnection conn=null;
+            HttpsURLConnection conn=null; java.util.concurrent.ScheduledFuture<?> timer=null;
             try {
                 JSONObject auth=credential(cancel,attempt>0);
-                conn=open(endpoint,"POST",request.toString().getBytes(StandardCharsets.UTF_8),"application/json",auth,cancel);
+                byte[] encoded=request.toString().getBytes(StandardCharsets.UTF_8);
+                conn=open(endpoint,"POST",encoded,"application/json",auth,cancel);
+                timer=deadline(conn,deadlineMillis);
+                send(conn,encoded);
                 if(conn.getResponseCode()==401 && attempt==0) continue;
                 if(conn.getResponseCode()!=200) throw rejected(conn);
                 final StringBuilder text=new StringBuilder();
@@ -281,7 +336,7 @@ final class OpenAiClient {
                 });
                 if(completed[0]==null) throw new IOException(Language.text(R.string.stream_ended_without_completion_confirmation));
                 return completed[0];
-            } finally { if(conn!=null) { cancel.detach(conn); conn.disconnect(); } }
+            } finally { clearDeadline(timer); if(conn!=null) { cancel.detach(conn); conn.disconnect(); } }
         }
         throw new IOException(Language.text(R.string.sign_in_expired_reconnect_chatgpt));
     }

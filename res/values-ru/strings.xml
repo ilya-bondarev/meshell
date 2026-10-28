@@ -99,18 +99,12 @@
     <string name="compacting_context" formatted="false">"Compact: сжимаю контекст…"</string>
     <string name="context_compacted_history_and_attachments_kept" formatted="false">"Контекст сжат. Полная история и вложения сохранены."</string>
     <string name="compaction_failed" formatted="false">"Сжатие не завершено: "</string>
-    <string name="previous_context_kept" formatted="false">". Предыдущий контекст сохранён."</string>
-    <string name="compaction_requires_at_least_8192_context_tokens" formatted="false">"Для сжатия нужен бюджет контекста не менее 8192 токенов."</string>
+    <string name="previous_context_kept" formatted="false">". Завершённые checkpoint и исходная история сохранены."</string>
     <string name="compaction_part" formatted="false">"Compact: часть "</string>
-    <string name="update_the_working_summary_preserving_important_facts_from_t" formatted="false">"Обнови рабочую сводку, сохрани важное из предыдущей.\n[Предыдущая сводка]\n"</string>
-    <string name="next_history_fragment" formatted="false">"\n[Следующий фрагмент истории]\n"</string>
-    <string name="summary_exceeds_the_budget_increase_context_original_history" formatted="false">"Сводка не помещается в бюджет. Увеличь контекст; исходная история не изменена."</string>
-    <string name="empty_or_oversized_summary_previous_context_kept" formatted="false">"Модель вернула пустую или слишком большую сводку; старый контекст сохранён."</string>
     <string name="cannot_save_summary" formatted="false">"Не удалось сохранить сводку"</string>
     <string name="responding_step" formatted="false">"Отвечает… · шаг "</string>
     <string name="tools_are_disabled_for_this_task_this_call_was_not_executed" formatted="false">"Инструменты отключены в настройках этой задачи. Вызов не выполнялся."</string>
     <string name="after_connection_loss_check_the_actual_state" formatted="false">"При потере соединения фактическое состояние нужно проверить"</string>
-    <string name="output_truncated_use_read_file_ranges" formatted="false">"\n[Вывод сокращён для модели и экрана; используй диапазоны read_file]"</string>
     <string name="response_stopped" formatted="false">"Ответ остановлен"</string>
     <string name="execution_interrupted_outcome_unconfirmed_the_action_may_hav" formatted="false">"Выполнение прервано; результат не подтверждён. Действие могло выполниться — сначала проверить фактическое состояние."</string>
     <string name="check_and_continue" formatted="false">"Проверить и продолжить"</string>
@@ -687,4 +681,5 @@
     <string name="share" formatted="false">"Поделиться"</string>
     <plurals name="module_count"><item quantity="one">модуль</item><item quantity="few">модуля</item><item quantity="many">модулей</item><item quantity="other">модуля</item></plurals>
     <plurals name="rating_count"><item quantity="one">оценка</item><item quantity="few">оценки</item><item quantity="many">оценок</item><item quantity="other">оценки</item></plurals>
+    <string name="autocompact_unavailable_original_context" formatted="false">"AutoCompact недоступен; продолжаем с исходным контекстом: "</string>
 </resources>

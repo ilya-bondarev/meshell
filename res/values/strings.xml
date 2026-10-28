@@ -99,18 +99,12 @@
     <string name="compacting_context" formatted="false">"Compacting context…"</string>
     <string name="context_compacted_history_and_attachments_kept" formatted="false">"Context compacted. History and attachments kept."</string>
     <string name="compaction_failed" formatted="false">"Compaction failed: "</string>
-    <string name="previous_context_kept" formatted="false">". Previous context kept."</string>
-    <string name="compaction_requires_at_least_8192_context_tokens" formatted="false">"Compaction requires at least 8192 context tokens."</string>
+    <string name="previous_context_kept" formatted="false">". Completed checkpoints and original history kept."</string>
     <string name="compaction_part" formatted="false">"Compaction: part "</string>
-    <string name="update_the_working_summary_preserving_important_facts_from_t" formatted="false">"Update the working summary, preserving important facts from the previous summary.\n[Previous summary]\n"</string>
-    <string name="next_history_fragment" formatted="false">"\n[Next history fragment]\n"</string>
-    <string name="summary_exceeds_the_budget_increase_context_original_history" formatted="false">"Summary exceeds the budget. Increase context; original history is unchanged."</string>
-    <string name="empty_or_oversized_summary_previous_context_kept" formatted="false">"Empty or oversized summary; previous context kept."</string>
     <string name="cannot_save_summary" formatted="false">"Cannot save summary"</string>
     <string name="responding_step" formatted="false">"Responding… · step "</string>
     <string name="tools_are_disabled_for_this_task_this_call_was_not_executed" formatted="false">"Tools are disabled for this task. This call was not executed."</string>
     <string name="after_connection_loss_check_the_actual_state" formatted="false">"After connection loss, check the actual state"</string>
-    <string name="output_truncated_use_read_file_ranges" formatted="false">"\n[Output truncated; use read_file ranges]"</string>
     <string name="response_stopped" formatted="false">"Response stopped"</string>
     <string name="execution_interrupted_outcome_unconfirmed_the_action_may_hav" formatted="false">"Execution interrupted; outcome unconfirmed. The action may have run; check the actual state first."</string>
     <string name="check_and_continue" formatted="false">"Check and continue"</string>
@@ -687,4 +681,5 @@
     <string name="share" formatted="false">"Share"</string>
     <plurals name="module_count"><item quantity="one">module</item><item quantity="other">modules</item></plurals>
     <plurals name="rating_count"><item quantity="one">rating</item><item quantity="other">ratings</item></plurals>
+    <string name="autocompact_unavailable_original_context" formatted="false">"AutoCompact unavailable; continuing with original context: "</string>
 </resources>

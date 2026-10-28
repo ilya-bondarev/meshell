@@ -45,7 +45,15 @@ final class ChatEngine {
         AgentTask t=task(thread); if(t==null || t.notificationId!=identity) return;
         t.token.stop(); t.phase=Language.text(R.string.stopping_the_current_command_s_outcome_may_be_unknown); changed();
     }
+    private JSONObject readToolResult(long thread,JSONObject args) throws Exception {
+        long message=args.getLong("message_id");
+        for(ChatStore.Message saved:db.messages(thread)) if(saved.id==message)
+            return ActionLog.read(saved.actions,args.optInt("action_index",-1),args.optInt("start_char",0),args.optInt("char_count",ContextBudget.RESULT_PAGE_DEFAULT),args.optString("part","output")).put("message_id",message);
+        throw new IllegalArgumentException("Message not found in this chat");
+    }
     private JSONObject executeTool(AgentTask task,String name,JSONObject args) throws Exception {
+        task.token.check();
+        if("read_tool_result".equals(name)) return readToolResult(task.thread,args);
         task.phase=Language.text(R.string.waiting_for_tools)+name; changed();
         while(!toolGate.tryLock(200,java.util.concurrent.TimeUnit.MILLISECONDS)) task.token.check();
         boolean exclusive="build_self".equals(name) || "install_self".equals(name);
@@ -484,12 +492,12 @@ final class ChatEngine {
         try { return new JSONObject(prefs.getString("compact-"+thread,"{}")); } catch(Exception e) { return new JSONObject(); }
     }
     String compactStatus(long thread) {
-        JSONObject state=compactState(thread); return state.optString("summary").isEmpty()?Language.text(R.string.context_not_compacted):Language.text(R.string.summary_through_message)+state.optLong("through")+" · ~"+state.optInt("tokens")+Language.text(R.string.tokens);
+        JSONObject state=compactState(thread); return !CompactContext.hasState(state)?Language.text(R.string.context_not_compacted):Language.text(R.string.summary_through_message)+state.optLong("through")+" · ~"+state.optInt("tokens")+Language.text(R.string.tokens);
     }
     void resetCompact(long thread) { if(running(thread)) return; prefs.edit().remove("compact-"+thread).apply(); managementChanged(); }
     synchronized void compact(long thread,java.util.function.Consumer<String> callback) {
         if(selfOperation || running(thread) || loggingIn || !ready || !canSend() || thread!=currentThread) { callback.accept(Language.text(R.string.wait_for_the_task_to_finish_and_check_your_chatgpt_connectio)); return; }
-        if(CompactContext.cutoff(db.messages(thread))<=compactState(thread).optLong("through")) { callback.accept(Language.text(R.string.no_old_turns_to_compact_the_latest_two_turns_are_kept)); return; }
+        if(CompactContext.cutoff(db.messages(thread))<=CompactContext.after(compactState(thread),config.model)) { callback.accept(Language.text(R.string.no_old_turns_to_compact_the_latest_two_turns_are_kept)); return; }
         final AgentConfig selected=config; final OpenAiClient.Cancel token=new OpenAiClient.Cancel();
         final ChatStore.Message marker=new ChatStore.Message(-1,thread,"assistant","","streaming","");
         if(!beginTask(marker,selected,token)) { callback.accept(marker.error); return; }
@@ -503,35 +511,47 @@ final class ChatEngine {
             final String status=result; main.post(() -> callback.accept(status));
         });
     }
+    private CompactContext.Backend compactBackend(long thread,AgentConfig selected,OpenAiClient.Cancel token) {
+        final AgentTask task=executing.get();
+        return new CompactContext.Backend() {
+            private OpenAiClient.Output output(StringBuilder text) {
+                return new OpenAiClient.Output() {
+                    public void delta(String value) { if(text!=null) text.append(value); }
+                    public void completed(String model,int tokens) { task.totalTokens+=tokens; }
+                };
+            }
+            public JSONArray compact(JSONArray input) throws Exception {
+                return client.compact(selected.model,input,CompactContext.INSTRUCTIONS,token,output(null));
+            }
+            public String summarize(JSONArray input) throws Exception {
+                StringBuilder text=new StringBuilder();
+                client.summarize(selected.model,CompactContext.fastEffort(effortsFor(selected.model)),input,CompactContext.INSTRUCTIONS,token,output(text));
+                return text.toString();
+            }
+            public String redact(String text) throws Exception { return tools.vault.redact(text); }
+            public void check() throws Exception { token.check(); }
+            public void progress(int part,long through) { task.phase=Language.text(R.string.compaction_part)+part; changed(); }
+            public void checkpoint(JSONObject state) throws Exception {
+                token.check();
+                if(!prefs.edit().putString("compact-"+thread,state.toString()).commit()) throw new IOException(Language.text(R.string.cannot_save_summary));
+                managementChanged();
+            }
+        };
+    }
     private boolean performCompact(long thread,AgentConfig selected,OpenAiClient.Cancel token) throws Exception {
         List<ChatStore.Message> history=db.messages(thread); long through=CompactContext.cutoff(history);
-        JSONObject previous=compactState(thread); long after=previous.optLong("through"); if(through<=after) return false;
+        JSONObject previous=compactState(thread);
+        if(through<=CompactContext.after(previous,selected.model)) return false;
         int budget=Math.min(selected.context,modelInfo(selected.model).optInt("context_window",262144));
-        if(budget<8192) throw new IOException(Language.text(R.string.compaction_requires_at_least_8192_context_tokens));
-        List<String> chunks=CompactContext.chunks(history,after,through,CompactContext.chunkCharacters(budget));
-        String summary=previous.optString("summary");
-        for(int i=0;i<chunks.size();i++) {
-            token.check(); executing.get().phase=Language.text(R.string.compaction_part)+(i+1)+"/"+chunks.size(); changed();
-            JSONArray input=CompactContext.summaryInput(summary,chunks.get(i));
-            if(ContextBudget.estimate(input)+ContextBudget.estimate(CompactContext.INSTRUCTIONS)+2048>budget) throw new IOException(Language.text(R.string.summary_exceeds_the_budget_increase_context_original_history));
-            final StringBuilder output=new StringBuilder();
-            client.stream(selected.model,selected.effort,input,new JSONArray(),CompactContext.INSTRUCTIONS,token,new OpenAiClient.Output() {
-                public void delta(String text) { output.append(text); }
-                public void completed(String model,int tokens) { }
-            });
-            token.check(); summary=tools.vault.redact(output.toString().trim());
-            if(summary.isEmpty() || ContextBudget.estimate(summary)>CompactContext.summaryLimit(budget)) throw new IOException(Language.text(R.string.empty_or_oversized_summary_previous_context_kept));
-        }
-        token.check(); JSONObject state=new JSONObject().put("summary",summary).put("through",through).put("tokens",ContextBudget.estimate(summary)).put("updated",System.currentTimeMillis());
-        if(!prefs.edit().putString("compact-"+thread,state.toString()).commit()) throw new IOException(Language.text(R.string.cannot_save_summary));
-        managementChanged(); return true;
+        CompactContext.run(history,previous,through,budget,selected.model,compactBackend(thread,selected,token));
+        return true;
     }
-    private JSONArray compactHistory(long thread,long exclude,int budget) throws Exception {
-        JSONObject state=compactState(thread); String summary=state.optString("summary");
-        if(summary.isEmpty()) return ContextBudget.history(db.messages(thread),exclude,budget);
-        JSONObject summaryMessage=CompactContext.summaryMessage(summary);
-        JSONArray input=new JSONArray().put(summaryMessage);
-        ContextBudget.append(input,ContextBudget.history(CompactContext.tail(db.messages(thread),state.optLong("through")),exclude,budget-ContextBudget.estimate(summaryMessage)));
+    private JSONArray compactHistory(long thread,long exclude,int budget,String model) throws Exception {
+        JSONObject state=compactState(thread);
+        if(!CompactContext.compatible(state,model) || !CompactContext.hasState(state)) return ContextBudget.history(db.messages(thread),exclude,budget);
+        JSONArray input=CompactContext.window(state); int cost=ContextBudget.estimate(input);
+        if(cost>=budget) throw new IOException("Compacted context exceeds the available budget. Increase context or reset the summary.");
+        ContextBudget.append(input,ContextBudget.history(CompactContext.tail(db.messages(thread),state.optLong("through")),exclude,budget-cost));
         return input;
     }
     private void respond(ChatStore.Message answer,AgentConfig selected,OpenAiClient.Cancel token) throws Exception {
@@ -542,20 +562,41 @@ final class ChatEngine {
             final StringBuilder result=new StringBuilder(answer.text); final long[] saved={0}; final boolean[] fresh={false};
             final boolean enabled=selected.tools; JSONArray definitions=enabled?tools.schema():new JSONArray();
             String instructions=enabled?AgentTools.INSTRUCTIONS:"MeShell tools are disabled for this conversation.";
+            if(enabled) instructions+="\nCurrent response message_id="+answer.id+". Use read_tool_result to inspect saved outputs/arguments without rerunning tools. Omit action_index to list saved action indices.";
             if(!selected.instructions.isEmpty()) instructions+="\n\n"+selected.instructions;
             int budget=Math.min(selected.context,modelInfo(selected.model).optInt("context_window",262144));
             int overhead=ContextBudget.estimate(definitions)+ContextBudget.estimate(instructions)+2048;
+            boolean compactFailed=false;
             while(true) {
                 token.check(); task.step++; task.phase=Language.text(R.string.responding_step)+task.step; changed();
-                int available=budget-overhead-ContextBudget.estimate(wire);
-                if(autoCompact(answer.thread) && available>=4096) {
-                    JSONArray whole=compactHistory(answer.thread,answer.id,Integer.MAX_VALUE/2);
-                    if(CompactContext.needsCompaction(ContextBudget.estimate(whole),available) && CompactContext.cutoff(db.messages(answer.thread))>compactState(answer.thread).optLong("through")) {
-                        performCompact(answer.thread,selected,token); task.phase=Language.text(R.string.responding_step)+task.step; changed();
+                JSONArray active=ContextBudget.projectWire(wire,selected.model);
+                JSONArray whole=compactHistory(answer.thread,answer.id,Integer.MAX_VALUE/2,selected.model);
+                if(autoCompact(answer.thread) && !compactFailed && budget>=CompactContext.MIN_BUDGET &&
+                    CompactContext.needsCompaction(ContextBudget.estimate(whole)+ContextBudget.estimate(active),budget-overhead)) {
+                    try {
+                        if(CompactContext.cutoff(db.messages(answer.thread))>CompactContext.after(compactState(answer.thread),selected.model)) {
+                            performCompact(answer.thread,selected,token);
+                            whole=compactHistory(answer.thread,answer.id,Integer.MAX_VALUE/2,selected.model);
+                        }
+                        if(CompactContext.needsCompaction(ContextBudget.estimate(whole)+ContextBudget.estimate(active),budget-overhead) &&
+                            CompactContext.needsLive(ContextBudget.estimate(active),budget-overhead)) {
+                            JSONArray replacement=CompactContext.live(active,budget,selected.model,compactBackend(answer.thread,selected,token));
+                            token.check(); wire.put(ContextBudget.checkpoint(replacement,selected.model));
+                            answer.wire=wire.toString(); db.save(answer); active=ContextBudget.projectWire(wire,selected.model);
+                        }
+                        task.phase=Language.text(R.string.responding_step)+task.step; changed();
+                    } catch(Exception failure) {
+                        token.check(); compactFailed=true;
+                        whole=compactHistory(answer.thread,answer.id,Integer.MAX_VALUE/2,selected.model);
+                        if(ContextBudget.estimate(whole)+ContextBudget.estimate(active)>budget-overhead) throw failure;
+                        task.phase=Language.text(R.string.autocompact_unavailable_original_context)+message(failure); changed();
                     }
                 }
-                JSONArray input=compactHistory(answer.thread,answer.id,available);
-                ContextBudget.append(input,wire); task.contextEstimate=overhead+ContextBudget.estimate(input);
+                if(compactFailed && ContextBudget.estimate(whole)+ContextBudget.estimate(active)>budget-overhead)
+                    throw new IOException("AutoCompact is unavailable and the original context no longer fits. History and tool outcomes are kept; retry after resolving compaction.");
+                int available=budget-overhead-ContextBudget.estimate(active);
+                JSONArray input=compactHistory(answer.thread,answer.id,available,selected.model);
+                ContextBudget.append(input,active); task.contextEstimate=overhead+ContextBudget.estimate(input);
                 ContextBudget.materializeAttachments(input); fresh[0]=true;
                 JSONObject response=client.stream(selected.model,selected.effort,input,definitions,instructions,token,new OpenAiClient.Output() {
                     @Override public void delta(String text) {
@@ -587,7 +628,6 @@ final class ChatEngine {
                     catch(Exception e) { if(token.stopped) throw e; output=new JSONObject().put("error",message(e)).put("note",Language.text(R.string.after_connection_loss_check_the_actual_state)); }
                     token.check(); Object payload; String image=output.optString("_image"); output.remove("_image");
                     String visible=tools.vault.redact(output.toString());
-                    if(visible.length()>26000) visible=visible.substring(0,26000)+Language.text(R.string.output_truncated_use_read_file_ranges);
                     if(!image.isEmpty()) payload=new JSONArray().put(new JSONObject().put("type","input_text").put("text",visible))
                         .put(new JSONObject().put("type","input_image").put("image_url",image));
                     else payload=visible;

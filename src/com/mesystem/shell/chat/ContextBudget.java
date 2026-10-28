@@ -25,12 +25,14 @@ final class ContextBudget {
             .put("type",role.equals("user")?"input_text":"output_text").put("text",text)));
     }
     static JSONArray history(List<ChatStore.Message> messages,long exclude,int budget) throws Exception {
+        if(budget<=0) throw new IllegalArgumentException("No room for conversation history. Compact the active chain or increase context.");
         List<JSONArray> turns=new ArrayList<>(); JSONArray turn=null;
         for(ChatStore.Message message:messages) {
             if(message.id==exclude) continue;
-            if("user".equals(message.role)) { turn=new JSONArray(); turns.add(turn); }
+            // A durable compact prefix may end at a user message. Retain its assistant suffix too.
+            if(turn==null || "user".equals(message.role)) { turn=new JSONArray(); turns.add(turn); }
             String text=message.text;
-            if(!"[]".equals(message.actions)) text+="\n[Executed tools]"+ActionLog.context(message.actions);
+            if(!"[]".equals(message.actions)) text+="\n[Executed tools; message_id="+message.id+"]"+ActionLog.context(message.actions);
             if(turn!=null && (!text.isEmpty() || !message.attachments.equals("[]"))) {
                 JSONObject entry=message(message.role,text);
                 if("user".equals(message.role) && !message.attachments.equals("[]")) {
@@ -48,6 +50,13 @@ final class ContextBudget {
         }
         if(first==turns.size() && !turns.isEmpty()) throw new IllegalArgumentException("The last message exceeds the context window. Increase the budget in settings.");
         JSONArray result=new JSONArray();
+        if(first>0) {
+            JSONObject notice=message("user","[Context budget omitted older turns, not summarized. Original history remains local. Do not assume missing decisions or action outcomes; verify them before modifying or paid actions.]");
+            int cost=estimate(notice);
+            while(first<turns.size() && used+cost>budget) used-=estimate(turns.get(first++));
+            if(first==turns.size()) throw new IllegalArgumentException("The last message and omission notice exceed the context window. Increase context.");
+            result.put(notice);
+        }
         for(int i=first;i<turns.size();i++) append(result,turns.get(i));
         return result;
     }
@@ -59,6 +68,75 @@ final class ContextBudget {
         }
     }
     static void append(JSONArray target,JSONArray source) throws Exception { for(int i=0;i<source.length();i++) target.put(source.get(i)); }
+    static final String CHECKPOINT="_context_window", CHECKPOINT_MODEL="_context_model";
+    static final int OLD_TOOL_CHARS=1536, RECENT_TOOL_CHARS=12000, RECENT_TOOL_OUTPUTS=2, TOOL_ARGUMENT_CHARS=2048, RESULT_PAGE_CHARS=8000, RESULT_PAGE_DEFAULT=4000;
+    static String toolText(String text,int limit) throws Exception {
+        if(text.length()<=limit) return text;
+        // Shell metadata (exit code, timeout, truncation) must survive a large output body.
+        JSONObject value;
+        try { value=new JSONObject(text); } catch(org.json.JSONException plainText) { return excerpt(text,limit); }
+        for(String key:new String[]{"output","content","text"}) {
+            Object body=value.opt(key);
+            if(body instanceof String && ((String)body).length()>limit/2) value.put(key,excerpt((String)body,limit/2));
+        }
+        return excerpt(value.toString(),limit);
+    }
+    static String excerpt(String text,int characters) {
+        if(text.length()<=characters) return text;
+        String marker="\n[… excerpt; middle omitted; original in local tool journal …]\n";
+        int room=Math.max(0,characters-marker.length()),head=room/2,tail=text.length()-(room-head);
+        if(head>0 && Character.isHighSurrogate(text.charAt(head-1))) head--;
+        if(tail<text.length() && Character.isLowSurrogate(text.charAt(tail))) tail++;
+        return text.substring(0,head)+marker+text.substring(tail);
+    }
+    /** Checkpoints are local journal records, never Responses input items. Original events remain. */
+    static JSONObject checkpoint(JSONArray window,String model) throws Exception {
+        return new JSONObject().put(CHECKPOINT,window).put(CHECKPOINT_MODEL,model);
+    }
+    static JSONArray projectWire(JSONArray journal,String model) throws Exception {
+        JSONArray wire=new JSONArray(),result=new JSONArray(); int outputs=0,canonical=0;
+        for(int i=0;i<journal.length();i++) {
+            JSONObject item=journal.getJSONObject(i);
+            if(!item.has(CHECKPOINT)) { wire.put(item); continue; }
+            // Rebuild from original evidence on model switches; opaque state is model-bound.
+            if(model.equals(item.optString(CHECKPOINT_MODEL))) {
+                wire=new JSONArray(item.getJSONArray(CHECKPOINT).toString()); canonical=wire.length();
+            }
+        }
+        for(int i=canonical;i<wire.length();i++) if("function_call_output".equals(wire.getJSONObject(i).optString("type"))) outputs++;
+        for(int i=0;i<wire.length();i++) {
+            JSONObject item=wire.getJSONObject(i);
+            if(i<canonical || !"function_call_output".equals(item.optString("type"))) { result.put(item); continue; }
+            boolean recent=outputs--<=RECENT_TOOL_OUTPUTS;
+            int limit=recent?RECENT_TOOL_CHARS:OLD_TOOL_CHARS;
+            JSONObject copy=new JSONObject(item.toString()); Object payload=item.get("output");
+            if(payload instanceof JSONArray) {
+                JSONArray content=new JSONArray(),parts=(JSONArray)payload;
+                for(int p=0;p<parts.length();p++) {
+                    JSONObject part=parts.getJSONObject(p);
+                    if("input_text".equals(part.optString("type"))) content.put(new JSONObject().put("type","input_text").put("text",toolText(part.optString("text"),limit)));
+                    else if(recent) content.put(part);
+                    else content.put(new JSONObject().put("type","input_text").put("text","[Earlier tool image omitted from active context. Original kept in journal; recapture if needed. Contents not inferred.]"));
+                }
+                copy.put("output",content);
+            } else copy.put("output",toolText(String.valueOf(payload),limit));
+            result.put(copy);
+        }
+        validatePairs(result); return result;
+    }
+    static void validatePairs(JSONArray wire) throws Exception {
+        java.util.HashSet<String> pending=new java.util.HashSet<>(),seen=new java.util.HashSet<>();
+        for(int i=0;i<wire.length();i++) {
+            JSONObject item=wire.getJSONObject(i); String type=item.optString("type");
+            if("function_call".equals(type)) {
+                String id=item.getString("call_id");
+                if(id.isEmpty() || !seen.add(id)) throw new IllegalArgumentException("Duplicate or empty tool call identity");
+                pending.add(id);
+            }
+            if("function_call_output".equals(type) && !pending.remove(item.getString("call_id"))) throw new IllegalArgumentException("Tool result without its call");
+        }
+        if(!pending.isEmpty()) throw new IllegalArgumentException("Unresolved tool calls must be repaired before compaction");
+    }
     static void repairInterrupted(JSONArray wire) throws Exception {
         java.util.LinkedHashSet<String> pending=new java.util.LinkedHashSet<>();
         for(int i=0;i<wire.length();i++) {

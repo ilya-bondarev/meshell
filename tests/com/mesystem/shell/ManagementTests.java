@@ -181,6 +181,10 @@ final class ManagementTests {
         for(ChatStore.Profile profile:engine.profiles()) engine.deleteProfile(profile.id);
         closeEngine(engine); ChatEngine restored=new ChatEngine(ectx); pumpUntil(() -> restored.ready); restored.newThread(); pumpUntil(() -> restored.ready);
         check(restored.profiles().isEmpty() && !restored.agentEnabled,"removed profiles do not return after restart"); closeEngine(restored);
+        Isolated compactContext=new Isolated(base,new File(root,"compact-engine"));
+        ChatEngine compactEngine=new ChatEngine(compactContext); pumpUntil(() -> compactEngine.ready);
+        checks+=CompactTransportTests.run(compactContext,compactEngine,(ChatStore)field(compactEngine,"db"));
+        closeEngine(compactEngine);
         System.out.println("MANAGEMENT_TESTS_OK "+checks); return checks;
     }
 }

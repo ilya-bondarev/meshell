@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+- Prefer native Responses compaction with complete canonical-window retention; replace fixed small text chunks with token-budget batches and checkpoint each successful prefix.
+- Reduce repeated tool-result context using explicit head/tail excerpts, preserve original evidence, and add read-only `read_tool_result` retrieval instead of command replay.
+- Compact long active tool chains as well as old turns; retain raw journal events and rebuild from them when switching models.
+- Use a low-effort, tools-disabled text fallback only for unsupported compaction; bound compaction requests, account for returned usage and continue after an AutoCompact failure only when the original context still fits.
+- Add offline protocol, failure-injection and engine integration tests; document payload fixtures and unverified live latency/quality in `docs/COMPACTION_VALIDATION.md`.
+
 ## 0.10.2
 
 - Render nested Markdown links in assistant messages as compact, clickable labels, including headings and tables; preserve text selection and literal code.
