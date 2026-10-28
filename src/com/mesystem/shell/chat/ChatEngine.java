@@ -508,11 +508,11 @@ final class ChatEngine {
         JSONObject previous=compactState(thread); long after=previous.optLong("through"); if(through<=after) return false;
         int budget=Math.min(selected.context,modelInfo(selected.model).optInt("context_window",262144));
         if(budget<8192) throw new IOException(Language.text(R.string.compaction_requires_at_least_8192_context_tokens));
-        List<String> chunks=CompactContext.chunks(history,after,through,Math.min(24000,Math.max(3000,budget/3)));
+        List<String> chunks=CompactContext.chunks(history,after,through,CompactContext.chunkCharacters(budget));
         String summary=previous.optString("summary");
         for(int i=0;i<chunks.size();i++) {
             token.check(); executing.get().phase=Language.text(R.string.compaction_part)+(i+1)+"/"+chunks.size(); changed();
-            JSONArray input=new JSONArray().put(ContextBudget.message("user",Language.text(R.string.update_the_working_summary_preserving_important_facts_from_t)+summary+Language.text(R.string.next_history_fragment)+chunks.get(i)));
+            JSONArray input=CompactContext.summaryInput(summary,chunks.get(i));
             if(ContextBudget.estimate(input)+ContextBudget.estimate(CompactContext.INSTRUCTIONS)+2048>budget) throw new IOException(Language.text(R.string.summary_exceeds_the_budget_increase_context_original_history));
             final StringBuilder output=new StringBuilder();
             client.stream(selected.model,selected.effort,input,new JSONArray(),CompactContext.INSTRUCTIONS,token,new OpenAiClient.Output() {
@@ -520,7 +520,7 @@ final class ChatEngine {
                 public void completed(String model,int tokens) { }
             });
             token.check(); summary=tools.vault.redact(output.toString().trim());
-            if(summary.isEmpty() || ContextBudget.estimate(summary)>Math.min(6000,budget/3)) throw new IOException(Language.text(R.string.empty_or_oversized_summary_previous_context_kept));
+            if(summary.isEmpty() || ContextBudget.estimate(summary)>CompactContext.summaryLimit(budget)) throw new IOException(Language.text(R.string.empty_or_oversized_summary_previous_context_kept));
         }
         token.check(); JSONObject state=new JSONObject().put("summary",summary).put("through",through).put("tokens",ContextBudget.estimate(summary)).put("updated",System.currentTimeMillis());
         if(!prefs.edit().putString("compact-"+thread,state.toString()).commit()) throw new IOException(Language.text(R.string.cannot_save_summary));
@@ -550,7 +550,7 @@ final class ChatEngine {
                 int available=budget-overhead-ContextBudget.estimate(wire);
                 if(autoCompact(answer.thread) && available>=4096) {
                     JSONArray whole=compactHistory(answer.thread,answer.id,Integer.MAX_VALUE/2);
-                    if(ContextBudget.estimate(whole)>available*0.8 && CompactContext.cutoff(db.messages(answer.thread))>compactState(answer.thread).optLong("through")) {
+                    if(CompactContext.needsCompaction(ContextBudget.estimate(whole),available) && CompactContext.cutoff(db.messages(answer.thread))>compactState(answer.thread).optLong("through")) {
                         performCompact(answer.thread,selected,token); task.phase=Language.text(R.string.responding_step)+task.step; changed();
                     }
                 }
