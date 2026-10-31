@@ -1,5 +1,11 @@
 # Changes
 
+## 0.10.4
+
+- Retain full active tool results while they fit the context budget; shorten oldest text only under pressure instead of applying age-based limits. Keep original screenshots until actual compaction.
+- Validate external compaction output at its boundary rather than rescanning locally constructed call/result pairs on every projection.
+- Remove source-reference guessing, redundant test assertions and token-reduction scoring; keep ownership, secret, resource and evidence-retention contracts.
+
 ## 0.10.3
 
 - Prefer native Responses compaction with complete canonical-window retention; replace fixed small text chunks with token-budget batches and checkpoint each successful prefix.
