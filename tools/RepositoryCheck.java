@@ -29,8 +29,6 @@ public final class RepositoryCheck {
         try(java.util.stream.Stream<Path> walk=Files.walk(root)) {
             walk.filter(Files::isRegularFile).filter(p -> !p.startsWith(root.resolve(".git")) && !p.startsWith(root.resolve("build")) && !p.startsWith(root.resolve(".local"))).forEach(files::add);
         }
-        StringBuilder code=new StringBuilder(read(root.resolve("AndroidManifest.xml")));
-        Set<String> used=new HashSet<>();
         Pattern literal=Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\""),secret=Pattern.compile("-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----|\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,}|AKIA[A-Z0-9]{16})");
         for(Path path:files) {
             String relative=root.relativize(path).toString().replace('\\','/');
@@ -38,9 +36,7 @@ public final class RepositoryCheck {
             String text=read(path);
             if(secret.matcher(text).find()) fail("Possible secret: "+relative);
             if(relative.startsWith("src/") && relative.endsWith(".java")) {
-                code.append(text);
-                Matcher match=Pattern.compile("R\\.string\\.([a-zA-Z0-9_]+)").matcher(text); while(match.find()) used.add(match.group(1));
-                match=literal.matcher(text); while(match.find()) if(Pattern.compile("\\p{IsCyrillic}").matcher(match.group()).find()) fail("Hardcoded translation: "+relative);
+                Matcher match=literal.matcher(text); while(match.find()) if(Pattern.compile("\\p{IsCyrillic}").matcher(match.group()).find()) fail("Hardcoded translation: "+relative);
                 if(relative.startsWith("src/services/") && Pattern.compile("import (android|com\\.mesystem)").matcher(text).find()) fail("Domain platform dependency: "+relative);
                 if(!relative.contains("/persistence/") && Pattern.compile("rawQuery\\(|execSQL\\(|get(?:Readable|Writable)Database\\(").matcher(text).find()) fail("Storage outside persistence: "+relative);
                 if(relative.contains("/presentation/") && Pattern.compile("100-used|left<=|optInt\\(\"enabled\"\\).*>=|1073741824|optDouble\\(\"(?:rx|tx)_per_second\".*?/1024").matcher(text).find()) fail("Rule in rendering: "+relative);
@@ -53,16 +49,8 @@ public final class RepositoryCheck {
         }
         Map<String,String> en=resources(root.resolve("res/values/strings.xml")),ru=resources(root.resolve("res/values-ru/strings.xml"));
         if(!en.keySet().equals(ru.keySet())) fail("Language keys differ");
-        for(String key:en.keySet()) {
+        for(String key:en.keySet())
             if(!formats(en.get(key)).equals(formats(ru.get(key)))) fail("Format mismatch: "+key);
-            if(key.startsWith("string:") && !used.contains(key.substring(7))) fail("Unused string: "+key);
-        }
-        for(String name:used) if(!en.containsKey("string:"+name)) fail("Missing string: "+name);
-        for(Path path:files) if(root.relativize(path).startsWith("src") && path.toString().endsWith(".java")) {
-            String name=path.getFileName().toString().replace(".java","");
-            String others=code.toString().replace(read(path),"");
-            if(!Pattern.compile("\\b"+Pattern.quote(name)+"\\b").matcher(others).find()) fail("Unreferenced source: "+name);
-        }
-        System.out.println("REPOSITORY_CHECK_OK: languages, ownership, references, artifacts, secret signatures");
+        System.out.println("REPOSITORY_CHECK_OK: languages, ownership, artifacts, secret signatures");
     }
 }

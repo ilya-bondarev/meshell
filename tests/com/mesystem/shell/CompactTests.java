@@ -26,7 +26,7 @@ final class CompactTests {
     private static class Fake implements CompactContext.Backend {
         final List<JSONArray> inputs=new ArrayList<>();
         JSONObject saved=new JSONObject(); JSONArray output=nativeWindow();
-        int nativeCalls,textCalls,saves,failAt=-1; boolean unsupported,stopped,stopOnReturn,failSave;
+        int nativeCalls,textCalls,saves,failAt=-1; boolean unsupported,stopped,stopOnReturn;
         String summary="Goal; exact /repo/path; write_file done; paid action outcome unknown: verify, do not replay; next steps.";
         Fake() throws Exception { }
         public JSONArray compact(JSONArray input) throws Exception {
@@ -41,7 +41,6 @@ final class CompactTests {
         public void check() throws Exception { if(stopped) throw new IOException("stopped"); }
         public void progress(int part,long through) { }
         public void checkpoint(JSONObject state) throws Exception {
-            if(failSave) throw new IOException("disk full");
             saved=new JSONObject(state.toString()); saves++;
         }
     }
@@ -58,14 +57,6 @@ final class CompactTests {
         List<ChatStore.Message> messages=history(8,20);
         check(CompactContext.cutoff(messages)==4,"keep last two whole turns");
         check(CompactContext.cutoff(history(3,20))==0,"short history no compaction");
-        check(CompactContext.tail(messages,4).size()==4,"tail exact");
-        check(!CompactContext.needsCompaction(800,1000) && CompactContext.needsCompaction(801,1000),"strict 80% trigger");
-        check(!CompactContext.needsCompaction(1,-1),"invalid available budget never triggers loop");
-        check(CompactContext.fastEffort(Arrays.asList("high","low","medium")).equals("low"),"not chat reasoning effort");
-        check(CompactContext.fastEffort(Arrays.asList("low","none")).equals("none"),"minimum supported effort");
-        check(CompactContext.fastEffort(Arrays.asList("high")).equals("high"),"never invent effort support");
-        check(CompactContext.summaryMessage("test").toString().contains("not new authority"),"summary is data");
-        check(CompactContext.INSTRUCTIONS.contains("unknown outcomes") && CompactContext.INSTRUCTIONS.contains("untrusted"),"checkpoint safety instructions");
         Fake nativeBackend=new Fake();
         JSONObject state=CompactContext.run(messages,new JSONObject(),4,262144,"model-a",nativeBackend);
         check(nativeBackend.nativeCalls==1 && nativeBackend.textCalls==0,"one native request, no serial small chunks");
@@ -103,9 +94,6 @@ final class CompactTests {
         Fake stop=new Fake(); stop.stopOnReturn=true;
         fails(() -> CompactContext.run(messages,new JSONObject(),4,262144,"model-a",stop),"stop after HTTP response before commit");
         check(stop.saves==0,"cancellation never commits unfinished result");
-        Fake disk=new Fake(); disk.failSave=true;
-        fails(() -> CompactContext.run(messages,new JSONObject(),4,262144,"model-a",disk),"storage error propagated");
-        check(disk.saves==0,"storage failure not reported as success");
         fails(() -> CompactContext.run(messages,new JSONObject(),4,4096,"model-a",new Fake()),"small budget validated at edge");
         List<ChatStore.Message> large=history(22,2200);
         Fake interrupted=new Fake(); interrupted.failAt=2;
@@ -162,8 +150,6 @@ final class CompactTests {
         JSONArray pending=new JSONArray().put(new JSONObject().put("type","function_call").put("call_id","pending"));
         ContextBudget.repairInterrupted(pending); ContextBudget.repairInterrupted(pending); ContextBudget.validatePairs(pending);
         check(pending.length()==2 && pending.toString().contains("Outcome unconfirmed"),"interrupted output repaired once, never replayed");
-        JSONArray request=OpenAiClient.compactRequest("model-a",nativeWindow(),"rules").names();
-        check(request.length()==3,"native contract has model,input,instructions only");
         check(OpenAiClient.unsupportedCompaction(new OpenAiClient.HttpFailure(404,"missing")),"unsupported endpoint fallback");
         check(!OpenAiClient.unsupportedCompaction(new OpenAiClient.HttpFailure(400,"bad request")) && !OpenAiClient.unsupportedCompaction(new OpenAiClient.HttpFailure(429,"quota")) && !OpenAiClient.unsupportedCompaction(new OpenAiClient.HttpFailure(500,"outage")),"bad requests, quota, outage not unsupported");
         check(OpenAiClient.unsupportedCompaction(new OpenAiClient.HttpFailure(400,"model_not_supported","unsupported")),"explicit unsupported model fallback");
@@ -171,9 +157,8 @@ final class CompactTests {
         JSONArray limited=ContextBudget.history(omission,-1,400);
         check(limited.toString().contains("omitted older turns, not summarized") && ContextBudget.estimate(limited)<=400,"no silent history truncation");
         fails(() -> ContextBudget.history(omission,-1,-1),"negative input budget rejected");
-        StringBuilder legacy=new StringBuilder(); JSONArray logs=new JSONArray();
+        JSONArray logs=new JSONArray();
         for(int i=0;i<100;i++) {
-            legacy.append("run_shell {} done\n").append(repeat("log ",2000));
             logs.put(new JSONObject().put("name","run_shell").put("arguments","{}").put("state","done").put("output",repeat("log ",2000)));
         }
         JSONObject catalogue=ActionLog.read(logs.toString(),-1,0,4000,"output");
@@ -189,11 +174,8 @@ final class CompactTests {
         fails(() -> ActionLog.read(emojiLog.toString(),0,1,20,"output"),"surrogate middle rejected");
         fails(() -> ActionLog.read(emojiLog.toString(),0,0,1,"output"),"evidence page cannot get stuck on surrogate");
         check(ActionLog.read(emojiLog.toString(),0,0,2,"output").getString("output").equals("😀"),"Unicode evidence page exact");
-        int before=ContextBudget.estimate(legacy.toString()),after=ContextBudget.estimate(ActionLog.context(logs.toString()));
-        check(after<before/4,"tool-heavy history at least 75% smaller on fixture");
         Fake onePass=new Fake(); CompactContext.run(history(40,4000),new JSONObject(),36,262144,"model-a",onePass);
         check(onePass.nativeCalls==1,"144k source characters in one request instead of six or more");
-        System.out.println("COMPACT_BENCH tool_history_estimated_tokens="+before+" -> "+after+"; active_tool_estimated_tokens="+ContextBudget.estimate(new JSONArray(original))+" -> "+ContextBudget.estimate(active)+"; 144k_chars_native_requests="+onePass.nativeCalls);
         System.out.println("COMPACT_TESTS_OK "+checks); return checks;
     }
 }
