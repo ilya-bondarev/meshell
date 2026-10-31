@@ -566,10 +566,12 @@ final class ChatEngine {
             if(!selected.instructions.isEmpty()) instructions+="\n\n"+selected.instructions;
             int budget=Math.min(selected.context,modelInfo(selected.model).optInt("context_window",262144));
             int overhead=ContextBudget.estimate(definitions)+ContextBudget.estimate(instructions)+2048;
+            int activeBudget=budget-overhead;
+            if(budget>=CompactContext.MIN_BUDGET) activeBudget=Math.min(activeBudget,CompactContext.liveBudget(budget));
             boolean compactFailed=false;
             while(true) {
                 token.check(); task.step++; task.phase=Language.text(R.string.responding_step)+task.step; changed();
-                JSONArray active=ContextBudget.projectWire(wire,selected.model);
+                JSONArray active=ContextBudget.projectWire(wire,selected.model,activeBudget);
                 JSONArray whole=compactHistory(answer.thread,answer.id,Integer.MAX_VALUE/2,selected.model);
                 if(autoCompact(answer.thread) && !compactFailed && budget>=CompactContext.MIN_BUDGET &&
                     CompactContext.needsCompaction(ContextBudget.estimate(whole)+ContextBudget.estimate(active),budget-overhead)) {
@@ -582,7 +584,7 @@ final class ChatEngine {
                             CompactContext.needsLive(ContextBudget.estimate(active),budget-overhead)) {
                             JSONArray replacement=CompactContext.live(active,budget,selected.model,compactBackend(answer.thread,selected,token));
                             token.check(); wire.put(ContextBudget.checkpoint(replacement,selected.model));
-                            answer.wire=wire.toString(); db.save(answer); active=ContextBudget.projectWire(wire,selected.model);
+                            answer.wire=wire.toString(); db.save(answer); active=ContextBudget.projectWire(wire,selected.model,activeBudget);
                         }
                         task.phase=Language.text(R.string.responding_step)+task.step; changed();
                     } catch(Exception failure) {

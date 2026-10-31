@@ -6,12 +6,12 @@
 
 ## Context projection — `ContextBudget`
 
-Original messages, tool arguments and returned output remain in `ChatStore`. A smaller **projection**, not the original journal, is sent to the model:
+Original messages, tool arguments and returned output remain in `ChatStore`. A **projection**, not the original journal, is sent to the model:
 
-- Old tool text has a 1536-character head/tail excerpt. The last two tool results have a 12000-character allowance each. Excerpts explicitly disclose missing content and the saved original. Splits respect UTF-16 character boundaries.
+- Active tool results remain intact while the chain fits its budget: the smaller of available generation space and the compaction input allowance (including its journal preamble). Under pressure, shorten text from oldest to newest to 1536-character head/tail excerpts, stopping once it fits. There is no age-based quota or special last-two-results rule. Historical action-log previews use the same excerpt format. Excerpts disclose missing content and the saved original; splits respect UTF-16 boundaries.
 - Shell JSON output is shortened inside its body first, preserving exit/timeout/truncation metadata in the normal shell-result envelope. Arbitrary oversized JSON is not guaranteed to remain parseable after the final excerpt; the omission marker makes that explicit.
-- Older tool images are replaced by a disclosure, not an invented description. Recent images remain available. Original image payloads stay in the response journal; text evidence retrieval does not decode them.
-- The function call and result retain their identities and order. Duplicate identities, orphan outputs and unresolved calls fail validation. Interrupted calls get an explicitly unknown-outcome result, never automatic re-execution.
+- Projection does not discard images: a new screenshot cannot recover an old screen. Images stay available until an actual compaction replaces that window. Text evidence retrieval still does not decode saved image payloads. A chain that cannot fit without dropping images or canonical data fails explicitly.
+- The function call and result retain their identities and order by construction. Pairing is validated once when accepting an external compaction result, not again on each local projection. Interrupted calls get an explicitly unknown-outcome result, never automatic re-execution.
 - The local checkpoint schema is owned here: a replacement window and its model identity. Checkpoints are journal records, not API items. A matching checkpoint replaces only the projected prefix; raw events stay intact. Its canonical returned window is not excerpted again. A model switch ignores incompatible checkpoints and projects the original events instead.
 - If history must be omitted by the final input budget, an explicit omission notice is included. A leading assistant suffix after a partially compacted prefix is retained. Nonpositive budgets and an oversized latest turn fail rather than sending an empty or silently damaged context.
 

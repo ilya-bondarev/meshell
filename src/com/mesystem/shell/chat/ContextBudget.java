@@ -69,7 +69,7 @@ final class ContextBudget {
     }
     static void append(JSONArray target,JSONArray source) throws Exception { for(int i=0;i<source.length();i++) target.put(source.get(i)); }
     static final String CHECKPOINT="_context_window", CHECKPOINT_MODEL="_context_model";
-    static final int OLD_TOOL_CHARS=1536, RECENT_TOOL_CHARS=12000, RECENT_TOOL_OUTPUTS=2, TOOL_ARGUMENT_CHARS=2048, RESULT_PAGE_CHARS=8000, RESULT_PAGE_DEFAULT=4000;
+    static final int TOOL_EXCERPT_CHARS=1536, TOOL_ARGUMENT_CHARS=2048, RESULT_PAGE_CHARS=8000, RESULT_PAGE_DEFAULT=4000;
     static String toolText(String text,int limit) throws Exception {
         if(text.length()<=limit) return text;
         // Shell metadata (exit code, timeout, truncation) must survive a large output body.
@@ -93,8 +93,8 @@ final class ContextBudget {
     static JSONObject checkpoint(JSONArray window,String model) throws Exception {
         return new JSONObject().put(CHECKPOINT,window).put(CHECKPOINT_MODEL,model);
     }
-    static JSONArray projectWire(JSONArray journal,String model) throws Exception {
-        JSONArray wire=new JSONArray(),result=new JSONArray(); int outputs=0,canonical=0;
+    static JSONArray projectWire(JSONArray journal,String model,int budget) throws Exception {
+        JSONArray wire=new JSONArray(),result=new JSONArray(); int canonical=0;
         for(int i=0;i<journal.length();i++) {
             JSONObject item=journal.getJSONObject(i);
             if(!item.has(CHECKPOINT)) { wire.put(item); continue; }
@@ -103,25 +103,24 @@ final class ContextBudget {
                 wire=new JSONArray(item.getJSONArray(CHECKPOINT).toString()); canonical=wire.length();
             }
         }
-        for(int i=canonical;i<wire.length();i++) if("function_call_output".equals(wire.getJSONObject(i).optString("type"))) outputs++;
+        int used=estimate(wire);
+        // Only shorten fresh journal data under pressure; canonical backend windows stay intact.
         for(int i=0;i<wire.length();i++) {
             JSONObject item=wire.getJSONObject(i);
-            if(i<canonical || !"function_call_output".equals(item.optString("type"))) { result.put(item); continue; }
-            boolean recent=outputs--<=RECENT_TOOL_OUTPUTS;
-            int limit=recent?RECENT_TOOL_CHARS:OLD_TOOL_CHARS;
-            result.put(projectOutput(item,limit,recent));
+            if(used<=budget || i<canonical || !"function_call_output".equals(item.optString("type"))) { result.put(item); continue; }
+            JSONObject reduced=projectOutput(item,TOOL_EXCERPT_CHARS);
+            used+=estimate(reduced)-estimate(item); result.put(reduced);
         }
-        validatePairs(result); return result;
+        return result;
     }
-    private static JSONObject projectOutput(JSONObject item,int limit,boolean recent) throws Exception {
+    private static JSONObject projectOutput(JSONObject item,int limit) throws Exception {
         JSONObject copy=new JSONObject(item.toString()); Object payload=item.get("output");
         if(payload instanceof JSONArray) {
             JSONArray content=new JSONArray(),parts=(JSONArray)payload;
             for(int p=0;p<parts.length();p++) {
                 JSONObject part=parts.getJSONObject(p);
                 if("input_text".equals(part.optString("type"))) content.put(new JSONObject().put("type","input_text").put("text",toolText(part.optString("text"),limit)));
-                else if(recent) content.put(part);
-                else content.put(new JSONObject().put("type","input_text").put("text","[Earlier tool image omitted from active context. Original kept in journal; recapture if needed. Contents not inferred.]"));
+                else content.put(part);
             }
             copy.put("output",content);
         } else copy.put("output",toolText(String.valueOf(payload),limit));

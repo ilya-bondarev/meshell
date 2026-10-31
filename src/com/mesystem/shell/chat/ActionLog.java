@@ -46,7 +46,7 @@ final class ActionLog {
             JSONObject a=actions.optJSONObject(i);
             if(a==null) { out.append("\nDamaged action record; outcome unknown. Check the state first.\n"); continue; }
             String value=a.optString("output");
-            value=ContextBudget.toolText(value,ContextBudget.OLD_TOOL_CHARS);
+            value=ContextBudget.toolText(value,ContextBudget.TOOL_EXCERPT_CHARS);
             out.append("\n[action_index=").append(i).append("] ").append(a.optString("name")).append(' ').append(ContextBudget.excerpt(a.optString("arguments"),ContextBudget.TOOL_ARGUMENT_CHARS))
                 .append(" → ").append(a.optString("state")).append('\n').append(value).append('\n');
         }
