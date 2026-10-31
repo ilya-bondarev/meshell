@@ -109,20 +109,23 @@ final class ContextBudget {
             if(i<canonical || !"function_call_output".equals(item.optString("type"))) { result.put(item); continue; }
             boolean recent=outputs--<=RECENT_TOOL_OUTPUTS;
             int limit=recent?RECENT_TOOL_CHARS:OLD_TOOL_CHARS;
-            JSONObject copy=new JSONObject(item.toString()); Object payload=item.get("output");
-            if(payload instanceof JSONArray) {
-                JSONArray content=new JSONArray(),parts=(JSONArray)payload;
-                for(int p=0;p<parts.length();p++) {
-                    JSONObject part=parts.getJSONObject(p);
-                    if("input_text".equals(part.optString("type"))) content.put(new JSONObject().put("type","input_text").put("text",toolText(part.optString("text"),limit)));
-                    else if(recent) content.put(part);
-                    else content.put(new JSONObject().put("type","input_text").put("text","[Earlier tool image omitted from active context. Original kept in journal; recapture if needed. Contents not inferred.]"));
-                }
-                copy.put("output",content);
-            } else copy.put("output",toolText(String.valueOf(payload),limit));
-            result.put(copy);
+            result.put(projectOutput(item,limit,recent));
         }
         validatePairs(result); return result;
+    }
+    private static JSONObject projectOutput(JSONObject item,int limit,boolean recent) throws Exception {
+        JSONObject copy=new JSONObject(item.toString()); Object payload=item.get("output");
+        if(payload instanceof JSONArray) {
+            JSONArray content=new JSONArray(),parts=(JSONArray)payload;
+            for(int p=0;p<parts.length();p++) {
+                JSONObject part=parts.getJSONObject(p);
+                if("input_text".equals(part.optString("type"))) content.put(new JSONObject().put("type","input_text").put("text",toolText(part.optString("text"),limit)));
+                else if(recent) content.put(part);
+                else content.put(new JSONObject().put("type","input_text").put("text","[Earlier tool image omitted from active context. Original kept in journal; recapture if needed. Contents not inferred.]"));
+            }
+            copy.put("output",content);
+        } else copy.put("output",toolText(String.valueOf(payload),limit));
+        return copy;
     }
     static void validatePairs(JSONArray wire) throws Exception {
         java.util.HashSet<String> pending=new java.util.HashSet<>(),seen=new java.util.HashSet<>();
