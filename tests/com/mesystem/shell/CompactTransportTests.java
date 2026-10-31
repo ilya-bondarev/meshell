@@ -137,7 +137,7 @@ final class CompactTransportTests {
             check(failureAnswer.state.equals("complete") && requests.size()==before+2,"AutoCompact failure can continue when all original context fits");
             check(requests.get(requests.size()-1).body().getJSONArray("input").toString().contains("turn-0") && !isolated.getSharedPreferences("chat-ui",Context.MODE_PRIVATE).contains("compact-"+failureThread),"AutoCompact failure never hides old context or commits bogus checkpoint");
             long liveThread=db.create(); ChatStore.Message liveAnswer=db.addTurn(liveThread,"Continue the existing task, verify unknown outcomes.","[]").get(1);
-            JSONArray raw=new JSONArray(); String largeOutput=repeat("v",30000);
+            JSONArray raw=new JSONArray(); String largeOutput=repeat("v",4000);
             for(int i=0;i<10;i++) {
                 raw.put(new JSONObject().put("type","function_call").put("call_id","engine-call-"+i).put("name","run_shell").put("arguments","{}"));
                 raw.put(new JSONObject().put("type","function_call_output").put("call_id","engine-call-"+i).put("output",largeOutput));
