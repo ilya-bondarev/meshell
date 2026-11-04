@@ -1,5 +1,10 @@
 # Changes
 
+## 0.11.1
+
+- Remove the reserved status-bar gap from the paper screen and give its window a white background instead of inheriting the dark application theme.
+- Exercise the real paper Activity in the offline disposable fixture: fullscreen origin, window background, screen-awake flag and single-step next/previous navigation.
+
 ## 0.11.0
 
 - Add the built-in Mathematics module: persistent paper task sets, a white immersive landscape screen, large adjustable type and previous/next navigation; reserve the phone-writing mode as a placeholder.

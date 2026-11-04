@@ -30,6 +30,34 @@ public final class FormulaRenderTests extends Instrumentation {
             throw new AssertionError("Formula result: "+state+" source: "+source+" page: "+js("JSON.stringify({url:location.href,html:document.documentElement.outerHTML.slice(0,4500),math:typeof MathJax})"));
         if(!expectError && Integer.parseInt(js("document.querySelectorAll('mjx-container svg').length"))<1) throw new AssertionError("No actual SVG output: "+source);
     }
+    private void verifyPaperScreen() throws Exception {
+        // This is the disposable package's app and DB, never the user's MeShell instance.
+        MathModule module=((MeShellApp)getTargetContext().getApplicationContext()).modules().mathematics;
+        runOnMainSync(module::demo);
+        Activity paper=startActivitySync(new Intent().setClassName(getTargetContext().getPackageName(),MathPaperActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            waitForIdleSync(); Thread.sleep(700);
+            java.util.concurrent.FutureTask<Void> checks=new java.util.concurrent.FutureTask<>(() -> {
+                android.view.View content=paper.findViewById(android.R.id.content);
+                int[] origin=new int[2]; content.getLocationOnScreen(origin);
+                if(origin[1]!=0) throw new AssertionError("Paper reserves hidden status-bar space: y="+origin[1]);
+                android.graphics.drawable.Drawable background=paper.getWindow().getDecorView().getBackground();
+                if(!(background instanceof android.graphics.drawable.ColorDrawable) || ((android.graphics.drawable.ColorDrawable)background).getColor()!=android.graphics.Color.WHITE)
+                    throw new AssertionError("Paper window inherits a dark background");
+                if((paper.getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)==0)
+                    throw new AssertionError("Paper does not keep the screen awake");
+                android.widget.LinearLayout root=(android.widget.LinearLayout)((android.view.ViewGroup)content).getChildAt(0);
+                android.view.ViewGroup controls=(android.view.ViewGroup)root.getChildAt(1);
+                android.view.View next=controls.getChildAt(5),previous=controls.getChildAt(1);
+                if(previous.isEnabled() || !next.isEnabled()) throw new AssertionError("Paper initial navigation state");
+                next.performClick();
+                if(module.sheet().position!=1 || !previous.isEnabled()) throw new AssertionError("Paper next must advance exactly one task");
+                previous.performClick();
+                if(module.sheet().position!=0 || previous.isEnabled()) throw new AssertionError("Paper previous must restore first task");
+            },null);
+            runOnMainSync(checks); checks.get();
+        } finally { runOnMainSync(paper::finish); }
+    }
     @Override public void onStart() {
         Bundle result=new Bundle();
         try {
@@ -62,7 +90,8 @@ public final class FormulaRenderTests extends Instrumentation {
             Thread.sleep(500);
             if(view.getLayoutParams().height<60) throw new AssertionError("Chat formula did not measure its content");
             render("\\[x=1\\]",false);
-            result.putString("stream","FORMULA_RENDER_TESTS_OK "+(samples.length+8)+"; offline SVG, visible errors, recovery, HTML/code inert, large text, chat height\n");
+            verifyPaperScreen();
+            result.putString("stream","FORMULA_RENDER_TESTS_OK "+(samples.length+13)+"; offline SVG, visible errors, recovery, HTML/code inert, large text, chat height, paper fullscreen and navigation\n");
 
             runOnMainSync(() -> activity.finish()); finish(Activity.RESULT_OK,result);
         } catch(Throwable error) {
