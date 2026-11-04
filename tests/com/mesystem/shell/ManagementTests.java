@@ -184,7 +184,14 @@ final class ManagementTests {
         Isolated compactContext=new Isolated(base,new File(root,"compact-engine"));
         ChatEngine compactEngine=new ChatEngine(compactContext); pumpUntil(() -> compactEngine.ready);
         checks+=CompactTransportTests.run(compactContext,compactEngine,(ChatStore)field(compactEngine,"db"));
+        compactEngine.openTutor("mathematics","Math tutor","Tutor instructions",null); pumpUntil(() -> compactEngine.ready);
+        long tutor=compactEngine.threadId();
+        check(compactEngine.configuration().tools && compactEngine.configuration().instructions.equals("Tutor instructions") && compactEngine.snapshot().isEmpty(),"module tutor opens configured profile without sending requests");
+        compactEngine.saveDraft("Learner progress"); compactEngine.newThread(); pumpUntil(() -> compactEngine.ready);
+        compactEngine.openTutor("mathematics","Math tutor","Other instructions",null); pumpUntil(() -> compactEngine.ready);
+        check(compactEngine.threadId()==tutor && compactEngine.draft().equals("Learner progress") && compactEngine.configuration().instructions.equals("Tutor instructions"),"module tutor reuses original chat and preserves profile edits and draft");
         closeEngine(compactEngine);
+
         System.out.println("MANAGEMENT_TESTS_OK "+checks); return checks;
     }
 }

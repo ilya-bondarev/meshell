@@ -74,7 +74,7 @@ final class ModulesPage extends LinearLayout {
     }
     void active(boolean value) {
         boolean resumed=value && !active; active=value; if(monitor!=null) monitor.active(value); if(!value && leave!=null) leave.run();
-        if(resumed && current.equals("mascot")) show(current);
+        if(resumed && (current.equals("mascot") || current.equals(MathModule.ID))) show(current);
     }
     String route() { return current; }
     boolean back() {
@@ -105,6 +105,7 @@ final class ModulesPage extends LinearLayout {
         JSONObject module=module(id);
         heading(module==null?id:module.optString("title"),module==null?Language.text(R.string.meshell):byline(module));
         switch(id) {
+            case MathModule.ID: MathPage.show(this,body()); break;
             case "notes": notes(); break;
             case "device": monitor=new MonitorPage(activity,hub); stage.addView(monitor); monitor.active(active); break;
             case "mascot": mascot(); break;

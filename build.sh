@@ -20,6 +20,7 @@ compile_app "$BUILD/app"
 rm -rf "$BUILD/assets-root"
 mkdir -p "$BUILD/assets-root/assets"
 cp "$BUILD/meshelld" "$SOURCE/device/start.sh" "$SOURCE/device/mkshrc" "$BUILD/assets-root/assets/"
+cp -R "$SOURCE/assets/." "$BUILD/assets-root/assets/"
 cp "$BUILD/app/resources.apk" "$BUILD/unsigned.apk"
 jar uf "$BUILD/unsigned.apk" -C "$BUILD/app/dex" classes.dex -C "$BUILD/assets-root" assets
 "$ZIPALIGN" -f -p 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"

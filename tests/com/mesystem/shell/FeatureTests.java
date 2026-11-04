@@ -98,6 +98,7 @@ public final class FeatureTests {
             checks+=ManagementTests.run(c,new File(root,"management"));
             checks+=CompactTests.run();
             checks+=DomainTests.run();
+            checks+=MathTests.android(new Sandbox(c,new File(root,"mathematics")));
             checks+=PackageTests.run();
             for(String name:new String[]{"api_key","private_key","Authorization"})
                 check(SecretFields.sensitive(name),"secret field classified: "+name);

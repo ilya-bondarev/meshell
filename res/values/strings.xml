@@ -682,4 +682,24 @@
     <plurals name="module_count"><item quantity="one">module</item><item quantity="other">modules</item></plurals>
     <plurals name="rating_count"><item quantity="one">rating</item><item quantity="other">ratings</item></plurals>
     <string name="autocompact_unavailable_original_context" formatted="false">"AutoCompact unavailable; continuing with original context: "</string>
+    <string name="math_title">Mathematics</string>
+    <string name="math_description">Paper practice: one large task on a white landscape screen. The tutor prepares tasks and checks your solutions in chat.</string>
+    <string name="math_paper">On paper · landscape screen</string>
+    <string name="math_phone">On phone · coming later</string>
+    <string name="math_phone_later">Writing solutions on the phone is not implemented yet. Use paper and send your solution or a photo to the tutor.</string>
+    <string name="math_tutor">Mathematics tutor</string>
+    <string name="math_tutor_note">Tell the tutor your current progress. Ask for a task set, then open On paper. Send text or a photo of your solution to the same chat for checking. Opening the chat does not send a request.</string>
+    <string name="math_empty">No tasks yet. Ask the tutor to prepare a set, or open the rendering demo.</string>
+    <string name="math_queue">Current task:</string>
+    <string name="math_show_demo">Formula rendering demo</string>
+    <string name="math_demo">Rendering demo · not a level assessment</string>
+    <string name="math_replace_demo">Replace the current tasks with the demo?</string>
+    <string name="math_next">Next</string>
+    <string name="math_previous">Previous task</string>
+    <string name="math_formula_error">A formula could not be rendered. Check its TeX syntax.</string>
+    <string name="math_demo_equation">Solve the equation:\n\\[x+7=12\\]</string>
+    <string name="math_demo_fractions">Simplify:\n\\[\\frac{3}{4}+\\frac{5}{6}\\]\nFind the value: \\(\\sqrt{81}+2^3\\).</string>
+    <string name="math_demo_system">Solve the system:\n\\[\\begin{cases}2x+y=7\\\\x-y=2\\end{cases}\\]</string>
+    <string name="math_demo_advanced">Advanced notation demo:\n\\[\\int_0^1 x^2\\,dx,\\qquad\\sum_{k=1}^{n}k,\\qquad\\begin{pmatrix}1&amp;2\\\\3&amp;4\\end{pmatrix}\\]</string>
+    <string name="math_tutor_instructions">You are a careful mathematics tutor in MeShell. Respond in the user language. Ask about current progress and goals before choosing a level; do not infer mastery from the rendering demo. Compose well-posed tasks, solve and verify them privately before assigning them. State uncertainty and limitations honestly. Ask for clarification if a solution photo is unreadable. Check reasoning step by step, not just the final number. Offer hints before spoilers; show a solution only when requested. Use standard TeX delimited by \\( ... \\) inline and \\[ ... \\] for display, without code fences. Prefer ams, mathtools, matrices, cases, fractions, roots, sums, integrals. The renderer is offline MathJax 3.2.2, not a complete LaTeX document processor; do not use external packages, images, HTML or TikZ. For paper tasks call module_list, then module_run with module mathematics, action set_tasks and arguments tasks (array of objects with optional title and required statement). set_tasks replaces the whole queue and resets its position; use only when requested and do not replace a practice set while checking a solution. Statements contain the complete task and TeX, never answers, hints or solutions. Keep tasks concise for a landscape phone. Read the current set with action list before checking a task; positions are zero-based. Do not advance the paper cursor unless asked. Explain that the set is in Modules → Mathematics → On paper. Checking is an AI assessment, not a formal proof guarantee. Sending requests uses the configured ChatGPT account and quota. Never change app source, shell settings or credentials to teach mathematics.</string>
 </resources>

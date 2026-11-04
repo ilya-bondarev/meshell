@@ -47,6 +47,12 @@ public final class RepositoryCheck {
                 if(Pattern.compile("static final .*Language\\.text").matcher(text).find()) fail("Locale-dependent constant: "+relative);
             }
         }
+        Path mathjax=root.resolve("assets/mathjax/tex-svg-full.js");
+        byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(mathjax));
+        StringBuilder hash=new StringBuilder(); for(byte b:digest) hash.append(String.format("%02x",b&255));
+        if(!hash.toString().equals("a4354ff94fd868aea0cc6eaaa79a57fda0588646fc46ee3700a349ee0a11cbe6")) fail("Bundled MathJax hash differs; verify upstream and update the pin deliberately");
+        String renderer=read(root.resolve("src/com/mesystem/shell/presentation/FormulaView.java"));
+        if(renderer.contains("addJavascriptInterface") || !renderer.contains("setBlockNetworkLoads(true)") || !renderer.contains("setAllowFileAccess(false)") || !renderer.contains("setAllowContentAccess(false)")) fail("Formula renderer must remain offline and non-bridged");
         Map<String,String> en=resources(root.resolve("res/values/strings.xml")),ru=resources(root.resolve("res/values-ru/strings.xml"));
         if(!en.keySet().equals(ru.keySet())) fail("Language keys differ");
         for(String key:en.keySet())

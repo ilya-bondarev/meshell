@@ -19,7 +19,7 @@ public final class DomainTests {
         if(!MarketRules.arrange(items,"DISK fresh","system",MarketRules.Order.POPULAR).equals(Arrays.asList(2)) || !MarketRules.arrange(items,"fox","system",MarketRules.Order.TOP).isEmpty()) throw new AssertionError("search and category filter");
         if(!MarketRules.ratingBody("battery","1.0.0",4," Nice ").equals("Module: battery\nVersion: 1.0.0\nRating: 4/5\n\nNice\n")) throw new AssertionError("rating protocol");
         if(!MarketRules.issueLink("o/r","[rating] a","x y&z").equals("https://github.com/o/r/issues/new?title=%5Brating%5D+a&body=x+y%26z")) throw new AssertionError("issue link encoding");
-        System.out.println("MARKET_TESTS_OK 6"); return 8;
+        System.out.println("MARKET_TESTS_OK 6"); return 8+MathTests.domain();
     }
     public static void main(String[] args) throws Exception { run(); }
 }

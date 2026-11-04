@@ -318,6 +318,21 @@ final class ChatEngine {
         for(ChatStore.Profile p:profiles()) if(p.id.equals(chosen)) { value=p.config; found=p.id; break; }
         long id=db.blank(value,found); selectThread(id,opened);
     }
+    /** Opens a reusable module tutor through chat-owned profiles and conversation storage. Never sends a request. */
+    synchronized void openTutor(String module,String name,String instructions,Runnable opened) {
+        if(!ready) return;
+        String profile="tutor-"+module; boolean exists=false;
+        for(ChatStore.Profile value:profiles()) if(value.id.equals(profile)) { exists=true; break; }
+        if(!exists) saveProfile(profile,new AgentConfig(name,model,effort,contextTokens,true,instructions));
+        String key="tutor-thread-"+module; long id=prefs.getLong(key,0);
+        if(!db.exists(id)) {
+            AgentConfig config=null;
+            for(ChatStore.Profile value:profiles()) if(value.id.equals(profile)) { config=value.config; break; }
+            if(config==null) throw new IllegalStateException("Missing tutor profile");
+            id=db.blank(config,profile); db.rename(id,name); prefs.edit().putLong(key,id).apply();
+        }
+        selectThread(id,opened);
+    }
     void renameThread(long id,String title) {
         db.rename(id,title); if(threadId()==id) threadTitle=title;
         AgentTask live=task(id); if(live!=null) live.title=title;

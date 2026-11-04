@@ -36,3 +36,5 @@ Views call owner contracts instead of reading another module's database. Store m
 `tools/RepositoryCheck.java` checks resource parity, placeholders, known secret signatures, forbidden artifacts, platform imports in `services/`, SQL outside persistence and regressions of the extracted rendering rules. Compilation resolves resource and class references; regex occurrence counts are not a liveness check. These gates protect ownership and external contracts, not source-code shape or every possible secret.
 
 `tests/handshake_test.c` and `tests/file_write_test.sh` guard the broker handshake and the file-write lock. Builds run the current-source suite before signing. GitHub's Verify job adds history scanning and Android integration execution. Do not replace these gates with prose-only promises.
+
+Mathematics queue policy: `services.mathematics.MathRules`; module actions: `MathModule`; persistence: `MathStore`; shared TeX presentation: `FormulaView`/`FormulaMarkup`, [rules](MATH_RULES.md). The paper Activity is lifecycle wiring, not a solver. It reuses the existing chat engine for a tutor instead of adding a second agent runtime.

@@ -1,6 +1,14 @@
 # Changes
 
+## 0.11.0
+
+- Add the built-in Mathematics module: persistent paper task sets, a white immersive landscape screen, large adjustable type and previous/next navigation; reserve the phone-writing mode as a placeholder.
+- Open a reusable mathematics tutor profile/chat through the existing agent runtime, with task-set tools and text/photo solution review instructions. Opening it never sends an API request.
+- Bundle offline MathJax TeX-to-SVG for paper conditions and assistant Markdown; protect code/HTML, preserve source and surface formula errors.
+- Add queue, persistence, tutor and markup gates plus a disposable no-network WebView rendering fixture in Android CI.
+
 ## 0.10.4
+
 
 - Retain full active tool results while they fit the context budget; shorten oldest text only under pressure instead of applying age-based limits. Keep original screenshots until actual compaction.
 - Validate external compaction output at its boundary rather than rescanning locally constructed call/result pairs on every projection.

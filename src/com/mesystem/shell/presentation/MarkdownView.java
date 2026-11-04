@@ -24,6 +24,7 @@ final class MarkdownView {
         String kind="",text="",language="";
         LinearLayout container;
         TextView textView,label;
+        FormulaView formula;
         boolean tail;
     }
     private static final class State { final List<Rendered> blocks=new ArrayList<>(); }
@@ -35,6 +36,12 @@ final class MarkdownView {
         String[] lines=source.split("\n",-1);
         for(int row=0;row<lines.length;row++) {
             String line=lines[row];
+            if(fence==null && (line.trim().startsWith("\\[") || line.trim().startsWith("$$"))) {
+                StringBuilder math=new StringBuilder(line);
+                while(!FormulaMarkup.hasMath(math.toString()) && row+1<lines.length) math.append('\n').append(lines[++row]);
+                flush(result,prose); result.add(new Block(FormulaMarkup.hasMath(math.toString())?"math":"text",math.toString(),"")); continue;
+            }
+
             if(fence==null && row+1<lines.length && line.contains("|") && MarkdownTables.separator(lines[row+1],MarkdownTables.cells(line).size())) {
                 flush(result,prose); StringBuilder table=new StringBuilder(line).append('\n').append(lines[++row]);
                 while(row+1<lines.length && !lines[row+1].trim().isEmpty() && lines[row+1].contains("|") && !FENCE.matcher(lines[row+1]).matches()) table.append('\n').append(lines[++row]);
@@ -53,8 +60,14 @@ final class MarkdownView {
             else prose.append(line.replaceFirst("^(\\s*)[-*] ","$1• ").replaceFirst("^> ?","│ ")).append('\n');
         }
         if(fence!=null) result.add(new Block("code",code.toString(),language)); else flush(result,prose);
+        for(int i=0;i<result.size();i++) {
+            Block block=result.get(i);
+            if((block.kind.equals("text") || block.kind.startsWith("h")) && FormulaMarkup.hasMath(block.text))
+                result.set(i,new Block("math",block.text,""));
+        }
         return result;
     }
+
     static void update(LinearLayout parent,String source,Runnable terminal,boolean streaming) {
         State state=parent.getTag() instanceof State?(State)parent.getTag():new State();
         if(parent.getTag()!=state) { parent.removeAllViews(); parent.setTag(state); }
@@ -71,6 +84,7 @@ final class MarkdownView {
                 r.text=block.text; r.language=block.language;
                 r.tail=tail;
                 if(block.kind.equals("table")) table(r.container,block.text);
+                if(r.formula!=null) r.formula.display(block.text);
                 if(r.textView!=null) r.textView.setText(block.kind.equals("code")?trimLastNewline(block.text):MarkdownInline.render(block.text,streaming && i==blocks.size()-1));
                 if(r.label!=null) r.label.setText(block.language.isEmpty()?Language.text(R.string.code):block.language);
             }
@@ -97,7 +111,12 @@ final class MarkdownView {
                 String a=align.get(col); cell.setGravity(android.view.Gravity.TOP|(a.endsWith(":")?(a.startsWith(":")?android.view.Gravity.CENTER_HORIZONTAL:android.view.Gravity.RIGHT):android.view.Gravity.LEFT));
                 if(row==0) cell.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
                 cell.setBackground(Ui.shape(c,row==0?Ui.PANEL2:Ui.PANEL,0,Ui.BORDER));
-                line.addView(cell,new android.widget.TableRow.LayoutParams(widths[col],-1));
+                String value=col<cells.size()?cells.get(col):"";
+                if(FormulaMarkup.hasMath(value)) {
+                    FormulaView formula=new FormulaView(c,false); formula.display(value);
+                    line.addView(formula,new android.widget.TableRow.LayoutParams(widths[col],Ui.dp(c,70)));
+                } else line.addView(cell,new android.widget.TableRow.LayoutParams(widths[col],-1));
+
             }
             grid.addView(line);
         }
@@ -112,6 +131,7 @@ final class MarkdownView {
     private static Rendered create(Context c,String kind,Runnable terminal) {
         Rendered r=new Rendered(); r.kind=kind; r.container=Ui.column(c);
         LinearLayout.LayoutParams cp=Ui.size(c,-1,-2); cp.bottomMargin=Ui.dp(c,kind.startsWith("h")?9:13); r.container.setLayoutParams(cp);
+        if(kind.equals("math")) { r.formula=new FormulaView(c,false); r.container.addView(r.formula); return r; }
         if(kind.equals("table")) return r;
         if(kind.equals("rule")) { android.view.View rule=new android.view.View(c); rule.setBackgroundColor(Ui.BORDER); r.container.addView(rule,Ui.size(c,-1,1)); return r; }
         if(kind.equals("code")) {

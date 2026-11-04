@@ -17,12 +17,14 @@ final class ModuleHub {
     final TelemetryModule telemetry;
     final GitHubModule github;
     final Marketplace market;
+    final MathModule mathematics;
     private final Context context;
     private final java.util.concurrent.ExecutorService jobsExecutor=java.util.concurrent.Executors.newFixedThreadPool(2);
     private final java.util.LinkedHashMap<String,JSONObject> jobs=new java.util.LinkedHashMap<>();
     final SharedPreferences prefs;
     /** id, title, description, icon, permissions. Built-in permissions use the module vocabulary plus Android's overlay. */
     private String[][] builtins() { return new String[][]{
+        {MathModule.ID,Language.text(R.string.math_title),Language.text(R.string.math_description),"26",""},
         {"notes",Language.text(R.string.notes),Language.text(R.string.local_text_notes),"28",""},
         {"device",Language.text(R.string.device),Language.text(R.string.cpu_memory_and_sensors),"24",""},
         {"mascot",Language.text(R.string.mascot_title),Language.text(R.string.mascot_description),"32","overlay"},
@@ -32,6 +34,7 @@ final class ModuleHub {
         this.context=context; definitions=new ModuleDefinition(context.getResources());
         store=new ModuleStore(context); vault=((MeShellApp)context).vault(); shell=new ShellBroker(context);
         prefs=context.getSharedPreferences("modules",Context.MODE_PRIVATE);
+        mathematics=new MathModule(context);
         telemetry=new TelemetryModule(context,shell); github=new GitHubModule(context,shell,vault); market=new Marketplace(context,this);
     }
     JSONArray extensions() throws Exception { return store.extensions(); }
@@ -97,6 +100,7 @@ final class ModuleHub {
     }
     private String description(String id) {
         switch(id) {
+            case MathModule.ID: return "list {}; set_tasks {tasks:[{title?:string,statement:string}]} replaces the paper queue, no answers; TeX delimiters \\(..\\), \\[..\\] or $..$, $$..$$; next {}; previous {}";
             case "notes": return "list {}; save {id?:number,title,text}; delete {id}";
             case "device": return "sample {} (CPU needs two samples); sensors {}";
             case "mascot": return "status {}; start {}; stop {}";
@@ -136,6 +140,7 @@ final class ModuleHub {
         if(!enabled(id)) throw new IllegalStateException(Language.text(R.string.module_disabled)+id);
         JSONObject result;
         switch(id) {
+            case MathModule.ID: return mathematics.execute(action,args);
             case "notes":
                 if(action.equals("list")) return new JSONObject().put("notes",store.notes());
                 if(action.equals("save")) return new JSONObject().put("id",store.saveNote(args.optLong("id"),args.optString("title",Language.text(R.string.note)),args.getString("text")));
@@ -178,5 +183,5 @@ final class ModuleHub {
         }
         throw new IllegalArgumentException(Language.text(R.string.unknown_module_action)+id+"/"+action);
     }
-    void clear(String id) { store.clear(id); prefs.edit().remove("cache-"+id).apply(); }
+    void clear(String id) { if(id.equals(MathModule.ID)) mathematics.clear(); store.clear(id); prefs.edit().remove("cache-"+id).apply(); }
 }

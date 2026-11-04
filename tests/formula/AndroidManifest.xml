@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mesystem.shell.formulatests">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="MeShell formula tests" android:allowBackup="false">
+        <activity android:name="android.app.Activity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize" />
+    </application>
+    <instrumentation android:name="com.mesystem.shell.FormulaRenderTests" android:targetPackage="com.mesystem.shell.formulatests" />
+</manifest>

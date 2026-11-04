@@ -682,4 +682,24 @@
     <plurals name="module_count"><item quantity="one">модуль</item><item quantity="few">модуля</item><item quantity="many">модулей</item><item quantity="other">модуля</item></plurals>
     <plurals name="rating_count"><item quantity="one">оценка</item><item quantity="few">оценки</item><item quantity="many">оценок</item><item quantity="other">оценки</item></plurals>
     <string name="autocompact_unavailable_original_context" formatted="false">"AutoCompact недоступен; продолжаем с исходным контекстом: "</string>
+    <string name="math_title">Математика</string>
+    <string name="math_description">Задачи на бумаге: крупное условие на белом горизонтальном экране. Агент составляет задачи и проверяет решения в чате.</string>
+    <string name="math_paper">На бумаге · горизонтальный экран</string>
+    <string name="math_phone">На телефоне · позже</string>
+    <string name="math_phone_later">Письмо на телефоне пока не реализовано. Решайте на бумаге и присылайте решение или фото агенту.</string>
+    <string name="math_tutor">Агент по математике</string>
+    <string name="math_tutor_note">Расскажите агенту свой текущий прогресс. Попросите подборку и откройте «На бумаге». Для проверки отправьте текст или фото решения в тот же чат. Открытие чата не отправляет запрос.</string>
+    <string name="math_empty">Задач пока нет. Попросите агента составить подборку или откройте пример отображения.</string>
+    <string name="math_queue">Текущая задача:</string>
+    <string name="math_show_demo">Пример отображения формул</string>
+    <string name="math_demo">Пример отображения · не проверка уровня</string>
+    <string name="math_replace_demo">Заменить текущие задачи примерами?</string>
+    <string name="math_next">Следующая</string>
+    <string name="math_previous">Предыдущая задача</string>
+    <string name="math_formula_error">Не удалось отобразить формулу. Проверьте синтаксис TeX.</string>
+    <string name="math_demo_equation">Решите уравнение:\n\\[x+7=12\\]</string>
+    <string name="math_demo_fractions">Упростите:\n\\[\\frac{3}{4}+\\frac{5}{6}\\]\nВычислите: \\(\\sqrt{81}+2^3\\).</string>
+    <string name="math_demo_system">Решите систему:\n\\[\\begin{cases}2x+y=7\\\\x-y=2\\end{cases}\\]</string>
+    <string name="math_demo_advanced">Пример сложной записи:\n\\[\\int_0^1 x^2\\,dx,\\qquad\\sum_{k=1}^{n}k,\\qquad\\begin{pmatrix}1&amp;2\\\\3&amp;4\\end{pmatrix}\\]</string>
+    <string name="math_tutor_instructions">Вы — внимательный преподаватель математики в MeShell. Отвечайте на языке пользователя. До выбора сложности спросите текущий прогресс и цели; примеры отображения не говорят об уровне. Составляйте корректные задачи, самостоятельно решайте и проверяйте их до выдачи. Честно сообщайте о неуверенности и ограничениях. Если фото решения неразборчиво, попросите уточнение. Проверяйте ход рассуждения по шагам, а не только итоговое число. Сначала предлагайте подсказку; полное решение показывайте по просьбе. Формулы записывайте стандартным TeX: \\( ... \\) в строке и \\[ ... \\] отдельным блоком, без блоков кода. Поддерживаются ams, mathtools, матрицы, системы, дроби, корни, суммы, интегралы. Рендерер — локальный MathJax 3.2.2, не полный LaTeX: не используйте внешние пакеты, изображения, HTML и TikZ. Для задач на бумаге вызовите module_list, затем module_run с module mathematics, action set_tasks и arguments tasks — массивом объектов с необязательным title и обязательным statement. set_tasks заменяет всю подборку и сбрасывает позицию: используйте только по просьбе, не меняйте подборку при проверке решения. statement содержит полное условие и TeX, но никогда ответ, подсказку или решение. Делайте условия достаточно короткими для горизонтального телефона. Перед проверкой прочитайте текущую подборку действием list; позиции начинаются с нуля. Не переключайте бумажную задачу без просьбы. Подборка доступна: Модули → Математика → На бумаге. Проверка ИИ не является гарантией формального доказательства. Запросы используют настроенный аккаунт и квоту ChatGPT. Для преподавания не изменяйте исходники, настройки телефона и учётные данные.</string>
 </resources>

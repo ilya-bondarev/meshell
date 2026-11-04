@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=4">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://meshell.invalid; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'">
+<style>
+html,body{margin:0;padding:0}body{font-family:sans-serif;line-height:1.45;overflow-wrap:anywhere}
+article{padding:0 4px;box-sizing:border-box}p{margin:.25em 0 .65em}p:last-child{margin-bottom:0}
+a{color:inherit}mjx-container[display=true]{margin:.55em 0!important;overflow-x:auto;overflow-y:hidden;padding:.15em 0}
+body.paper{height:100vh;overflow:auto}body.paper article{padding:16px 24px;min-height:100%;display:flex;flex-direction:column;justify-content:center}
+body.paper.long article{justify-content:flex-start}body.paper p{flex-shrink:0}
+mjx-container svg{max-width:none}#error{font:16px sans-serif;padding:8px;color:#a00000;display:none}
+</style>
+<script>
+window.MathJax={
+ tex:{packages:['base','ams','amscd','bbox','boldsymbol','braket','cancel','cases','centernot','color','colortbl','empheq','enclose','extpfeil','gensymb','mathtools','mhchem','newcommand','physics','textmacros','unicode'],
+ inlineMath:[['\\(','\\)'],['$','$']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true,maxBuffer:24000,maxMacros:2000},
+ svg:{fontCache:'local'},options:{enableMenu:false},startup:{typeset:false}
+};
+window.MeShellMath={ticket:0,state:{ready:false},chain:Promise.resolve(),
+ render:function(html,paper,size,ink,bg,errorText,autoFit){
+  const ticket=++this.ticket; this.state={ready:false};
+  this.chain=this.chain.catch(()=>{}).then(()=>MathJax.startup.promise).then(async()=>{
+   if(ticket!==this.ticket)return;
+   const article=document.getElementById('task'),error=document.getElementById('error');
+   MathJax.typesetClear([article]); article.innerHTML=html;
+   document.body.className=paper?'paper':'';document.body.style.color=ink;document.body.style.background=bg;
+   article.style.fontSize=size+'px';error.style.display='none';
+   await MathJax.typesetPromise([article]);
+   if(ticket!==this.ticket)return;
+   if(paper){
+    // Layout only: keep a readable floor; scrolling wins over microscopic type.
+    let font=size;
+    while(autoFit && font>24 && (article.scrollHeight>innerHeight+2 || article.scrollWidth>innerWidth+2)){
+     font-=2;article.style.fontSize=font+'px';
+    }
+    document.body.classList.toggle('long',article.scrollHeight>innerHeight+2);
+   }
+   const errors=article.querySelectorAll('[data-mml-node="merror"]').length;
+   if(errors){error.textContent=errorText;error.style.display='block';}
+   this.state={ready:true,height:Math.ceil(article.getBoundingClientRect().height+error.offsetHeight+4),errors:errors};
+  }).catch(e=>{
+   document.getElementById('error').textContent=errorText+' '+String(e.message||e);
+   document.getElementById('error').style.display='block';
+   this.state={ready:true,height:document.documentElement.scrollHeight,errors:1};
+  });
+ }
+};
+</script><script src="tex-svg-full.js"></script></head><body><article id="task"></article><div id="error" role="alert"></div></body></html>
