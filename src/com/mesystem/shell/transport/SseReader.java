@@ -32,6 +32,6 @@ final class SseReader {
             line.setLength(0);
         }
         // EOF without a completed event is not provider proof of success.
-        throw new IOException(Language.text(R.string.connection_ended_before_the_response_completed_you_can_retry));
+        throw new java.io.EOFException(Language.text(R.string.connection_ended_before_the_response_completed_you_can_retry));
     }
 }

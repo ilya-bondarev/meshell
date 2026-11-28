@@ -101,7 +101,7 @@ wrong=false; try { AppRelease.checksum(hash+"  MeShell.apk\n"+hash+"  MeShell.ap
             sql.execSQL("CREATE TABLE threads(id INTEGER PRIMARY KEY,title TEXT NOT NULL,updated INTEGER NOT NULL)");
             sql.execSQL("CREATE TABLE messages(id INTEGER PRIMARY KEY,thread INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE,role TEXT NOT NULL,text TEXT NOT NULL,state TEXT NOT NULL,error TEXT NOT NULL DEFAULT '',wire TEXT NOT NULL DEFAULT '[]',actions TEXT NOT NULL DEFAULT '[]')");
             sql.execSQL("INSERT INTO threads VALUES(1,'old',0)"); sql.execSQL("INSERT INTO messages(id,thread,role,text,state) VALUES(1,1,'user','retained','complete')"); sql.setVersion(3); sql.close();
-            ChatStore upgraded=new ChatStore(old); check(upgraded.messages(1).get(0).text.equals("retained") && upgraded.messages(1).get(0).attachments.equals("[]"),"DB v3 to v6 migration retains history"); upgraded.close();
+            ChatStore upgraded=new ChatStore(old); check(upgraded.messages(1).get(0).text.equals("retained") && upgraded.messages(1).get(0).attachments.equals("[]"),"DB v3 to v7 migration retains history"); upgraded.close();
             OpenAiClient.Cancel cancel=new OpenAiClient.Cancel(); java.net.Socket socket=new java.net.Socket(); cancel.attachSocket(socket); cancel.stop();
             boolean stopped=false; try { cancel.check(); } catch(IOException e) { stopped=true; } check(stopped && socket.isClosed(),"stop closes socket and prevents next action");
             checks+=ManagementTests.run(c,new File(root,"management"));

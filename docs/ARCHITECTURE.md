@@ -26,6 +26,7 @@ The Java directory groups retain one package. This keeps existing package-privat
 - Catalogue client: `Marketplace`; ordering, search, versions and the issue protocol: `services.market.MarketRules`.
 - Device measurements: `TelemetryModule`, [rules](DEVICE_RULES.md).
 - File mutations, secret masking and updater: [environment rules](ENVIRONMENT_RULES.md).
+- Linked notebooks and directional transcript permissions: `ChatExchange`. `TeamTools` describes optional agent functions; scheduling, cancellation and queue advancement remain in `ChatEngine`. Forks, FIFO promotion and v7 migration belong to `ChatStore`.
 - ChatGPT identities: `AccountStore` owns the sealed account book and migration; `ChatEngine` serializes selection with account metadata and excludes running tasks.
 - App release downloads: `AppRelease` validates GitHub metadata and the staged APK before publishing it to Downloads; it cannot install it.
 - Model catalogue and the reported Codex client version: `OpenAiClient`. Settings only triggers the update.

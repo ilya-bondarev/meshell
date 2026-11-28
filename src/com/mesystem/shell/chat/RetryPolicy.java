@@ -32,10 +32,13 @@ final class RetryPolicy {
         }
     }
     static JSONArray continuation(ChatStore.Message message) throws Exception {
+        return continuation(message,false);
+    }
+    static JSONArray continuation(ChatStore.Message message,boolean reconnect) throws Exception {
         JSONArray wire; boolean damaged=false;
         try { wire=new JSONArray(message.wire); ContextBudget.repairInterrupted(wire); }
         catch(Exception e) { damaged=true; wire=new JSONArray(); }
-        StringBuilder context=new StringBuilder(RESUME);
+        StringBuilder context=new StringBuilder(reconnect?"The user enabled one continuation after a connection loss. ":"The user explicitly asked to check and continue this task. ").append(RESUME);
         if(damaged || wire.length()==0) {
             context.append("\n[Recovered context; raw response journal unavailable. Outcomes of unrecorded operations are unknown.]\n").append(message.text);
             try { context.append("\n[Saved tool journal]\n").append(ActionLog.context(message.actions)); }
@@ -55,10 +58,23 @@ final class RetryPolicy {
         }
         return false;
     }
-    static String intent(ChatStore.Message message) {
-        return hasActions(message)?"continue":"complete".equals(message.state)?"regenerate":"retry";
+    static boolean preserve(ChatStore.Message m) { return hasActions(m) || (!"complete".equals(m.state) && !m.text.trim().isEmpty()); }
+    static boolean settled(ChatStore.Message m) {
+        if(m.attempt!=0) return false;
+        try { JSONArray log=new JSONArray(m.actions); for(int i=0;i<log.length();i++) if(!"done".equals(log.getJSONObject(i).optString("state"))) return false; return true; }
+        catch(Exception damaged) { return false; }
     }
-    static final String RESUME="The user explicitly asked to check and continue this task. Account for the entire journal of executed tools. " +
+    static int reconnectDelay(int used) { return used==0?1000:used==1?3000:0; }
+    static void acceptCallIds(java.util.Set<String> seen,JSONArray items) throws Exception {
+        for(int i=0;i<items.length();i++) {
+            JSONObject item=items.getJSONObject(i); if(!"function_call".equals(item.optString("type"))) continue;
+            String id=item.optString("call_id"); if(id.isEmpty() || !seen.add(id)) throw new java.io.IOException(Language.text(R.string.ag_duplicate_call));
+        }
+    }
+    static String intent(ChatStore.Message message) {
+        return preserve(message)?"continue":"complete".equals(message.state)?"regenerate":"retry";
+    }
+    static final String RESUME="Account for the entire journal of executed tools. " +
         "Check actual outcomes of unfinished operations first. Do not restart the task or blindly repeat modifying or paid commands. " +
         "If the task is already complete, briefly verify and explain its result; a new execution requires a separate user instruction.";
 }

@@ -102,6 +102,13 @@ final class Attachments {
         String id=item.getString("id"); if(!id.matches("[a-f0-9-]{36}")) throw new IOException(Language.text(R.string.invalid_attachment_id));
         return new File(root,id);
     }
+    static String duplicate(String encoded,java.util.List<File> created) throws Exception {
+        JSONArray a=new JSONArray(encoded); for(int i=0;i<a.length();i++) duplicate(a.getJSONObject(i),created); return a.toString();
+    }
+    private static void duplicate(JSONObject item,java.util.List<File> created) throws Exception {
+        File original=file(item); item.put("id",UUID.randomUUID().toString()); File copy=file(item); created.add(copy); java.nio.file.Files.copy(original.toPath(),copy.toPath());
+        JSONArray pages=item.optJSONArray("pages"); if(pages!=null) for(int i=0;i<pages.length();i++) duplicate(pages.getJSONObject(i),created);
+    }
     static void remove(JSONObject item) { try { JSONArray pages=item.optJSONArray("pages"); if(pages!=null) for(int i=0;i<pages.length();i++) remove(pages.optJSONObject(i)); file(item).delete(); } catch(Exception ignored) { } }
     static int estimate(JSONArray items) {
         int sum=0; for(int i=0;i<items.length();i++) { JSONObject a=items.optJSONObject(i); if(a==null) continue;

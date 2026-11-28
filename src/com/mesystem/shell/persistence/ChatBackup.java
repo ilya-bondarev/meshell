@@ -5,17 +5,17 @@ import java.io.*;
 import org.json.JSONObject;
 
 final class ChatBackup {
-    private static File directory(Context c) { return new File(c.getDatabasePath("chats.db").getParentFile(),"chats-before-v6"); }
+    private static File directory(Context c) { return new File(c.getDatabasePath("chats.db").getParentFile(),"chats-before-v"+ChatStore.VERSION); }
     static void beforeOpen(Context c) {
         File db=c.getDatabasePath("chats.db"),destination=directory(c);
         if(!db.isFile() || db.length()<100 || destination.isDirectory()) return;
         try {
             int version;
             try(RandomAccessFile input=new RandomAccessFile(db,"r")) { input.seek(60); version=input.readInt(); }
-            if(version>=6) return;
+            if(version>=ChatStore.VERSION) return;
             // Called on process startup before SQLite opens this database. The old APK process
             // is already gone after replacement. Preserve WAL as well as the main file.
-            File pending=new File(destination.getParentFile(),"chats-before-v6.pending");
+            File pending=new File(destination.getParentFile(),destination.getName()+".pending");
             if(pending.exists()) { File[] old=pending.listFiles(); if(old!=null) for(File file:old) if(!file.delete()) throw new IOException("Cannot clear incomplete migration snapshot"); if(!pending.delete()) throw new IOException("Cannot clear snapshot directory"); }
             if(!pending.mkdir()) throw new IOException("Cannot create migration snapshot");
             pending.setReadable(false,false); pending.setWritable(false,false); pending.setExecutable(false,false);
@@ -40,7 +40,7 @@ final class ChatBackup {
         JSONObject result=new JSONObject();
         try {
             File directory=directory(c),db=new File(directory,"chats.db");
-            result.put("present",db.isFile()).put("location","app-private/chats-before-v6").put("vault_included",false);
+            result.put("present",db.isFile()).put("location","app-private/"+directory.getName()).put("vault_included",false);
             if(db.isFile()) { result.put("bytes",db.length()).put("wal_present",new File(directory,"chats.db-wal").isFile()); }
         } catch(Exception ignored) { }
         return result;

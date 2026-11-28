@@ -1,5 +1,11 @@
 # Changes
 
+## 0.15.0
+
+- Use the account model catalogue for reasoning effort and priority speed. Add opt-in text-only subagents, linked chat notebooks and directional transcript sharing.
+- Edit an earlier prompt in a separate branch and jump back to its source. Queue messages while replies run; separate chats continue concurrently.
+- Explain incomplete responses, preserve partial text and journal entries, and reconnect boundedly. Chats may explicitly allow one quota-consuming continuation after a broken response stream.
+
 ## 0.14.0
 
 - Keep multiple ChatGPT logins in a sealed account book; select the active account explicitly without replacing other sessions.

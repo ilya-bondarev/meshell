@@ -87,19 +87,24 @@ final class ManagementTests {
         sql.execSQL("CREATE TABLE messages(id INTEGER PRIMARY KEY,thread INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE,role TEXT NOT NULL,text TEXT NOT NULL,state TEXT NOT NULL,error TEXT NOT NULL DEFAULT '',wire TEXT NOT NULL DEFAULT '[]',actions TEXT NOT NULL DEFAULT '[]',attachments TEXT NOT NULL DEFAULT '[]')");
         sql.execSQL("INSERT INTO threads(id,title,updated) VALUES(42,'Старая история',1)");
         sql.execSQL("INSERT INTO messages(id,thread,role,text,state) VALUES(99,42,'assistant','Сохранённый ответ','complete')");
-        if(version==5) {
+        if(version>=5) {
             sql.execSQL("CREATE TABLE agent_profiles(id TEXT PRIMARY KEY,settings TEXT NOT NULL,updated INTEGER NOT NULL)");
             sql.execSQL("CREATE TABLE message_versions(id INTEGER PRIMARY KEY,message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,text TEXT NOT NULL,state TEXT NOT NULL,error TEXT NOT NULL,saved INTEGER NOT NULL)");
             sql.execSQL("INSERT INTO message_versions VALUES(1,99,'Старая попытка','error','timeout',0)");
             sql.execSQL("UPDATE threads SET settings=?,draft='Сохранённый черновик',pinned=1 WHERE id=42",new Object[]{config.encode()});
         }
+        if(version==6) {
+            sql.execSQL("ALTER TABLE threads ADD COLUMN seen_attempt INTEGER NOT NULL DEFAULT 0");
+            sql.execSQL("ALTER TABLE messages ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0");
+            sql.execSQL("CREATE TABLE chat_counters(name TEXT PRIMARY KEY,value INTEGER NOT NULL)"); sql.execSQL("INSERT INTO chat_counters VALUES('thread',85)");
+        }
         sql.setVersion(version); sql.close(); ChatStore upgraded=new ChatStore(c);
-        check(upgraded.messages(42).get(0).text.equals("Сохранённый ответ") && upgraded.messages(42).get(0).attempt==0,"DB v"+version+" to v6 preserves messages and initializes attempt identity");
+        check(upgraded.messages(42).get(0).text.equals("Сохранённый ответ") && upgraded.messages(42).get(0).attempt==0,"DB v"+version+" to v7 preserves messages and initializes attempt identity");
         check(upgraded.create()>42,"DB v"+version+" migration seeds monotonic chat ID above existing history");
         check(ChatBackup.status(c).getBoolean("present"),"DB v"+version+" migration creates private snapshot before upgrading");
-        File snapshot=new File(c.getDatabasePath("chats.db").getParentFile(),"chats-before-v6/chats.db"); SQLiteDatabase original=SQLiteDatabase.openDatabase(snapshot.getPath(),null,SQLiteDatabase.OPEN_READONLY);
+        File snapshot=new File(c.getDatabasePath("chats.db").getParentFile(),"chats-before-v7/chats.db"); SQLiteDatabase original=SQLiteDatabase.openDatabase(snapshot.getPath(),null,SQLiteDatabase.OPEN_READONLY);
         check(original.getVersion()==version,"migration snapshot remains original DB v"+version); original.close();
-        if(version==5) check(upgraded.versions(99,42).get(0).text.equals("Старая попытка") && upgraded.conversation(42).pinned && upgraded.field(42,"draft","").equals("Сохранённый черновик"),"DB v5 migration preserves attempts, pinned flags and draft");
+        if(version>=5) check(upgraded.versions(99,42).get(0).text.equals("Старая попытка") && upgraded.conversation(42).pinned && upgraded.field(42,"draft","").equals("Сохранённый черновик"),"DB v"+version+" migration preserves attempts, pinned flags and draft");
         upgraded.close();
     }
     static int run(Context base,File root) throws Exception {
@@ -108,7 +113,7 @@ final class ManagementTests {
         AgentConfig b=new AgentConfig("Chat","gpt-test-b","low",12000,false,"");
         check(AgentConfig.decode(a.encode(),b).instructions.equals(a.instructions),"profile round trip");
         check(AgentConfig.decode("broken",b)==b,"malformed profile falls back safely");
-        migration(base,root,4,a); migration(base,root,5,a);
+        migration(base,root,4,a); migration(base,root,5,a); migration(base,root,6,a);
         Isolated c=new Isolated(base,new File(root,"store")); ChatStore db=new ChatStore(c);
         long blank=db.blank(a,"dev");
         check(db.blank(a,"dev")==blank && db.conversations().isEmpty(),"empty chat reuses one hidden placeholder");
@@ -131,6 +136,20 @@ final class ManagementTests {
         check(AgentConfig.decode(db.field(blank,"settings",""),b).tools,"profile changes do not mutate existing chats");
         long removed=db.create(); db.delete(removed); db.close(); db=new ChatStore(c);
         check(db.create()>removed && !db.exists(removed),"deleted identity is not reused after reopening");
+        long peer=db.create(),stranger=db.create(); JSONObject target=new JSONObject().put("chat",peer);
+        db.exchange.connect(blank,peer,true); db.addTurn(peer,"Private peer text","[]");
+        boolean refused=false; try { db.exchange.action(blank,"chat_extract",target); } catch(IllegalStateException expected) { refused=true; }
+        check(refused && db.exchange.peers(blank).getJSONObject(0).getBoolean("sharing"),"one-way sharing is not reciprocal history access");
+        db.exchange.connect(peer,blank,true); check(db.exchange.action(blank,"chat_extract",target).toString().contains("Private peer text"),"explicit peer grant shares completed text");
+        long note=db.exchange.action(blank,"chat_post",new JSONObject().put("chat",peer).put("text","shared fixture")).getLong("note_id");
+        check(!db.exchange.action(peer,"chat_withdraw",new JSONObject().put("chat",blank).put("note_id",note)).getBoolean("removed"),"cannot withdraw another sender’s notes");
+        check(db.exchange.action(blank,"chat_withdraw",target.put("note_id",note)).getBoolean("removed"),"author can withdraw own note");
+        db.exchange.disconnect(peer,blank); refused=false; try { db.exchange.action(blank,"chat_notes",target); } catch(IllegalArgumentException expected) { refused=true; }
+        check(refused && db.exchange.peers(stranger).length()==0,"revocation and unrelated chat isolation");
+        long branch=db.fork(blank,pair.get(0).id); check(db.messages(branch).isEmpty() && db.field(branch,"draft","").equals("Question") && db.messages(blank).size()==2,"fork edits selected user message as draft, source untouched");
+        db.enqueue(branch,"first","[]"); db.enqueue(branch,"second","[]"); db.draft(branch,"unsent",null,null); db.close(); db=new ChatStore(c);
+        check(db.queued(branch).size()==2 && db.promote(branch).get(0).text.equals("first") && db.field(branch,"draft","").equals("unsent"),"queue survives reopen; promotion preserves current draft and FIFO");
+        db.dropQueued(branch,db.queued(branch).get(0).id); check(db.queued(branch).isEmpty(),"drop pending turn explicitly");
         db.delete(blank); check(db.messages(blank).isEmpty() && db.versions(answer.id,blank).isEmpty(),"chat deletion cascades history"); db.close();
 
         Isolated ectx=new Isolated(base,new File(root,"engine")); ChatEngine engine=new ChatEngine(ectx);
@@ -156,6 +175,7 @@ final class ManagementTests {
         field(engine,"selfOperation",true); engine.authenticated=true;
         check(!engine.send("During update") && store.messages(z).isEmpty(),"self update excludes new task admission");
         field(engine,"selfOperation",false); engine.authenticated=false;
+        select(engine,y); engine.authenticated=true; check(engine.send("After this answer") && engine.queued(y).size()==1 && store.messages(y).size()==2 && engine.activeTasks().size()==2,"enqueue during parallel tasks does not replace the active response or enter live context"); engine.authenticated=false; select(engine,z);
         CountDownLatch parallel=new CountDownLatch(1); ((ExecutorService)field(engine,"worker")).execute(parallel::countDown);
         check(parallel.await(2,TimeUnit.SECONDS),"worker remains concurrent while another waits");
         AgentTask old=engine.task(y); engine.cancel(y,old.notificationId+999);
@@ -183,7 +203,7 @@ final class ManagementTests {
         check(restored.profiles().isEmpty() && !restored.agentEnabled,"removed profiles do not return after restart"); closeEngine(restored);
         Isolated compactContext=new Isolated(base,new File(root,"compact-engine"));
         ChatEngine compactEngine=new ChatEngine(compactContext); pumpUntil(() -> compactEngine.ready);
-        checks+=CompactTransportTests.run(compactContext,compactEngine,(ChatStore)field(compactEngine,"db"));
+        compactContext.allowForeground=true; checks+=CompactTransportTests.run(compactContext,compactEngine,(ChatStore)field(compactEngine,"db"));
         compactEngine.openTutor("mathematics","Math tutor","Tutor instructions",null); pumpUntil(() -> compactEngine.ready);
         long tutor=compactEngine.threadId();
         check(compactEngine.configuration().tools && compactEngine.configuration().instructions.equals("Tutor instructions") && compactEngine.snapshot().isEmpty(),"module tutor opens configured profile without sending requests");

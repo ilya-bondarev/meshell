@@ -23,7 +23,8 @@ final class ChatPage extends LinearLayout {
     private final TextView title,status,error,attachment,taskBanner;
     private final Button jump;
     private int sendLook=-1;
-    private final IconView send;
+    private final IconView send,stop;
+    private final Button queue;
     private final List<Bubble> bubbles=new ArrayList<>();
     private long displayedThread=-1,lastRead=-1,draftRevision=-1;
     private int lastReadAttempt=-1;
@@ -48,7 +49,7 @@ final class ChatPage extends LinearLayout {
         header.addView(new IconView(c,IconView.BACK,Language.text(R.string.chats_and_agents),v -> { saveDraftNow(); manage.run(); }),Ui.size(c,48,48));
         LinearLayout labels=Ui.column(c); Ui.pad(labels,6,0,4,0); title=Ui.bold(c,Language.text(R.string.new_chat),18,Ui.INK); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); labels.addView(title); Ui.gap(labels,5);
         status=Ui.text(c,"",11,Ui.MUTED); status.setSingleLine(true); status.setEllipsize(android.text.TextUtils.TruncateAt.END); labels.addView(status); header.addView(labels,new LayoutParams(0,-2,1));
-        header.addView(new IconView(c,IconView.TUNE,Language.text(R.string.agent_and_chat_settings),v -> AgentDialogs.chat(c,chat)),Ui.size(c,48,48));
+        header.addView(new IconView(c,IconView.TUNE,Language.text(R.string.agent_and_chat_settings),v -> AgentDialogs.chat(c,chat,this::origin)),Ui.size(c,48,48));
         header.addView(new IconView(c,IconView.COMPOSE,Language.text(R.string.new_chat),v -> { saveDraftNow(); savePosition(); chat.newThread(); }),Ui.size(c,48,48)); addView(header);
         taskBanner=Ui.text(c,"",12,Ui.ACCENT); taskBanner.setLineSpacing(Ui.dp(c,3),1); Ui.pad(taskBanner,14,10,14,10); Ui.pressable(taskBanner,Ui.ACCENT_SOFT,14,0);
         taskBanner.setOnClickListener(v -> { saveDraftNow(); savePosition(); AgentDialogs.tasks(getContext(),chat,() -> refresh()); });
@@ -66,6 +67,7 @@ final class ChatPage extends LinearLayout {
         attachment=Ui.bold(c,"",12,Ui.ACCENT); attachment.setSingleLine(true); attachment.setEllipsize(android.text.TextUtils.TruncateAt.END);
         IconView.decorate(attachment,IconView.CLIP,IconView.CHEVRON,16,Ui.ACCENT); Ui.pad(attachment,14,9,14,9); Ui.pressable(attachment,Ui.ACCENT_SOFT,999,0); attachment.setOnClickListener(v -> manageAttachments());
         LayoutParams ap=Ui.size(c,-2,-2); ap.setMargins(Ui.dp(c,14),Ui.dp(c,8),Ui.dp(c,14),0); dock.addView(attachment,ap);
+        queue=Ui.button(c,"",false,v -> TeamDialogs.queue(c,chat,displayedThread)); IconView.decorate(queue,IconView.HISTORY,IconView.CHEVRON,16,Ui.ACCENT); queue.setVisibility(GONE); dock.addView(queue,Ui.size(c,-1,42));
         LinearLayout composer=Ui.row(c); Ui.pad(composer,12,6,12,8);
         LinearLayout field=Ui.row(c); field.setGravity(Gravity.BOTTOM); field.setBackground(Ui.shape(c,Ui.PANEL,18,Ui.BORDER)); Ui.pad(field,2,3,3,3);
         IconView clip=new IconView(c,IconView.CLIP,Language.text(R.string.attach_file_or_terminal_screen),v -> { if(chat.ready) attach.run(); });
@@ -76,6 +78,7 @@ final class ChatPage extends LinearLayout {
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI); input.setBackground(null); Ui.pad(input,2,12,6,12); Ui.cursor(input);
         field.addView(input,new LayoutParams(0,-2,1));
         composer.addView(field,new LayoutParams(0,-2,1));
+        stop=new IconView(c,IconView.STOP,Language.text(R.string.stop_this_chat_s_task),v -> chat.cancel()); stop.color(Ui.DANGER); stop.glyphSize(18); field.addView(stop,Ui.size(c,44,48));
         send=new IconView(c,IconView.SEND,Language.text(R.string.send_message),v -> send()); send.glyphSize(20);
         LayoutParams sp=Ui.size(c,48,48); field.addView(send,sp); dock.addView(composer);
         input.addTextChangedListener(new TextWatcher() {
@@ -92,17 +95,15 @@ final class ChatPage extends LinearLayout {
     private void updateComposer() {
         if(send==null) return;
         boolean here=chat.busyHere(),has=!input.getText().toString().trim().isEmpty() || !attached.isEmpty() || files.length()>0;
-        send.icon(here?IconView.STOP:!chat.canSend()?IconView.KEY:IconView.SEND); send.setContentDescription(here?Language.text(R.string.stop_this_chat_s_task):!chat.canSend()?Language.text(R.string.connect_chatgpt):Language.text(R.string.send_message));
-        send.setEnabled(chat.ready && !chat.loggingIn && !chat.stopping() && (here || has || !chat.canSend()));
-        int look=!send.isEnabled()?0:here?2:1;
-        if(sendLook!=look) { sendLook=look; send.color(here?Ui.DANGER:Ui.BG);
-            int fill=look==0?Ui.PANEL3:here?Ui.DANGER_SOFT:Ui.ACCENT;
-            send.setBackground(new android.graphics.drawable.InsetDrawable(Ui.ripple(getContext(),Ui.shape(getContext(),fill,12,0),12),Ui.dp(getContext(),4))); }
-        input.setHint(here?Language.text(R.string.next_message_draft):Language.text(R.string.message));
+        stop.setVisibility(here?VISIBLE:GONE); stop.setEnabled(!chat.stopping());
+        send.icon(!chat.canSend()?IconView.KEY:IconView.SEND); send.setContentDescription(Language.text(!chat.canSend()?R.string.connect_chatgpt:here?R.string.ag_enqueue:R.string.send_message));
+        send.setEnabled(chat.ready && !chat.loggingIn && !chat.stopping() && (has || !chat.canSend()));
+        int look=send.isEnabled()?1:0; if(sendLook!=look) { sendLook=look; send.color(look==0?Ui.FAINT:Ui.BG); send.setBackground(new android.graphics.drawable.InsetDrawable(Ui.ripple(getContext(),Ui.shape(getContext(),look==0?Ui.PANEL3:Ui.ACCENT,12,0),12),Ui.dp(getContext(),4))); }
+        input.setHint(Language.text(here?R.string.ag_after:R.string.message));
         input.setEnabled(chat.ready);
     }
     private void send() {
-        if(chat.busyHere()) { chat.cancel(); return; }
+        if(displayedThread!=chat.threadId()) return;
         if(!chat.canSend()) { account.run(); return; }
         String prompt=input.getText().toString().trim(); if(prompt.isEmpty() && attached.isEmpty() && files.length()==0) return;
         if(!attached.isEmpty()) prompt+=(prompt.isEmpty()?Language.text(R.string.analyze_the_attached_text):"")+Language.text(R.string.attachment_2)+attachedTitle+"]\n"+attached+Language.text(R.string.end_of_attachment);
@@ -147,13 +148,19 @@ final class ChatPage extends LinearLayout {
         if(displayedThread>0 && !settingDraft && !text.equals(composerSaved)) { chat.saveDraft(displayedThread,text); composerSaved=text; }
     }
     private void savePosition() { if(displayedThread>0) chat.scrollPosition(displayedThread,scroll.getScrollY(),scroll.policy.following); }
+    private void origin() {
+        long source=chat.origin(displayedThread),pivot=chat.pivot(displayedThread); if(source==0) return; saveDraftNow(); savePosition(); chat.selectThread(source,() -> { refresh(); scroll.post(() -> { if(displayedThread==source) for(Bubble b:bubbles) if(b.id==pivot) { scroll.restorePosition(b.card.getTop(),false); break; } }); });
+    }
+    private void edit(ChatStore.Message m) {
+        new ThemeDialog(getContext()).setTitle(Language.text(R.string.ag_edit)).setMessage(Language.text(R.string.ag_edit_hint)).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.ag_branch),(d,n) -> { saveDraftNow(); savePosition(); chat.editBranch(m.thread,m.id,() -> { refresh(); scroll.jumpToEnd(); input.requestFocus(); }); }).show();
+    }
     private Bubble addBubble(ChatStore.Message message) {
         Context c=getContext(); boolean user="user".equals(message.role); LinearLayout card,inner;
         if(user) {
             // Own messages: a right-aligned bubble that wraps short text and never spans the full width.
             card=Ui.row(c); card.setGravity(Gravity.END); Ui.pad(card,56,0,14,0); inner=Ui.column(c); Ui.pad(inner,14,10,14,10);
             android.graphics.drawable.GradientDrawable shape=Ui.shape(c,Ui.PANEL3,0,0); float r=Ui.dp(c,Themes.current.corner(20)),tip=Ui.dp(c,Themes.current.corner(6));
-            shape.setCornerRadii(new float[]{r,r,r,r,tip,tip,r,r}); inner.setBackground(shape); card.addView(inner,new LayoutParams(-2,-2));
+            shape.setCornerRadii(new float[]{r,r,r,r,tip,tip,r,r}); inner.setBackground(shape); IconView fork=new IconView(c,IconView.COMPOSE,Language.text(R.string.ag_edit),v -> edit(message)); fork.color(Ui.FAINT); fork.glyphSize(16); card.addView(fork,Ui.size(c,40,44)); card.addView(inner,new LayoutParams(-2,-2));
         } else { card=Ui.column(c); Ui.pad(card,18,0,14,0); inner=card; }
         LayoutParams cp=Ui.size(c,-1,-2); cp.bottomMargin=Ui.dp(c,user?14:20); content.addView(card,cp);
         if(!user) {
@@ -225,6 +232,7 @@ final class ChatPage extends LinearLayout {
             scroll.policy.restore(chat.follows(thread));
         }
         if(draftRevision!=chat.managementRevision()) {
+            int waiting=chat.queued(thread).size(); queue.setVisibility(waiting>0?VISIBLE:GONE); queue.setText(Language.text(R.string.ag_queue)+" · "+waiting);
             String persisted=chat.draft();
             if(input.getText().toString().equals(composerSaved) && !persisted.equals(composerSaved)) {
                 int start=input.getSelectionStart(),end=input.getSelectionEnd(); boolean atEnd=start==input.length();
@@ -265,7 +273,7 @@ final class ChatPage extends LinearLayout {
                 if(!b.actions.equals(m.actions)) { b.actions=m.actions; try { b.actionCount=new JSONArray(m.actions).length(); } catch(Exception ignored) { b.actionCount=0; }
                     if(b.dialog!=null && b.dialog.isShowing()) b.detail.setText(actionDetails(m.actions)); contentChanged=true; }
                 b.actionsRow.setText(getContext().getString(R.string.action_log_count,b.actionCount)); b.actionsRow.setVisibility(b.actionCount==0?GONE:VISIBLE); b.actionsRow.setTextColor("streaming".equals(m.state)?Ui.ACCENT:Ui.MUTED);
-                String meta="streaming".equals(m.state)?chat.phase:m.error;
+                String meta="streaming".equals(m.state)?chat.phase:Language.text(R.string.request_failed).equals(m.error)?Language.text(R.string.ag_unknown_saved):m.error;
                 if(!b.meta.getText().toString().equals(meta)) contentChanged=true; b.meta.setText(meta); b.meta.setVisibility(meta.isEmpty()?GONE:VISIBLE); b.meta.setTextColor(!m.error.isEmpty()?Ui.DANGER:"streaming".equals(m.state)?Ui.ACCENT:Ui.MUTED);
                 boolean latest=RetryPolicy.eligible(messages,m.id);
                 int retryVisibility=latest?VISIBLE:GONE,previousVisibility=m.versions>0?VISIBLE:GONE;
@@ -277,7 +285,7 @@ final class ChatPage extends LinearLayout {
         title.setText(chat.threadTitle);
         status.setText(chat.busyHere()?chat.phase:!chat.canSend()?Language.text(R.string.sign_in_to_chatgpt):chat.configuration().name+" · "+chat.model);
         status.setTextColor(chat.busyHere()?Ui.ACCENT:Ui.MUTED);
-        taskBanner.setVisibility(chat.busy && !chat.busyHere()?VISIBLE:GONE); taskBanner.setText("●  "+chat.taskLabel()+"\n"+chat.phase+Language.text(R.string.open_running_chat));
+        int count=chat.activeTasks().size(); taskBanner.setVisibility(count>1 || (count==1 && !chat.busyHere())?VISIBLE:GONE); taskBanner.setText(count>1?Language.text(R.string.active_tasks)+count:"●  "+chat.taskLabel()+"\n"+chat.phase+Language.text(R.string.open_running_chat));
         error.setText(chat.error); error.setVisibility(chat.error.isEmpty()?GONE:VISIBLE);
         StringBuilder summary=new StringBuilder(); for(int i=0;i<files.length();i++) { JSONObject item=files.optJSONObject(i); if(item==null) continue; if(summary.length()>0) summary.append(" · "); summary.append(item.optString("name")); }
         if(!attached.isEmpty()) { if(summary.length()>0) summary.append(" · "); summary.append(attachedTitle); }

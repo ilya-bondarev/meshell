@@ -10,6 +10,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -27,6 +28,7 @@ final class SettingsPage extends ScrollView {
     private final LinearLayout secretRows;
     private final EditText contextSize;
     private final CheckBox agent;
+    private final Switch fast;
     private final Button model,reset,codex;
     private int secretRevision=-1;
     SettingsPage(Context context,ChatEngine chat,Runnable account,Runnable back,Runnable importFile,Runnable themes) {
@@ -68,6 +70,8 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
         LinearLayout thread=group(body);
         scope=Ui.bold(context,"",14,Ui.ACCENT); scope.setMaxLines(2); scope.setEllipsize(TextUtils.TruncateAt.END); thread.addView(scope); Ui.gap(thread,12); thread.addView(label(Language.text(R.string.model_and_effort)));
         model=Ui.button(context,"",false,v -> chooseModel()); thread.addView(model,Ui.size(context,-1,48)); Ui.gap(thread,6);
+        fast=Ui.toggle(context,Language.text(R.string.ag_fast),false); thread.addView(fast,Ui.size(context,-1,48));
+        fast.setOnClickListener(v -> { AgentConfig current=chat.configuration(); if(chat.ready && OpenAiClient.fast(chat.modelInfo(current.model))) chat.setConfiguration(chat.threadId(),current.speed(fast.isChecked()),chat.profileId); });
         modelInfo=Ui.caption(context,""); thread.addView(modelInfo); Ui.gap(thread,16);
         thread.addView(label(Language.text(R.string.input_context_budget_estimated_tokens)));
         contextSize=Ui.input(context,"",false); contextSize.setInputType(InputType.TYPE_CLASS_NUMBER); contextSize.setText(Integer.toString(chat.contextTokens));
@@ -132,9 +136,9 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
     private void chooseModel() {
         List<String> models=chat.modelChoices();
         new ThemeDialog(getContext()).setTitle(Language.text(R.string.model)).setItems(models.toArray(new String[0]),(d,index) -> {
-            String selected=models.get(index); List<String> levels=chat.effortsFor(selected);
+            String selected=models.get(index); List<String> levels=chat.effortsFor(selected); levels.add(0,Language.text(R.string.ag_auto));
             new ThemeDialog(getContext()).setTitle(Language.text(R.string.reasoning_effort)+" · "+selected).setItems(levels.toArray(new String[0]),(x,y) -> {
-                chat.selectModel(selected,levels.get(y)); refresh();
+                chat.selectModel(selected,y==0?"auto":levels.get(y)); refresh();
             }).show();
         }).setNeutralButton(Language.text(R.string.refresh_list),(d,w) -> {
             toast(Language.text(R.string.loading_model_catalog));
@@ -291,7 +295,8 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
         accountState.setText(chat.authenticated?chat.authLabel:Language.text(R.string.not_connected));
         codex.setText(String.format(Language.locale(),Language.text(R.string.update_codex),chat.codexVersion()));
         scope.setText(chat.threadTitle+" · "+chat.configuration().name);
-        model.setText(chat.model+" / "+chat.effort+"  ⌄");
+        model.setText(chat.model+" / "+(chat.effortsFor(chat.model).contains(chat.effort)?chat.effort:Language.text(R.string.ag_auto))+"  ⌄");
+        boolean accelerated=OpenAiClient.fast(chat.modelInfo(chat.model)); fast.setVisibility(accelerated?VISIBLE:GONE); fast.setChecked(accelerated && chat.configuration().fast);
         int max=chat.modelInfo(chat.model).optInt("context_window"); modelInfo.setText(max>0?Language.text(R.string.model_context_limit)+max+Language.text(R.string.tokens):Language.text(R.string.model_context_limit_unavailable));
         usage.setText(Language.text(R.string.context_2)+chat.contextEstimate+Language.text(R.string.input)+chat.lastInputTokens);
         limits.setText(quota(chat.limits)+Language.text(R.string.available_resets_2)+chat.availableResets()+

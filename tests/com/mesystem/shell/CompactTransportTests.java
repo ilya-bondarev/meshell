@@ -30,7 +30,7 @@ final class CompactTransportTests {
         public String getCipherSuite() { return "offline"; }
         public Certificate[] getLocalCertificates() { return null; }
         public Certificate[] getServerCertificates() { return null; }
-        public OutputStream getOutputStream() { return sent; }
+        public OutputStream getOutputStream() throws IOException { if(reply.status==-1) throw new UnknownHostException(); return sent; }
         public int getResponseCode() { return reply.status; }
         public InputStream getInputStream() { return new ByteArrayInputStream(reply.body.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
         public InputStream getErrorStream() { return getInputStream(); }
@@ -75,7 +75,7 @@ final class CompactTransportTests {
             accounts.add(other); check(accounts.entries().size()==2,"same account reconnect does not duplicate");
             accounts.removeActive(); check(accounts.load()==null && accounts.entries().size()==1,"removal does not automatically rotate credentials");
             accounts.select(old); check(new AccountStore(store).load().getString("access_token").equals(legacy.getString("access_token")),"explicit account selection persists");
-            OpenAiClient client=new OpenAiClient(accounts); int[] usage={0}; StringBuilder text=new StringBuilder();
+            OpenAiClient client=new OpenAiClient(accounts); client.catalog=new JSONArray().put(new JSONObject().put("slug","model-test").put("supported_reasoning_levels",new JSONArray().put("low").put("high"))); int[] usage={0}; StringBuilder text=new StringBuilder();
             OpenAiClient.Output sink=new OpenAiClient.Output() {
                 public void delta(String value) { text.append(value); }
                 public void completed(String model,int tokens) { usage[0]+=tokens; }
@@ -201,6 +201,45 @@ final class CompactTransportTests {
             replies.add(new Reply("/backend-api/codex/responses",200,"data: "+growingStep+"\n\n"));
             respond(engine,growing,new AgentConfig("offline","model-test","high",64000,true,""));
             check(growing.state.equals("error") && requests.size()==before+2 && !new JSONArray(growing.actions).getJSONObject(0).optString("output").isEmpty(),"context growth after failed compaction stops without trimming or replay and keeps the completed tool result");
+            final String path="/backend-api/codex/responses";
+            long recovery=db.create(); ChatStore.Message interrupted=db.addTurn(recovery,"Use the saved work","[]").get(1);
+            JSONArray doneLog=new JSONArray(),doneWire=new JSONArray();
+            for(int n=0;n<15;n++) { String id="saved-"+n;
+                doneLog.put(new JSONObject().put("name","write_file").put("state","done").put("output","ok"));
+                doneWire.put(new JSONObject().put("type","function_call").put("name","write_file").put("call_id",id).put("arguments","{}"));
+                doneWire.put(new JSONObject().put("type","function_call_output").put("call_id",id).put("output","ok")); }
+            interrupted.actions=doneLog.toString(); interrupted.wire=doneWire.toString(); db.save(interrupted);
+            String broken="data: {\"type\":\"response.output_text.delta\",\"delta\":\"partial fixture\"}\n\n";
+            replies.add(new Reply(path,200,broken)); before=requests.size(); respond(engine,interrupted,config);
+            check(requests.size()==before+1 && interrupted.state.equals("error") && interrupted.error.contains("EOFException") && interrupted.text.equals("partial fixture") && interrupted.actions.equals(doneLog.toString()),"lost response with 15 completed actions preserves text and journal; default makes no inference retry");
+            ChatStore.Message live=db.addTurn(db.create(),"Reconnect once","[]").get(1); engine.reconnect(live.thread,true);
+            live.actions=doneLog.toString(); live.wire=doneWire.toString();
+            replies.add(new Reply(path,200,broken)); replies.add(new Reply(path,200,sse)); before=requests.size(); respond(engine,live,config);
+            check(live.state.equals("complete") && live.text.contains("partial fixture") && live.actions.equals(doneLog.toString()) && requests.size()==before+2 && requests.get(before+1).body().getJSONArray("input").toString().contains("saved-14"),"opt-in resumes with settled tools and partial text, without rerunning actions");
+            ChatStore.Message never=db.addTurn(db.create(),"Unknown outcome","[]").get(1); never.actions="[{\"name\":\"write_file\",\"state\":\"interrupted\"}]"; engine.reconnect(never.thread,true); before=requests.size(); replies.add(new Reply(path,200,broken)); respond(engine,never,config);
+            check(never.state.equals("error") && requests.size()==before+1,"unknown local outcome blocks auto continuation");
+            ChatStore.Message dup=db.addTurn(db.create(),"Do not repeat","[]").get(1); dup.actions=doneLog.toString(); dup.wire=doneWire.toString();
+            JSONObject repeatCall=new JSONObject().put("type","response.completed").put("response",new JSONObject().put("output",new JSONArray().put(doneWire.getJSONObject(0))));
+            replies.add(new Reply(path,200,"data: "+repeatCall+"\n\n")); respond(engine,dup,config);
+            check(dup.state.equals("error") && dup.actions.equals(doneLog.toString()) && dup.wire.equals(doneWire.toString()),"duplicate call id rejected before logging or execution");
+            ChatStore.Message nosend=db.addTurn(db.create(),"DNS first","[]").get(1); before=requests.size(); replies.add(new Reply(path,-1,"")); replies.add(new Reply(path,200,sse)); respond(engine,nosend,config);
+            check(nosend.state.equals("complete") && requests.size()==before+2 && requests.get(before).sent.size()==0 && RetryPolicy.reconnectDelay(2)==0,"pre-upload reconnect is bounded and sends the body only once");
+            ChatStore.Message capped=db.addTurn(db.create(),"Output cap","[]").get(1); before=requests.size(); engine.reconnect(capped.thread,true);
+            replies.add(new Reply(path,200,"data: {\"type\":\"response.incomplete\",\"response\":{\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}}\n\n")); respond(engine,capped,config);
+            check(capped.error.contains("max_output_tokens") && requests.size()==before+1,"provider incomplete reason visible without retry");
+            JSONObject capability=client.info("model-test"); capability.put("service_tiers",new JSONArray().put(new JSONObject().put("id","priority")));
+            AgentConfig fast=new AgentConfig("fixture","model-test","not-advertised",64000,false,"",true); replies.add(new Reply(path,200,sse)); client.stream(fast,new JSONArray(),new JSONArray(),"fixture",new OpenAiClient.Cancel(),sink);
+            JSONObject body=requests.get(requests.size()-1).body(); check(!body.has("reasoning") && body.getString("service_tier").equals("priority"),"tier and effort are independently gated by the live model record");
+            capability.remove("service_tiers"); replies.add(new Reply(path,200,sse)); client.stream(fast,new JSONArray(),new JSONArray(),"fixture",new OpenAiClient.Cancel(),sink);
+            check(!requests.get(requests.size()-1).body().has("service_tier"),"removed tier cannot be sent by stale profile");
+            long parentThread=db.create(); ChatStore.Message boss=db.addTurn(parentThread,"private-parent-marker","[]").get(1); OpenAiClient.Cancel parentToken=new OpenAiClient.Cancel();
+            java.lang.reflect.Method begin=ChatEngine.class.getDeclaredMethod("beginTask",ChatStore.Message.class,AgentConfig.class,OpenAiClient.Cancel.class),end=ChatEngine.class.getDeclaredMethod("endTask",OpenAiClient.Cancel.class,ChatStore.Message.class),analyst=ChatEngine.class.getDeclaredMethod("analyst",AgentTask.class,String.class,JSONObject.class);
+            begin.setAccessible(true); end.setAccessible(true); analyst.setAccessible(true); engine.delegates(parentThread,true); check((Boolean)begin.invoke(engine,boss,config,parentToken),"parent task registered");
+            AgentTask parent=engine.task(parentThread); replies.add(new Reply(path,200,sse));
+            JSONObject child=(JSONObject)analyst.invoke(engine,parent,"agent_spawn",new JSONObject().put("task","own-child-prompt"));
+            JSONObject report=(JSONObject)analyst.invoke(engine,parent,"agent_join",child); JSONObject sentChild=requests.get(requests.size()-1).body();
+            check(!sentChild.has("tools") && !sentChild.toString().contains("private-parent-marker") && sentChild.toString().contains("own-child-prompt") && report.getString("state").equals("complete") && report.getString("report").equals("working checkpoint"),"parallel child returns report without parent history or tools");
+            end.invoke(engine,parentToken,boss);
 long marathonThread=db.create(); ChatStore.Message marathon=db.addTurn(marathonThread,"Count offline steps","[]").get(1);
 JSONObject args=new JSONObject().put("message_id",marathon.id).put("action_index",0).put("char_count",1);
 for(int i=0;i<105;i++) {

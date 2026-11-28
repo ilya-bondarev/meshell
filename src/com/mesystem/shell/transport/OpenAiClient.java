@@ -50,10 +50,21 @@ final class OpenAiClient {
         synchronized void attachSocket(java.net.Socket value) throws IOException { check(); socket=value; }
         synchronized void detachSocket(java.net.Socket value) { if(socket==value) socket=null; }
         synchronized void stop() {
-            stopped=true; if(connection!=null) connection.disconnect();
+            stopped=true; notifyAll(); if(connection!=null) connection.disconnect();
             if(socket!=null) try { socket.close(); } catch(IOException ignored) { }
         }
+        synchronized void pause(int millis) throws Exception {
+            long end=android.os.SystemClock.elapsedRealtime()+millis;
+            for(;;) { check(); long left=end-android.os.SystemClock.elapsedRealtime(); if(left<=0) return; wait(left); }
+        }
         void check() throws IOException { if(stopped) throw new IOException(Language.text(R.string.stopped)); }
+    }
+    static final class LostStream extends IOException {
+        LostStream(IOException cause) { super(Language.text(R.string.ag_connection_lost)+" ("+cause.getClass().getSimpleName()+")",cause); }
+    }
+    /** No response body bytes were submitted by this attempt. */
+    static final class NotSent extends IOException {
+        NotSent(IOException cause) { super(Language.text(R.string.ag_not_sent),cause); }
     }
     static final class HttpFailure extends IOException {
         final int status;
@@ -214,6 +225,24 @@ final class OpenAiClient {
             "refresh_token",refresh),"application/x-www-form-urlencoded",null,cancel);
         JSONObject normalized=normalize(updated,current); cancel.check(); store.refresh(current,normalized); return normalized;
     }
+    JSONObject info(String model) {
+        JSONArray snapshot=catalog;
+        for(int i=0;i<snapshot.length();i++) { JSONObject m=snapshot.optJSONObject(i); if(m!=null && model.equals(m.optString("slug",m.optString("id")))) return m; }
+        return new JSONObject();
+    }
+    static List<String> efforts(JSONObject info) {
+        List<String> out=new ArrayList<>(); JSONArray levels=info.optJSONArray("supported_reasoning_levels");
+        if(levels==null) levels=info.optJSONArray("supported_reasoning_efforts");
+        if(levels!=null) for(int i=0;i<levels.length();i++) { Object item=levels.opt(i); String id=item instanceof JSONObject?((JSONObject)item).optString("effort"):item instanceof String?(String)item:"";
+            if(!id.isEmpty() && !out.contains(id)) out.add(id); }
+        return out;
+    }
+    static boolean fast(JSONObject info) {
+        JSONArray tiers=info.optJSONArray("service_tiers"),legacy=info.optJSONArray("additional_speed_tiers");
+        if(tiers!=null) for(int i=0;i<tiers.length();i++) { JSONObject t=tiers.optJSONObject(i); if(t!=null && "priority".equals(t.optString("id"))) return true; }
+        if(legacy!=null) for(int i=0;i<legacy.length();i++) if("fast".equals(legacy.optString(i))) return true;
+        return false;
+    }
     List<String> models(Cancel cancel) throws Exception {
         JSONObject result;
         try { result=json(BACKEND+"/models?client_version="+clientVersion,"GET",null,null,credential(cancel,false),cancel); }
@@ -264,17 +293,33 @@ final class OpenAiClient {
         }
         throw new IOException(Language.text(R.string.sign_in_expired));
     }
+    private static IOException streamFailure(JSONObject event) {
+        JSONObject response=event.optJSONObject("response"), details=response==null?null:response.optJSONObject("incomplete_details");
+        JSONObject error=response==null?null:response.optJSONObject("error"); if(error==null) error=event.optJSONObject("error");
+        if(error==null) error=event;
+        String code=details==null?error.optString("code",""):details.optString("reason",error.optString("code",""));
+        String detail=error.isNull("message")?"":error.optString("message").trim();
+        if(!code.matches("[a-zA-Z0-9_.-]{1,96}")) code="";
+        String reason=Language.text("max_output_tokens".equals(code)?R.string.ag_output_limit:R.string.model_response_incomplete);
+        return new IOException(reason+(code.isEmpty()?"":" ("+code+")")+(detail.isEmpty()?"":" · "+ChatStore.shortText(detail,300)));
+    }
     JSONObject summarize(String model,String effort,JSONArray input,String instructions,Cancel cancel,Output output) throws Exception {
-        return stream(model,effort,input,new JSONArray(),instructions,cancel,output,COMPACT_TIMEOUT_MILLIS);
+        return stream(model,effort,input,new JSONArray(),instructions,cancel,output,COMPACT_TIMEOUT_MILLIS,false);
     }
     JSONObject stream(String model,String effort,JSONArray messages,JSONArray tools,String instructions,Cancel cancel,Output output) throws Exception {
-        return stream(model,effort,messages,tools,instructions,cancel,output,0);
+        return stream(model,effort,messages,tools,instructions,cancel,output,0,false);
     }
-    private JSONObject stream(String model,String effort,JSONArray messages,JSONArray tools,String instructions,Cancel cancel,Output output,int deadlineMillis) throws Exception {
+    JSONObject stream(AgentConfig config,JSONArray messages,JSONArray tools,String instructions,Cancel cancel,Output output) throws Exception {
+        return stream(config.model,config.effort,messages,tools,instructions,cancel,output,0,config.fast);
+    }
+    private JSONObject stream(String model,String effort,JSONArray messages,JSONArray tools,String instructions,Cancel cancel,Output output,int deadlineMillis,boolean accelerate) throws Exception {
         String endpoint=BACKEND+"/responses";
         JSONObject request=new JSONObject().put("model",model).put("stream",true).put("store",false)
-            .put("instructions",instructions).put("input",messages).put("reasoning",new JSONObject().put("effort",effort))
+            .put("instructions",instructions).put("input",messages)
             .put("include",new JSONArray().put("reasoning.encrypted_content"));
+        JSONObject capabilities=info(model);
+        if(efforts(capabilities).contains(effort)) request.put("reasoning",new JSONObject().put("effort",effort));
+        if(accelerate && fast(capabilities)) request.put("service_tier","priority");
         if(tools!=null && tools.length()>0) request.put("tools",tools).put("parallel_tool_calls",false);
         final JSONObject[] completed={null};
         for(int attempt=0;attempt<2;attempt++) {
@@ -284,12 +329,15 @@ final class OpenAiClient {
                 byte[] encoded=request.toString().getBytes(StandardCharsets.UTF_8);
                 conn=open(endpoint,"POST",encoded,"application/json",auth,cancel);
                 timer=deadline(conn,deadlineMillis);
-                send(conn,encoded);
+                java.io.OutputStream upload;
+                try { upload=conn.getOutputStream(); }
+                catch(java.net.UnknownHostException | java.net.ConnectException beforeBody) { throw new NotSent(beforeBody); }
+                try(java.io.OutputStream out=upload) { out.write(encoded); }
                 if(conn.getResponseCode()==401 && attempt==0) continue;
                 if(conn.getResponseCode()!=200) throw rejected(conn);
                 final StringBuilder text=new StringBuilder();
                 final java.util.TreeMap<Integer,JSONObject> streamedItems=new java.util.TreeMap<>();
-                SseReader.read(new InputStreamReader(conn.getInputStream(),StandardCharsets.UTF_8),data -> {
+                try { SseReader.read(new InputStreamReader(conn.getInputStream(),StandardCharsets.UTF_8),data -> {
                     cancel.check();
                     if("[DONE]".equals(data)) throw new IOException(Language.text(R.string.response_completion_not_confirmed));
                     JSONObject event=new JSONObject(data); String type=event.optString("type");
@@ -327,13 +375,10 @@ final class OpenAiClient {
                         output.completed(response.optString("model",model),usage==null?0:usage.optInt("total_tokens"));
                         return false;
                     } else if("error".equals(type) || "response.failed".equals(type) || "response.incomplete".equals(type)) {
-                        JSONObject response=event.optJSONObject("response");
-                        JSONObject error=response==null?event.optJSONObject("error"):response.optJSONObject("error");
-                        throw new IOException(error==null?event.optString("message",Language.text(R.string.model_response_incomplete)):
-                            error.optString("message",Language.text(R.string.openai_error)));
+                            throw streamFailure(event);
                     }
                     return true;
-                });
+                    }); } catch(java.io.EOFException | java.net.SocketTimeoutException | java.net.SocketException broken) { throw new LostStream(broken); }
                 if(completed[0]==null) throw new IOException(Language.text(R.string.stream_ended_without_completion_confirmation));
                 return completed[0];
             } finally { clearDeadline(timer); if(conn!=null) { cancel.detach(conn); conn.disconnect(); } }

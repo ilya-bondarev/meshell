@@ -11,6 +11,8 @@ import java.util.List;
 import org.json.JSONArray;
 
 final class ChatStore extends SQLiteOpenHelper {
+    static final int VERSION=7;
+    final ChatExchange exchange=new ChatExchange(this);
     static final class Message {
         final long id,thread;
         final String role;
@@ -33,7 +35,7 @@ final class ChatStore extends SQLiteOpenHelper {
         final String id; final AgentConfig config;
         Profile(String id,AgentConfig config) { this.id=id; this.config=config; }
     }
-    ChatStore(Context context) { super(context,"chats.db",null,6); ChatBackup.beforeOpen(context); setWriteAheadLoggingEnabled(true); }
+    ChatStore(Context context) { super(context,"chats.db",null,VERSION); ChatBackup.beforeOpen(context); setWriteAheadLoggingEnabled(true); }
     @Override public void onConfigure(SQLiteDatabase db) { db.setForeignKeyConstraintsEnabled(true); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE threads (id INTEGER PRIMARY KEY, title TEXT NOT NULL, updated INTEGER NOT NULL,"+
@@ -42,12 +44,17 @@ final class ChatStore extends SQLiteOpenHelper {
             "draft TEXT NOT NULL DEFAULT '', draft_files TEXT NOT NULL DEFAULT '[]', draft_extra TEXT NOT NULL DEFAULT '')");
         db.execSQL("CREATE TABLE messages (id INTEGER PRIMARY KEY, thread INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE, "+
             "role TEXT NOT NULL, text TEXT NOT NULL, state TEXT NOT NULL, error TEXT NOT NULL DEFAULT '', wire TEXT NOT NULL DEFAULT '[]', actions TEXT NOT NULL DEFAULT '[]', attachments TEXT NOT NULL DEFAULT '[]', attempt INTEGER NOT NULL DEFAULT 0)");
-        db.execSQL("CREATE INDEX thread_messages ON messages(thread,id)"); managementTables(db); counters(db);
+        db.execSQL("CREATE INDEX thread_messages ON messages(thread,id)"); managementTables(db); counters(db); agentTables(db);
     }
     private static void managementTables(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE agent_profiles (id TEXT PRIMARY KEY, settings TEXT NOT NULL, updated INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE message_versions (id INTEGER PRIMARY KEY, message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, text TEXT NOT NULL, state TEXT NOT NULL, error TEXT NOT NULL, saved INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX message_attempts ON message_versions(message,id)");
+    }
+    private static void agentTables(SQLiteDatabase db) {
+        ChatExchange.create(db);
+        db.execSQL("CREATE TABLE outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, thread INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE, body TEXT NOT NULL, files TEXT NOT NULL)");
+        db.execSQL("CREATE INDEX queued_by_chat ON outbox(thread,id)");
     }
     private static void counters(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE chat_counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL)");
@@ -67,6 +74,7 @@ final class ChatStore extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE messages ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0");
             counters(db);
         }
+        if(oldVersion<7) agentTables(db);
     }
     void migrateUi(SharedPreferences prefs,AgentConfig defaults) {
         if(prefs.getBoolean("chat-management-migrated",false)) return;
@@ -91,18 +99,18 @@ final class ChatStore extends SQLiteOpenHelper {
     }
     void recover() {
         SQLiteDatabase database=getWritableDatabase();
-        try(Cursor rows=database.rawQuery("SELECT id,text FROM messages WHERE role='assistant' AND actions='[]' AND text LIKE '%**▶ %'",null)) {
+        try(Cursor rows=database.rawQuery("SELECT id FROM messages WHERE role='assistant' AND actions='[]' AND text LIKE '%**▶ %'",null)) {
             while(rows.moveToNext()) try {
-                JSONArray actions=new JSONArray(); String text=ActionLog.migrate(rows.getString(1),actions);
+                JSONArray actions=new JSONArray(); String text=ActionLog.migrate(largeText(database,"messages","text",rows.getLong(0)),actions);
                 if(actions.length()>0) { ContentValues values=new ContentValues(); values.put("text",text); values.put("actions",actions.toString()); database.update("messages",values,"id=?",new String[]{rows.getString(0)}); }
             } catch(Exception ignored) { }
         }
-        database.execSQL("UPDATE messages SET state='interrupted',error='Task interrupted: process stopped or app updated. Changes may have happened; check the state before continuing.' WHERE state='streaming'");
-        try(Cursor rows=database.rawQuery("SELECT id,actions FROM messages WHERE state='interrupted'",null)) {
+        database.execSQL("UPDATE messages SET state='interrupted',error=? WHERE state='streaming'",new Object[]{Language.text(R.string.ag_process_lost)});
+        try(Cursor rows=database.rawQuery("SELECT id FROM messages WHERE state='interrupted' AND actions<>'[]'",null)) {
             while(rows.moveToNext()) try {
-                JSONArray log=new JSONArray(rows.getString(1));
-                for(int i=0;i<log.length();i++) if("running".equals(log.getJSONObject(i).optString("state"))) log.getJSONObject(i).put("state","interrupted").put("output",Language.text(R.string.outcome_unconfirmed_check_the_actual_state_first));
-                ContentValues v=new ContentValues(); v.put("actions",log.toString()); database.update("messages",v,"id=?",new String[]{rows.getString(0)});
+                JSONArray log=new JSONArray(largeText(database,"messages","actions",rows.getLong(0))); boolean dirty=false;
+                for(int i=0;i<log.length();i++) if("running".equals(log.getJSONObject(i).optString("state"))) { dirty=true; log.getJSONObject(i).put("state","interrupted").put("output",Language.text(R.string.outcome_unconfirmed_check_the_actual_state_first)); }
+                if(!dirty) continue; ContentValues v=new ContentValues(); v.put("actions",log.toString()); database.update("messages",v,"id=?",new String[]{rows.getString(0)});
             } catch(Exception ignored) { }
         }
     }
@@ -221,13 +229,42 @@ final class ChatStore extends SQLiteOpenHelper {
         database.update("threads",update,"id=?",new String[]{Long.toString(thread)});
         return new Message(id,thread,role,text,state,"");
     }
-    List<Message> addTurn(long thread,String prompt,String files) {
+    List<Message> addTurn(long thread,String prompt,String files) { return addTurn(thread,prompt,files,true); }
+    private List<Message> addTurn(long thread,String prompt,String files,boolean clearDraft) {
         SQLiteDatabase database=getWritableDatabase(); database.beginTransaction();
         try {
             Message user=add(thread,"user",prompt,"complete"); user.attachments=files; save(user);
-            Message answer=add(thread,"assistant","","streaming"); draft(thread,"","[]",""); flag(thread,"archived",false);
+            Message answer=add(thread,"assistant","","streaming"); if(clearDraft) draft(thread,"","[]",""); flag(thread,"archived",false);
             database.setTransactionSuccessful(); List<Message> pair=new ArrayList<>(); pair.add(user); pair.add(answer); return pair;
         } finally { database.endTransaction(); }
+    }
+    void enqueue(long thread,String text,String files) {
+        SQLiteDatabase db=getWritableDatabase(); db.beginTransaction(); try { ContentValues v=new ContentValues(); v.put("thread",thread); v.put("body",text); v.put("files",files); db.insertOrThrow("outbox",null,v); draft(thread,"","[]",""); db.setTransactionSuccessful(); } finally { db.endTransaction(); }
+    }
+    List<Message> queued(long thread) {
+        List<Message> out=new ArrayList<>(); try(Cursor c=getReadableDatabase().rawQuery("SELECT id,substr(body,1,140),files FROM outbox WHERE thread=? ORDER BY id",new String[]{""+thread})) { while(c.moveToNext()) { Message m=new Message(c.getLong(0),thread,"user",c.getString(1),"queued",""); m.attachments=c.getString(2); out.add(m); } } return out;
+    }
+    void dropQueued(long thread,long id) {
+        SQLiteDatabase db=getWritableDatabase(); try(Cursor c=db.rawQuery("SELECT files FROM outbox WHERE id=? AND thread=?",new String[]{""+id,""+thread})) { if(c.moveToFirst()) { String files=c.getString(0); db.delete("outbox","id=? AND thread=?",new String[]{""+id,""+thread}); removeFiles(files); } }
+    }
+    List<Message> promote(long thread) {
+        SQLiteDatabase db=getWritableDatabase(); db.beginTransaction(); try(Cursor c=db.rawQuery("SELECT id,body,files FROM outbox WHERE thread=? ORDER BY id LIMIT 1",new String[]{""+thread})) {
+            if(!c.moveToFirst()) return java.util.Collections.emptyList(); List<Message> pair=addTurn(thread,c.getString(1),c.getString(2),false); db.delete("outbox","id=?",new String[]{c.getString(0)}); db.setTransactionSuccessful(); return pair;
+        } finally { db.endTransaction(); }
+    }
+    /** Copy the prefix as independent records. Editing opens a draft; no response is replayed. */
+    long fork(long source,long pivot) throws Exception {
+        SQLiteDatabase db=getWritableDatabase(); List<java.io.File> copies=new ArrayList<>(); db.beginTransaction();
+        try { Conversation src=conversation(source); if(src==null) throw new IllegalArgumentException("Missing source chat"); long dst=create();
+            db.execSQL("UPDATE threads SET settings=?,profile=? WHERE id=?",new Object[]{src.settings,src.profile,dst}); rename(dst,Language.text(R.string.ag_branch)+" · "+shortText(src.title,64));
+            boolean found=false; for(Message m:messages(source)) {
+                if(m.id>pivot) break; String files=Attachments.duplicate(m.attachments,copies);
+                if(m.id==pivot) { if(!m.role.equals("user")) break; draft(dst,m.text,files,null); found=true; break; }
+                Message n=add(dst,m.role,m.text,m.state); n.actions=m.actions; n.attachments=files; n.error=m.error; n.attempt=m.attempt; n.wire=m.wire; save(n);
+                db.execSQL("INSERT INTO message_versions(message,text,state,error,saved) SELECT ?,text,state,error,saved FROM message_versions WHERE message=? ORDER BY id",new Object[]{n.id,m.id});
+            }
+            if(!found) throw new IllegalArgumentException("Message not in this chat"); db.setTransactionSuccessful(); return dst;
+        } catch(Exception failure) { for(java.io.File copy:copies) copy.delete(); throw failure; } finally { db.endTransaction(); }
     }
     void save(Message m) {
         ContentValues v=new ContentValues(); v.put("text",m.text); v.put("state",m.state); v.put("error",m.error);
@@ -305,6 +342,7 @@ final class ChatStore extends SQLiteOpenHelper {
     }
     void delete(long thread) {
         for(Message m:messages(thread)) removeFiles(m.attachments);
+        for(Message m:queued(thread)) removeFiles(m.attachments);
         removeFiles(field(thread,"draft_files","[]"));
         getWritableDatabase().delete("threads","id=?",new String[]{Long.toString(thread)});
     }

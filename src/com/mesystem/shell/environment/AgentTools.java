@@ -36,8 +36,8 @@ final class AgentTools {
         "build_self builds a signed APK; install_self starts a separate updater and restarts the app. environment_info reports the update result. Build and installation are unavailable while other tasks are active. "+
         "Agent tasks run only during an active request, are displayed in a notification and can be stopped. They do not continue after the process stops or the request ends.";
 
-    private static JSONObject field(String type,String description) throws Exception { return new JSONObject().put("type",type).put("description",description); }
-    private static void tool(JSONArray tools,String name,String description,JSONObject properties,String... required) throws Exception {
+    static JSONObject field(String type,String description) throws Exception { return new JSONObject().put("type",type).put("description",description); }
+    static void tool(JSONArray tools,String name,String description,JSONObject properties,String... required) throws Exception {
         JSONArray needed=new JSONArray(); for(String key:required) needed.put(key);
         tools.put(new JSONObject().put("type","function").put("name",name).put("description",description).put("strict",false)
             .put("parameters",new JSONObject().put("type","object").put("properties",properties).put("required",needed).put("additionalProperties",false)));
@@ -122,7 +122,7 @@ final class AgentTools {
             case "environment_info":
                 value=new JSONObject().put("app_version",context.getPackageManager().getPackageInfo(context.getPackageName(),0).versionName)
                     .put("android",Build.VERSION.RELEASE).put("device",Build.MODEL).put("app_uid",android.os.Process.myUid())
-                    .put("agent_step_limit","none").put("chat_store_version",6).put("chat_migration_backup",ChatBackup.status(context))
+                    .put("agent_step_limit","none").put("chat_store_version",ChatStore.VERSION).put("chat_migration_backup",ChatBackup.status(context))
                     .put("background_mode","user-started foreground task; no automatic replay after interruption")
                     .put("codex_client_version",OpenAiClient.newest(OpenAiClient.CODEX_CLIENT_VERSION,context.getSharedPreferences("chat-ui",Context.MODE_PRIVATE).getString("codex-client-version","")))
                     .put("selected_model",context.getSharedPreferences("chat-ui",Context.MODE_PRIVATE).getString("model",OpenAiClient.DEFAULT_MODEL))
