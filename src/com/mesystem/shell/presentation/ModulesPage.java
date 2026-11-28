@@ -177,7 +177,7 @@ final class ModulesPage extends LinearLayout {
         String id=module.optString("id"); boolean enabled=hub.enabled(id),custom=!hub.builtin(id);
         List<String> labels=new ArrayList<>(); List<Runnable> runs=new ArrayList<>();
         labels.add(enabled?Language.text(R.string.disable):Language.text(R.string.enable)); runs.add(() -> { hub.enabled(id,!enabled); show(current); });
-        labels.add(Language.text(R.string.clear_module_data)); runs.add(() -> new AlertDialog.Builder(activity).setTitle(Language.text(R.string.clear_data_for)+module.optString("title")+"»?")
+        labels.add(Language.text(R.string.clear_module_data)); runs.add(() -> new ThemeDialog(activity).setTitle(Language.text(R.string.clear_data_for)+module.optString("title")+"»?")
             .setMessage(Language.text(R.string.local_module_data_will_be_deleted))
             .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.clear),(x,y) -> { try { hub.clear(id); show(current); } catch(Exception e) { toast(e.getMessage()); } }).show());
         if(custom) {
@@ -186,12 +186,12 @@ final class ModulesPage extends LinearLayout {
             labels.add(Language.text(R.string.export_module)); runs.add(() -> exportModule(id));
             labels.add(Language.text(R.string.remove_custom_module)); runs.add(() -> { hub.remove(id); show(current); });
         }
-        new AlertDialog.Builder(activity).setTitle(module.optString("title")).setItems(labels.toArray(new String[0]),(d,n) -> runs.get(n).run()).show();
+        new ThemeDialog(activity).setTitle(module.optString("title")).setItems(labels.toArray(new String[0]),(d,n) -> runs.get(n).run()).show();
     }
     /** Every way to get a module, from the catalogue first to raw JSON last. */
     private void addModule() {
         LinearLayout list=Ui.column(activity); Ui.pad(list,14,16,14,8);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(Language.text(R.string.add_module)).setView(list).setNegativeButton(Language.text(R.string.cancel),null).create();
+        AlertDialog dialog=new ThemeDialog(activity).setTitle(Language.text(R.string.add_module)).setView(list).setNegativeButton(Language.text(R.string.cancel),null).create();
         Object[][] rows={
             {IconView.STORE,R.string.catalog,R.string.add_from_catalog,(Runnable)() -> open(STORE)},
             {IconView.CHAT,R.string.create_with_gpt,R.string.create_with_gpt_note,(Runnable)() -> toChat.accept(Language.text(R.string.create_a_meshell_module_for_me_ask_about_its_purpose_first_t))},
@@ -211,7 +211,7 @@ final class ModulesPage extends LinearLayout {
     }
     private void pasteModule() {
         EditText text=edit("JSON: id, title, description, permissions, actions[{id,label,command}]",true); text.setMinLines(8);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(Language.text(R.string.module_definition)).setView(text).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.add),null).create();
+        AlertDialog dialog=new ThemeDialog(activity).setTitle(Language.text(R.string.module_definition)).setView(text).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.add),null).create();
         dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x -> { try { JSONObject value=hub.prepare(new JSONObject(text.getText().toString())); dialog.dismiss(); confirmModule(value); } catch(Exception e) { toast(e.getMessage()); } })); dialog.show();
     }
     void importModule(String text) { try { confirmModule(hub.prepare(new JSONObject(text))); } catch(Exception e) { toast(Language.text(R.string.module_not_added)+e.getMessage()); } }
@@ -220,18 +220,18 @@ final class ModulesPage extends LinearLayout {
         ScrollView scroll=new ScrollView(activity); scroll.addView(text); return scroll;
     }
     void preview(String heading,JSONObject value) {
-        try { new AlertDialog.Builder(activity).setTitle(heading).setView(modulePreview(value)).setPositiveButton(Language.text(R.string.close),null).show(); } catch(Exception e) { toast(e.getMessage()); }
+        try { new ThemeDialog(activity).setTitle(heading).setView(modulePreview(value)).setPositiveButton(Language.text(R.string.close),null).show(); } catch(Exception e) { toast(e.getMessage()); }
     }
     /** File and pasted imports show the same permission consent as catalogue installs, with the full JSON one tap away. */
     private void confirmModule(JSONObject value) throws Exception {
         market.consent(Language.text(R.string.import_replace_module),value.optString("title")+" · "+Language.text(R.string.your_module),IconView.TERMINAL,Ui.ACCENT,hub.permissions(value),value.optJSONArray("packages"),
             Language.text(R.string.add),() -> { try { hub.install(value,true); open(""); toast(Language.text(R.string.module_added)); } catch(Exception e) { toast(e.getMessage()); } },
-            Language.text(R.string.show_json),() -> { try { new AlertDialog.Builder(activity).setTitle(value.optString("title")).setView(modulePreview(value))
+            Language.text(R.string.show_json),() -> { try { new ThemeDialog(activity).setTitle(value.optString("title")).setView(modulePreview(value))
                 .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.back),(d,w) -> { try { confirmModule(value); } catch(Exception e) { toast(e.getMessage()); } }).show(); } catch(Exception e) { toast(e.getMessage()); } });
     }
     private void exportModule(String id) {
         try { JSONObject value=hub.export(id);
-            new AlertDialog.Builder(activity).setTitle(Language.text(R.string.export_module)).setView(modulePreview(value))
+            new ThemeDialog(activity).setTitle(Language.text(R.string.export_module)).setView(modulePreview(value))
                 .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.save_file),(d,w) -> saveModule.accept(value))
                 .setNeutralButton(Language.text(R.string.copy_text),(d,w) -> activity.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("module.json",value.toString()))).show();
         } catch(Exception e) { toast(e.getMessage()); }
@@ -251,7 +251,7 @@ final class ModulesPage extends LinearLayout {
         TextView text=Ui.text(activity,value,12,Ui.INK); text.setTypeface(android.graphics.Typeface.MONOSPACE); text.setLineSpacing(Ui.dp(activity,2),1); Ui.pad(text,22,12,22,20); text.setTextIsSelectable(true);
         android.widget.HorizontalScrollView wide=new android.widget.HorizontalScrollView(activity); wide.addView(text);
         ScrollView scroll=new ScrollView(activity); scroll.addView(wide);
-        new AlertDialog.Builder(activity).setTitle(title).setView(scroll).setPositiveButton(Language.text(R.string.close),null).setNeutralButton(Language.text(R.string.send_to_chat),(d,w) -> toChat.accept(value)).show();
+        new ThemeDialog(activity).setTitle(title).setView(scroll).setPositiveButton(Language.text(R.string.close),null).setNeutralButton(Language.text(R.string.send_to_chat),(d,w) -> toChat.accept(value)).show();
     }
     void toast(String text) { Toast.makeText(activity,text,Toast.LENGTH_LONG).show(); }
     void browse(String url) {
@@ -280,7 +280,7 @@ final class ModulesPage extends LinearLayout {
         name.addTextChangedListener(watcher); text.addTextChangedListener(watcher);
         LinearLayout actions=Ui.row(activity); actions.addView(state,new LayoutParams(0,-2,1));
         actions.addView(new IconView(activity,IconView.CHAT,Language.text(R.string.send_note_to_chat),v -> { save.run(); toChat.accept(text.getText().toString()); }),Ui.size(activity,48,48));
-        actions.addView(new IconView(activity,IconView.TRASH,Language.text(R.string.delete_note),v -> new AlertDialog.Builder(activity).setTitle(Language.text(R.string.delete_note_2))
+        actions.addView(new IconView(activity,IconView.TRASH,Language.text(R.string.delete_note),v -> new ThemeDialog(activity).setTitle(Language.text(R.string.delete_note_2))
             .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.delete_2),(d,w) -> { main.removeCallbacks(save); changed[0]=false; if(id[0]>0) hub.deleteNote(id[0]); open("notes"); }).show()),Ui.size(activity,48,48));
         body.addView(actions); leave=() -> { main.removeCallbacks(save); save.run(); };
     }
@@ -316,7 +316,7 @@ final class ModulesPage extends LinearLayout {
         String[] names={"repo","issues","prs","runs"};
         for(int i=0;i<names.length;i++) { String name=names[i],label=Language.text(labels[i]);
             action(body,label,false,() -> { String value=repo.getText().toString().trim(); hub.prefs.edit().putString("github-repo",value).apply(); githubRun(status,name,value,label); }); }
-        action(body,Language.text(R.string.github_disconnect),false,() -> new AlertDialog.Builder(activity).setTitle(Language.text(R.string.github_disconnect)+"?")
+        action(body,Language.text(R.string.github_disconnect),false,() -> new ThemeDialog(activity).setTitle(Language.text(R.string.github_disconnect)+"?")
             .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.github_disconnect),(d,w) -> { try { hub.github.disconnect(); } catch(Exception e) { toast(e.getMessage()); } open("github"); }).show());
     }
     private void githubRun(TextView status,String action,String repo,String label) {
@@ -324,7 +324,7 @@ final class ModulesPage extends LinearLayout {
     }
     private void githubToken() {
         EditText token=edit("github_pat_…",false); token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(Language.text(R.string.github_add_token)).setView(token)
+        AlertDialog dialog=new ThemeDialog(activity).setTitle(Language.text(R.string.github_add_token)).setView(token)
             .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.save),null).create();
         dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x -> {
             try { hub.github.connect(token.getText().toString()); dialog.dismiss(); open("github"); } catch(Exception e) { toast(e.getMessage()); }

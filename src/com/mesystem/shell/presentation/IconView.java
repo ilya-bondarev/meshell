@@ -17,7 +17,7 @@ final class IconView extends View {
         COPY=11,HISTORY=12,BACK=13,REFRESH=14,PLAY=15,POWER=16,UP=17,DOWN=18,LEFT=19,RIGHT=20,
         SAVE=21,TRASH=22,WIFI=23,CPU=24,SENSOR=25,CHART=26,BLUETOOTH=27,NOTES=28,PHONE=29,TV=30,MORE=31,
         FOX=32,SEARCH=33,KEY=34,CHEVRON=35,BRANCH=36,STAR=37,STAR_FULL=38,DOWNLOAD=39,SHIELD=40,FOLDER=41,STORE=42,
-        PERSON=43,PACKAGE=44,IMAGE=45,BATTERY=46,SUN=47,SCREEN=48,COMPOSE=49,TUNE=50,LANGUAGE=51,ARCHIVE=52;
+        PERSON=43,PACKAGE=44,IMAGE=45,BATTERY=46,SUN=47,SCREEN=48,COMPOSE=49,TUNE=50,LANGUAGE=51,ARCHIVE=52,CHECK=53,PALETTE=54,ROBOT=55,NONE=56;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private int icon,color=Ui.INK;
@@ -63,7 +63,11 @@ final class IconView extends View {
     private static void drawGlyph(Canvas c,int icon,Paint paint,Path path) {
         path.reset(); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.8f); paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeJoin(Paint.Join.ROUND);
         switch(icon) {
-            case MORE: paint.setStyle(Paint.Style.FILL); c.drawCircle(5,12,1.5f,paint); c.drawCircle(12,12,1.5f,paint); c.drawCircle(19,12,1.5f,paint); break;
+case CHECK: line(path,paint,c,4,12,9,17,20,6); break;
+case NONE: c.drawCircle(12,12,8.5f,paint); line(path,paint,c,6,18,18,6); break;
+case ROBOT: rect(paint,c,3,7,21,20,4); line(path,paint,c,12,3,12,7); line(path,paint,c,8,12,8,14); line(path,paint,c,16,12,16,14); break;
+case PALETTE: path.moveTo(21,11); path.cubicTo(21,0,3,0,3,13); path.cubicTo(3,21,14,24,14,19); path.cubicTo(11,12,21,18,21,11); c.drawPath(path,paint); paint.setStyle(Paint.Style.FILL); c.drawCircle(8,10,1.4f,paint); c.drawCircle(13,7.5f,1.4f,paint); c.drawCircle(17,10,1.4f,paint); break;
+case MORE: paint.setStyle(Paint.Style.FILL); c.drawCircle(5,12,1.5f,paint); c.drawCircle(12,12,1.5f,paint); c.drawCircle(19,12,1.5f,paint); break;
             case HOME: line(path,paint,c,3,10.5f,12,3,21,10.5f,20,10.5f,20,21,14.5f,21,14.5f,14.5f,9.5f,14.5f,9.5f,21,4,21,4,10.5f,3,10.5f); break;
             case CHAT: path.moveTo(7,3.5f); path.lineTo(17,3.5f); path.quadTo(21,3.5f,21,7.5f); path.lineTo(21,14); path.quadTo(21,18,17,18); path.lineTo(10,18); path.lineTo(5,21); path.lineTo(5,17.5f); path.quadTo(3,17,3,14); path.lineTo(3,7.5f); path.quadTo(3,3.5f,7,3.5f); c.drawPath(path,paint); line(path,paint,c,7.5f,9,16.5f,9); line(path,paint,c,7.5f,13,13,13); break;
             case TERMINAL: rect(paint,c,2,4,22,20,3); line(path,paint,c,6,8,10,12,6,16); line(path,paint,c,13,16,17,16); break;

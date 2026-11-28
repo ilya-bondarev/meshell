@@ -3,7 +3,7 @@ package com.mesystem.shell;
 import android.app.Application;
 
 public final class MeShellApp extends Application {
-    @Override public void onCreate() { super.onCreate(); Language.initialize(Language.wrap(this).getResources()); }
+    @Override public void onCreate() { super.onCreate(); Themes.load(this); Language.initialize(Language.wrap(this).getResources()); }
     private ChatEngine chat;
     private SecretVault vault;
     private ModuleHub modules;

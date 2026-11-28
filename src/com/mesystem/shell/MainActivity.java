@@ -64,10 +64,10 @@ public final class MainActivity extends Activity {
         }
     };
     @Override public void onCreate(Bundle saved) {
-        super.onCreate(saved);
-        getWindow().setStatusBarColor(Ui.BG); getWindow().setNavigationBarColor(Ui.PANEL);
+        if(Themes.current.day()) setTheme(R.style.MeShellDay); super.onCreate(saved);
+        getWindow().setStatusBarColor(Ui.BG); getWindow().setNavigationBarColor(Themes.current.panel);
         chat=((MeShellApp)getApplication()).chat();
-        LinearLayout root=Ui.column(this); root.setBackgroundColor(Ui.BG); root.setFocusableInTouchMode(true); root.requestFocus();
+        LinearLayout root=Ui.column(this); root.setBackground(new ThemeBackdrop(this,Themes.current)); root.setFocusableInTouchMode(true); root.requestFocus();
         stage=new FrameLayout(this); root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
         terminalPage=buildTerminal();
         home=new HomePage(this,chat,() -> show(chat.authenticated?1:3),() -> chat.newThread(null,() -> show(1)),
@@ -76,10 +76,10 @@ public final class MainActivity extends Activity {
         conversations=new ConversationsPage(this,chat,() -> show(1),() -> show(4));
         pendingModuleExport=saved==null?"":saved.getString("module-export","");
         pendingAttachmentThread=saved==null?0:saved.getLong("attachment-thread",0);
-        requestedThread=getIntent().getLongExtra("open-thread",0);
+        requestedThread=saved==null?getIntent().getLongExtra("open-thread",0):0;
         auth=new AuthPage(this,chat,() -> show(1),() -> show(0));
         settings=new SettingsPage(this,chat,() -> show(3),() -> show(0),() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),41));
+            .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),41),() -> startActivityForResult(new Intent(this,ThemeStudio.class),45));
         stage.addView(home); stage.addView(conversation); stage.addView(conversations); stage.addView(terminalPage); stage.addView(auth); stage.addView(settings);
         Ui.divider(root);
         LinearLayout nav=Ui.row(this); Ui.pad(nav,6,5,6,6); nav.setBackgroundColor(Ui.PANEL);
@@ -98,7 +98,7 @@ public final class MainActivity extends Activity {
             navigation[i].setMinimumHeight(Ui.dp(this,50)); nav.addView(navigation[i],new LinearLayout.LayoutParams(0,-2,1));
         }
         root.addView(nav); setContentView(root);
-        show(getIntent().getBooleanExtra("open-chat",false)?1:saved==null?0:saved.getInt("page",0));
+        show(saved!=null?saved.getInt("page",0):getIntent().getBooleanExtra("open-chat",false)?1:0);
         chat.observe(this::refresh);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1);
@@ -123,7 +123,11 @@ public final class MainActivity extends Activity {
             navLabels[i].setTextColor(selected?Ui.ACCENT:Ui.MUTED);
             navIcons[i].color(selected?Ui.ACCENT:Ui.MUTED);
             navPills[i].setBackground(Ui.shape(this,selected?Ui.ACCENT_SOFT:0x00000000,999,0));
-            navigation[i].setSelected(selected);
+if(moved && selected && !navigation[i].isSelected() && Ui.motion()) {
+    View pill=navPills[i]; pill.animate().cancel(); pill.setScaleX(.78f); pill.setScaleY(.91f);
+    pill.animate().scaleX(1).scaleY(1).setDuration(240).setInterpolator(new android.view.animation.OvershootInterpolator(.65f)).start();
+}
+navigation[i].setSelected(selected);
         }
         if(moved) { View shown=current(); if(shown!=null) Ui.reveal(shown); }
         refresh();
@@ -181,7 +185,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams kp=Ui.size(this,label.length()>2?54:44,40); kp.rightMargin=Ui.dp(this,6); parent.addView(key,kp); return key;
     }
     private void terminalMenu() {
-        new AlertDialog.Builder(this).setTitle(Language.text(R.string.terminal)).setItems(new String[]{
+        new ThemeDialog(this).setTitle(Language.text(R.string.terminal)).setItems(new String[]{
             Language.text(R.string.paste), Language.text(R.string.copy_screen), Language.text(R.string.discuss_screen_with_gpt), Language.text(R.string.check_permissions), Language.text(R.string.help_directories), Language.text(R.string.keyboard), Language.text(R.string.about)
         },(dialog,which) -> {
             ClipboardManager clipboard=getSystemService(ClipboardManager.class);
@@ -206,11 +210,13 @@ public final class MainActivity extends Activity {
         } catch(Exception e) { pendingModuleExport=""; toast(e.getMessage()); }
     }
     private void attachMenu() {
-        new AlertDialog.Builder(this).setTitle(Language.text(R.string.add_attachment))
-            .setItems(new String[]{Language.text(R.string.photo_image),Language.text(R.string.file_pdf_text_code_csv_json),Language.text(R.string.terminal_screen)},(dialog,which) -> {
-                if(which==2) attachTerminal();
-                else { conversation.saveDraftNow(); pendingAttachmentThread=chat.threadId(); startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(which==0?"image/*":"*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),40); }
-            }).show();
+        ChoiceSheet sheet=new ChoiceSheet(this,Language.text(R.string.add_attachment));
+        sheet.tile(IconView.IMAGE,getString(R.string.th_photo),Ui.LAVENDER,() -> pickAttachment("image/*"));
+        sheet.tile(IconView.FOLDER,getString(R.string.th_file),Ui.ACCENT,() -> pickAttachment("*/*"));
+        sheet.tile(IconView.TERMINAL,getString(R.string.terminal),Ui.GOOD,this::attachTerminal); sheet.show();
+    }
+    private void pickAttachment(String type) {
+        conversation.saveDraftNow(); pendingAttachmentThread=chat.threadId(); startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),40);
     }
     private void attachTerminal() {
         if(service==null || !service.connected) { toast(Language.text(R.string.connect_the_terminal_first)); return; }
@@ -218,6 +224,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==45) { if(result==RESULT_OK) { Themes.load(this); recreate(); } return; }
         if(request==44) {
             String text=pendingModuleExport; pendingModuleExport="";
             if(result==RESULT_OK && data!=null && data.getData()!=null && !text.isEmpty()) {
@@ -283,7 +290,7 @@ public final class MainActivity extends Activity {
     private void about() {
         String version="";
         try { version=" · "+getPackageManager().getPackageInfo(getPackageName(),0).versionName; } catch(PackageManager.NameNotFoundException ignored) { }
-        new AlertDialog.Builder(this).setTitle("MeShell"+version)
+        new ThemeDialog(this).setTitle("MeShell"+version)
             .setMessage("ADB shell · uid 2000\n"+ShellBroker.SOURCE)
             .setPositiveButton(Language.text(R.string.ok),null).show();
     }

@@ -18,7 +18,7 @@ final class MathPage {
             if(module.sheet()==null) { page.toast(Language.text(R.string.math_empty)); return; }
             page.activity.startActivity(new Intent(page.activity,MathPaperActivity.class));
         });
-        add(page,body,R.string.math_phone,IconView.PHONE,false,() -> new AlertDialog.Builder(page.activity).setTitle(Language.text(R.string.math_phone))
+        add(page,body,R.string.math_phone,IconView.PHONE,false,() -> new ThemeDialog(page.activity).setTitle(Language.text(R.string.math_phone))
             .setMessage(Language.text(R.string.math_phone_later)).setPositiveButton(Language.text(R.string.ok),null).show());
         Ui.gap(body,12); body.addView(Ui.text(page.activity,Language.text(R.string.math_tutor_note),14,Ui.MUTED)); Ui.gap(body,10);
         add(page,body,R.string.math_tutor,IconView.CHAT,false,() -> {
@@ -30,7 +30,7 @@ final class MathPage {
         add(page,body,R.string.math_show_demo,IconView.PLAY,false,() -> {
             Runnable show=() -> { module.demo(); page.open(MathModule.ID); page.activity.startActivity(new Intent(page.activity,MathPaperActivity.class)); };
             if(module.sheet()==null) show.run();
-            else new AlertDialog.Builder(page.activity).setTitle(Language.text(R.string.math_replace_demo)).setNegativeButton(Language.text(R.string.cancel),null)
+            else new ThemeDialog(page.activity).setTitle(Language.text(R.string.math_replace_demo)).setNegativeButton(Language.text(R.string.cancel),null)
                 .setPositiveButton(Language.text(R.string.ok),(d,w) -> show.run()).show();
         });
     }

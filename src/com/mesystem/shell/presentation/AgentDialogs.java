@@ -17,14 +17,14 @@ final class AgentDialogs {
         e.setInputType(type); e.setText(value); e.setHint(hint); return e;
     }
     static void edit(Context c,ChatEngine chat,String title,AgentConfig value,Consumer<AgentConfig> save) {
-        LinearLayout form=Ui.column(c); Ui.pad(form,20,12,20,18);
+        LinearLayout form=Ui.column(c); form.setFocusableInTouchMode(true); Ui.pad(form,20,12,20,18);
         form.addView(Ui.text(c,Language.text(R.string.agent_name),12,Ui.MUTED));
-        EditText name=entry(c,value.name,Language.text(R.string.name),InputType.TYPE_CLASS_TEXT); form.addView(name);
+        EditText name=entry(c,value.name,Language.text(R.string.name),InputType.TYPE_CLASS_TEXT); name.setBackground(Ui.shape(c,Ui.PANEL2,12,Ui.BORDER)); Ui.pad(name,12,10,12,10); form.addView(name); Ui.gap(form,10);
         form.addView(Ui.text(c,Language.text(R.string.model),12,Ui.MUTED)); Spinner model=new Spinner(c);
         List<String> models=new ArrayList<>(chat.modelChoices()); if(!models.contains(value.model)) models.add(value.model);
         model.setAdapter(new ArrayAdapter<>(c,android.R.layout.simple_spinner_dropdown_item,models.toArray(new String[0])));
-        model.setSelection(models.indexOf(value.model)); form.addView(model);
-        form.addView(Ui.text(c,Language.text(R.string.reasoning_effort),12,Ui.MUTED)); Spinner effort=new Spinner(c); form.addView(effort);
+        model.setSelection(models.indexOf(value.model)); form.addView(model,Ui.size(c,-1,48));
+        form.addView(Ui.text(c,Language.text(R.string.reasoning_effort),12,Ui.MUTED)); Spinner effort=new Spinner(c); form.addView(effort,Ui.size(c,-1,48));
         Runnable levels=() -> { String selected=models.get(model.getSelectedItemPosition()); List<String> list=chat.effortsFor(selected);
             if(selected.equals(value.model) && !list.contains(value.effort)) list.add(value.effort);
             effort.setAdapter(new ArrayAdapter<>(c,android.R.layout.simple_spinner_dropdown_item,list));
@@ -33,14 +33,13 @@ final class AgentDialogs {
             public void onItemSelected(AdapterView<?> p,View v,int n,long id) { levels.run(); }
             public void onNothingSelected(AdapterView<?> p) { }
         }); levels.run();
-        Ui.gap(form,10); form.addView(Ui.text(c,Language.text(R.string.context_budget_estimated_tokens),12,Ui.MUTED));
-        EditText budget=entry(c,Integer.toString(value.context),"64000",InputType.TYPE_CLASS_NUMBER); form.addView(budget);
-        CheckBox tools=new CheckBox(c); tools.setText(Language.text(R.string.phone_tools)); tools.setTextColor(Ui.INK); tools.setTextSize(13); tools.setChecked(value.tools); form.addView(tools);
-        Ui.gap(form,8); form.addView(Ui.text(c,Language.text(R.string.agent_instructions),12,Ui.MUTED));
-        EditText instructions=entry(c,value.instructions,Language.text(R.string.instructions),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        instructions.setMinLines(3); instructions.setMaxLines(6); form.addView(instructions);
+        Switch tools=Ui.toggle(c,Language.text(R.string.phone_tools),value.tools); form.addView(tools,Ui.size(c,-1,50));
+        LinearLayout details=Ui.column(c); details.setVisibility(View.GONE); Button more=Ui.button(c,Language.text(R.string.th_details),false,v -> { boolean open=details.getVisibility()!=View.VISIBLE; details.setVisibility(open?View.VISIBLE:View.GONE); IconView.decorate((Button)v,IconView.TUNE,open?IconView.UP:IconView.DOWN,17,Ui.MUTED); if(open) Ui.reveal(details); });
+        IconView.decorate(more,IconView.TUNE,IconView.DOWN,17,Ui.MUTED); form.addView(more,Ui.size(c,-1,46)); form.addView(details); Ui.gap(details,12);
+        details.addView(Ui.text(c,Language.text(R.string.context_budget_estimated_tokens),12,Ui.MUTED)); EditText budget=Ui.input(c,"64000",false); budget.setInputType(InputType.TYPE_CLASS_NUMBER); budget.setText(Integer.toString(value.context)); details.addView(budget); Ui.gap(details,12);
+        details.addView(Ui.text(c,Language.text(R.string.agent_instructions),12,Ui.MUTED)); EditText instructions=Ui.input(c,Language.text(R.string.instructions),true); instructions.setText(value.instructions); instructions.setMinLines(2); instructions.setMaxLines(6); details.addView(instructions);
         ScrollView scroll=new ScrollView(c); scroll.addView(form);
-        AlertDialog dialog=new AlertDialog.Builder(c).setTitle(title).setView(scroll).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.save),null).create();
+        AlertDialog dialog=new ThemeDialog(c).setTitle(title).setView(scroll).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.save),null).create();
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
                 if(name.getText().toString().trim().isEmpty()) throw new IllegalArgumentException(Language.text(R.string.enter_an_agent_name));
@@ -52,46 +51,37 @@ final class AgentDialogs {
             } catch(Exception e) { toast(c,e.getMessage()==null?Language.text(R.string.cannot_save):e.getMessage()); }
         })); dialog.show();
     }
-    static void choose(Context c,ChatEngine chat,Consumer<ChatStore.Profile> selected) {
+    static void choose(Context c,ChatEngine chat,String current,Consumer<ChatStore.Profile> selected) {
         List<ChatStore.Profile> profiles=chat.profiles();
         if(profiles.isEmpty()) { toast(c,Language.text(R.string.no_agent_profiles)); return; }
-        String[] names=new String[profiles.size()]; for(int i=0;i<names.length;i++) {
-            AgentConfig a=profiles.get(i).config; names[i]=a.name+" · "+(a.tools?Language.text(R.string.tools):Language.text(R.string.chat_only_2));
-        }
-        new AlertDialog.Builder(c).setTitle(Language.text(R.string.agent_profile)).setItems(names,(d,n) -> selected.accept(profiles.get(n)))
-            .setNegativeButton(Language.text(R.string.cancel),null).show();
+        ChoiceSheet sh=new ChoiceSheet(c,Language.text(R.string.agent_profile));
+        for(ChatStore.Profile profile:profiles) sh.row(profile.config.tools?IconView.TERMINAL:IconView.CHAT,profile.config.name,profile.id.equals(current),() -> selected.accept(profile)); sh.show();
     }
     static void tasks(Context c,ChatEngine chat,Runnable opened) {
         List<AgentTask> tasks=chat.activeTasks(); if(tasks.isEmpty()) return;
         String[] labels=new String[tasks.size()]; for(int i=0;i<labels.length;i++) labels[i]=tasks.get(i).label()+" · "+tasks.get(i).phase;
-        new AlertDialog.Builder(c).setTitle(Language.text(R.string.active_tasks)+tasks.size()).setItems(labels,(d,n) -> {
+        new ThemeDialog(c).setTitle(Language.text(R.string.active_tasks)+tasks.size()).setItems(labels,(d,n) -> {
             AgentTask task=tasks.get(n);
-            new AlertDialog.Builder(c).setTitle(task.label()).setMessage(task.phase)
+            new ThemeDialog(c).setTitle(task.label()).setMessage(task.phase)
                 .setPositiveButton(Language.text(R.string.open_chat),(x,w) -> chat.selectThread(task.thread,opened))
                 .setNeutralButton(Language.text(R.string.stop_task),(x,w) -> chat.cancel(task.thread,task.notificationId)).setNegativeButton(Language.text(R.string.close),null).show();
         }).setNegativeButton(Language.text(R.string.close),null).setNeutralButton(Language.text(R.string.stop_all),(d,w) ->
-            new AlertDialog.Builder(c).setTitle(Language.text(R.string.stop_all_tasks)).setMessage(Language.text(R.string.commands_may_have_run_stopping_does_not_undo_changes))
+            new ThemeDialog(c).setTitle(Language.text(R.string.stop_all_tasks)).setMessage(Language.text(R.string.commands_may_have_run_stopping_does_not_undo_changes))
                 .setPositiveButton(Language.text(R.string.stop),(x,n) -> chat.cancelAll()).setNegativeButton(Language.text(R.string.cancel),null).show()).show();
     }
-    private static LinearLayout chatHeading(Context c,ChatEngine chat,AgentConfig agent,long thread) {
-        LinearLayout head=Ui.column(c); Ui.pad(head,24,20,24,8);
-        head.addView(Ui.bold(c,agent.name+Language.text(R.string.this_chat),19,Ui.INK)); Ui.gap(head,6);
-        head.addView(Ui.caption(c,agent.model+" · "+agent.effort+" · "+Language.text(agent.tools?R.string.tools:R.string.chat_only_2)));
-        if(chat.taskThread==thread && !chat.actualModel.isEmpty()) head.addView(Ui.caption(c,chat.actualModel+" · "+chat.totalTokens+Language.text(R.string.tokens)));
-        return head;
-    }
     static void chat(Context c,ChatEngine chat) {
-        if(!chat.ready) return; final long thread=chat.threadId(); final AgentConfig current=chat.configuration();
-        new AlertDialog.Builder(c).setCustomTitle(chatHeading(c,chat,current,thread))
-            .setItems(new String[]{Language.text(R.string.select_agent_profile),Language.text(R.string.edit_chat_settings),Language.text(R.string.save_as_new_profile),Language.text(R.string.compact_context),"AutoCompact: "+(chat.autoCompact(thread)?Language.text(R.string.on):Language.text(R.string.off)),Language.text(R.string.context_summary_reset)},(d,n) -> {
-                if(n==0) choose(c,chat,p -> { chat.setConfiguration(thread,p.config,p.id); toast(c,Language.text(R.string.profile_applied_to_this_chat)); });
-                else if(n==1) edit(c,chat,Language.text(R.string.chat_settings),current,a -> chat.setConfiguration(thread,a,""));
-                else if(n==2) edit(c,chat,Language.text(R.string.new_profile),current,a -> { chat.saveProfile(UUID.randomUUID().toString(),a); toast(c,Language.text(R.string.profile_saved)); });
-                else if(n==3) new AlertDialog.Builder(c).setTitle(Language.text(R.string.compact)).setMessage(Language.text(R.string.compact_old_messages_history_is_kept_uses_chatgpt_quota))
-                    .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.compact),(x,w) -> chat.compact(thread,text -> toast(c,text))).show();
-                else if(n==4) { chat.autoCompact(thread,!chat.autoCompact(thread)); toast(c,"AutoCompact "+(chat.autoCompact(thread)?Language.text(R.string.on_at_80_of_budget_uses_chatgpt_quota):Language.text(R.string.off))); }
-                else new AlertDialog.Builder(c).setTitle(Language.text(R.string.chat_context)).setMessage(chat.compactStatus(thread))
-                    .setNegativeButton(Language.text(R.string.close),null).setPositiveButton(Language.text(R.string.reset_summary),(x,w) -> { if(chat.busyHere()) toast(c,Language.text(R.string.stop_this_chat_s_task_first)); else { chat.resetCompact(thread); toast(c,Language.text(R.string.next_request_uses_original_history)); } }).show();
-            }).setNegativeButton(Language.text(R.string.close),null).show();
+        if(!chat.ready) return; long thread=chat.threadId(); AgentConfig current=chat.configuration(); ChoiceSheet sh=new ChoiceSheet(c,current.name+" · "+current.model);
+        sh.tile(IconView.PERSON,Language.text(R.string.th_profile),Ui.LAVENDER,() -> choose(c,chat,chat.profileId,p -> { chat.setConfiguration(thread,p.config,p.id); toast(c,Language.text(R.string.profile_applied_to_this_chat)); }));
+        sh.tile(IconView.TUNE,Language.text(R.string.settings),Ui.ACCENT,() -> edit(c,chat,Language.text(R.string.chat_settings),current,a -> chat.setConfiguration(thread,a,"")));
+        sh.tile(IconView.SAVE,Language.text(R.string.th_copy),Ui.GOOD,() -> edit(c,chat,Language.text(R.string.new_profile),current,a -> { chat.saveProfile(UUID.randomUUID().toString(),a); toast(c,Language.text(R.string.profile_saved)); }));
+        sh.row(IconView.HISTORY,Language.text(R.string.chat_context),false,() -> context(c,chat,thread)); sh.show();
+    }
+    private static void context(Context c,ChatEngine chat,long thread) {
+        ChoiceSheet sh=new ChoiceSheet(c,Language.text(R.string.chat_context));
+        sh.row(IconView.ARCHIVE,Language.text(R.string.compact_context),false,() -> new ThemeDialog(c).setTitle(Language.text(R.string.compact)).setMessage(Language.text(R.string.compact_old_messages_history_is_kept_uses_chatgpt_quota))
+            .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.compact),(x,w) -> chat.compact(thread,text -> toast(c,text))).show());
+        Switch auto=Ui.toggle(c,"AutoCompact",chat.autoCompact(thread)); Ui.pad(auto,14,0,12,0); sh.body.addView(auto,Ui.size(c,-1,52)); auto.setOnCheckedChangeListener((b,on) -> { chat.autoCompact(thread,on); if(on) toast(c,Language.text(R.string.on_at_80_of_budget_uses_chatgpt_quota)); });
+        sh.row(IconView.NOTES,Language.text(R.string.context_summary_reset),false,() -> new ThemeDialog(c).setTitle(Language.text(R.string.chat_context)).setMessage(chat.compactStatus(thread))
+            .setNegativeButton(Language.text(R.string.close),null).setPositiveButton(Language.text(R.string.reset_summary),(x,w) -> { if(chat.busyHere()) toast(c,Language.text(R.string.stop_this_chat_s_task_first)); else { chat.resetCompact(thread); toast(c,Language.text(R.string.next_request_uses_original_history)); } }).show()); sh.show();
     }
 }

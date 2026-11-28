@@ -39,7 +39,7 @@ final class HomePage extends ScrollView {
         LinearLayout hero=Ui.card(c); Ui.pad(hero,16,6,16,12);
         android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TR_BL,new int[]{Ui.HERO_GLOW,Ui.PANEL,Ui.PANEL});
-        surface.setCornerRadius(Ui.dp(c,20)); surface.setStroke(Ui.dp(c,1),Ui.HERO_EDGE); hero.setBackground(surface);
+        surface.setCornerRadius(Ui.dp(c,Themes.current.corner(20))); surface.setStroke(Ui.dp(c,1),Ui.HERO_EDGE); hero.setBackground(surface);
         LinearLayout scene=Ui.row(c),summary=Ui.column(c);
         TextView eyebrow=Ui.bold(c,Language.text(R.string.assistant_label).toUpperCase(Language.locale()),11,Ui.ACCENT);
         eyebrow.setLetterSpacing(.09f); summary.addView(eyebrow); Ui.gap(summary,6);
@@ -113,7 +113,7 @@ final class HomePage extends ScrollView {
             default: mood.setText(Language.text(R.string.ready)); moodDetail.setText("");
         }
         moodDetail.setVisibility(moodDetail.length()==0?GONE:VISIBLE);
-        moodDetail.setOnClickListener(state==FoxView.ALERT?v -> new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.error_2)).setMessage(chat.error)
+        moodDetail.setOnClickListener(state==FoxView.ALERT?v -> new ThemeDialog(getContext()).setTitle(Language.text(R.string.error_2)).setMessage(chat.error)
             .setPositiveButton(Language.text(R.string.ok),(d,w) -> chat.clearError()).show():null);
         primary.setText(chat.authenticated?Language.text(R.string.new_chat):Language.text(R.string.connect_chatgpt));
         primary.setContentDescription(chat.authenticated?Language.text(R.string.start_chat):Language.text(R.string.connect_chatgpt));

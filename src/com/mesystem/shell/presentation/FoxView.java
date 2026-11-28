@@ -28,6 +28,7 @@ final class FoxView extends View {
     private static final float TILT_COS=.9396926f,TILT_SIN=.34202015f,PLANET_A=-2.93f,PLANET_B=-.12f,MOON=-.94f;
     final FoxMotion motion=new FoxMotion();
     private final boolean scenery;
+    private int character,tint; private boolean motionEnabled;
     private final float left,top,width,height;
     private final Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG),line=new Paint(Paint.ANTI_ALIAS_FLAG),glow=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path(),signal=new Path();
@@ -38,12 +39,19 @@ final class FoxView extends View {
     private int mood=IDLE;
 
     FoxView(Context context,boolean scenery) {
-        super(context); this.scenery=scenery;
+        this(context,scenery,Themes.current);
+    }
+    FoxView(Context context,boolean scenery,Themes.Spec theme) {
+        super(context); this.scenery=scenery; applyTheme(theme);
         left=scenery?0:96; top=scenery?0:18; width=scenery?320:152; height=scenery?184:140;
         line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); line.setStrokeJoin(Paint.Join.ROUND);
         glow.setShader(new RadialGradient(177,97,123,new int[]{0x40bd8254,0x08433631,0x00211d1c},null,Shader.TileMode.CLAMP));
         signal.moveTo(29,111); signal.cubicTo(43,153,132,170,236,127);
         setClickable(true); describe();
+    }
+
+    void applyTheme(Themes.Spec theme) {
+        character=theme.mascot; tint=theme.accent; motionEnabled=theme.motion; setVisibility(character==2?GONE:VISIBLE); describe(); invalidate();
     }
 
     void mood(int value) {
@@ -55,6 +63,7 @@ final class FoxView extends View {
     }
     void cheer() { motion.tap(SystemClock.uptimeMillis()); invalidate(); }
     private void describe() {
+        if(character==1) { setContentDescription(Language.text(R.string.th_robot)); return; }
         setContentDescription(mood==SLEEPING?Language.text(R.string.meshell_fox_asleep_chatgpt_sign_in_required):mood==THINKING?Language.text(R.string.meshell_fox_thinking):
             mood==ALERT?Language.text(R.string.meshell_fox_error):Language.text(R.string.meshell_fox_tap_to_pet));
     }
@@ -82,7 +91,7 @@ final class FoxView extends View {
     @Override public boolean performClick() { super.performClick(); return true; }
 
     @Override protected void onDraw(Canvas c) {
-        long now=SystemClock.uptimeMillis(); boolean animate=live && ValueAnimator.areAnimatorsEnabled();
+        long now=SystemClock.uptimeMillis(); boolean animate=motionEnabled && live && ValueAnimator.areAnimatorsEnabled();
         motion.step(now,animate);
         if(getWidth()==0 || getHeight()==0) return;
         scale=Math.min(getWidth()/width,getHeight()/height); offsetX=(getWidth()-width*scale)/2; offsetY=(getHeight()-height*scale)/2;
@@ -91,7 +100,7 @@ final class FoxView extends View {
         else { line.setStrokeWidth(.8f); line.setColor(0xff674c3c); c.drawCircle(170,91,59,line); }
         float lift=motion.bob+motion.hop;
         c.save(); c.translate(0,lift); c.rotate(motion.sway*.35f,172,145); c.scale(motion.scale,motion.scale,172,145);
-        head(c);
+        if(character==1) robot(c); else head(c);
         c.restore();
         if(scenery) { signal(c); planets(c,true); }
         if(mood==THINKING) thinking(c,lift); else if(mood==SLEEPING) dozing(c);
@@ -105,7 +114,14 @@ final class FoxView extends View {
         }
     }
 
-    private void backdrop(Canvas c) {
+private void robot(Canvas c) {
+    fill.setColor(tint); c.drawRoundRect(124,62,219,130,22,22,fill); c.drawRoundRect(168,45,175,67,3,3,fill); c.drawCircle(171.5f,43,7,fill);
+    fill.setColor(Themes.blend(tint,0xff080d1c,.82f)); c.drawRoundRect(132,73,211,112,14,14,fill); fill.setColor(tint);
+    float y=91+motion.lookY*2,half=mood==SLEEPING?1.5f:Math.max(2,6*motion.eye);
+    for(int x=151;x<=192;x+=41) c.drawRoundRect(x-4+motion.lookX*2,y-half,x+4+motion.lookX*2,y+half,4,4,fill);
+    fill.setColor(0x70000000); c.drawRoundRect(160,118,184,121,2,2,fill);
+}
+private void backdrop(Canvas c) {
         float energy=motion.energy;
         glow.setAlpha((int)Math.max(0,Math.min(255,255-12*energy+6*motion.bob))); c.drawRect(0,0,320,184,glow);
         line.setStrokeWidth(.8f); line.setColor(0xff634d40);

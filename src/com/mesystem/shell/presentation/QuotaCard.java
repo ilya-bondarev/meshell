@@ -24,7 +24,7 @@ final class QuotaCard extends LinearLayout {
         windows=Ui.column(c); Ui.pad(windows,0,0,8,0); addView(windows);
         warning=Ui.text(c,"",12,Ui.WARN); warning.setSingleLine(true); warning.setEllipsize(TextUtils.TruncateAt.END);
         warning.setBackground(Ui.shape(c,0x1ff7d07a,12,0)); Ui.pad(warning,12,9,12,9);
-        warning.setOnClickListener(v -> new AlertDialog.Builder(c).setTitle(Language.text(R.string.limits_not_refreshed)).setMessage(problem).setPositiveButton(Language.text(R.string.ok),null).show());
+        warning.setOnClickListener(v -> new ThemeDialog(c).setTitle(Language.text(R.string.limits_not_refreshed)).setMessage(problem).setPositiveButton(Language.text(R.string.ok),null).show());
         LayoutParams wp=Ui.size(c,-1,-2); wp.setMargins(0,Ui.dp(c,10),Ui.dp(c,8),0); addView(warning,wp);
     }
     void refresh(ChatEngine chat) {

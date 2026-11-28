@@ -21,6 +21,12 @@ final class AppearanceTests {
         if(icons[0]==null || icons[2]==null || icons[0].getBounds().width()!=Ui.dp(c,18) || !action.performClick() || !action.isSelected()) throw new AssertionError("Decorated action");
         Ui.selected(action,false); if(action.isSelected()) throw new AssertionError("Tab deselection");
         Ui.selected(action,true); if(!action.isSelected()) throw new AssertionError("Tab selection");
+        for(Themes.Spec template:Themes.presets()) {
+            if(!Themes.legible(template.accent,template.bg,template.panel)) throw new AssertionError("Preset contrast");
+            Themes.Spec own=template.copy(); own.fork("Sample"); own.opacity=0; own.radius=0; own.mascot=2; own.motion=false; own.photo="content://example/wall"; own.wall=3;
+            Themes.Spec read=Themes.Spec.read(own.json());
+            if(template.custom() || !read.custom() || !read.id.equals(own.id) || !read.name.equals("Sample") || read.motion || read.fill(-1)!=0x00ffffff || read.corner(14)!=0 || read.corner(999)!=999 || read.mascot!=2 || !read.photo.equals(own.photo) || read.wall!=3 || template.opacity==0) throw new AssertionError("Independent named theme round trip"); checks+=2;
+        }
         System.out.println("APPEARANCE_TESTS_OK "+(checks+3)); return checks+3;
     }
 }

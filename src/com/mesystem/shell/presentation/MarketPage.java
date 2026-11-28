@@ -399,7 +399,7 @@ final class MarketPage {
         permissionRows(view,permissions,packages); Ui.gap(view,4);
         TextView note=Ui.caption(activity,Language.text(R.string.module_trust_note)); view.addView(note);
         ScrollView scroll=new ScrollView(activity); scroll.addView(view);
-        AlertDialog.Builder dialog=new AlertDialog.Builder(activity).setView(scroll).setNegativeButton(Language.text(R.string.cancel),null)
+        AlertDialog.Builder dialog=new ThemeDialog(activity).setView(scroll).setNegativeButton(Language.text(R.string.cancel),null)
             .setPositiveButton(accept,(d,w) -> accepted.run());
         if(neutral!=null) dialog.setNeutralButton(neutral,(d,w) -> other.run());
         dialog.show();
@@ -426,7 +426,7 @@ final class MarketPage {
         EditText text=Ui.input(activity,Language.text(R.string.review_hint),true); text.setMinLines(3); text.setGravity(Gravity.TOP); view.addView(text,Ui.size(activity,-1,-2)); Ui.gap(view,10);
         view.addView(Ui.caption(activity,Language.text(hub.github.connected()?R.string.rating_note_connected:R.string.rating_note_browser)));
         ScrollView scroll=new ScrollView(activity); scroll.addView(view);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setView(scroll).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.send),null).create();
+        AlertDialog dialog=new ThemeDialog(activity).setView(scroll).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.send),null).create();
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if(chosen[0]==0) { page.toast(Language.text(R.string.tap_a_star)); return; }
             dialog.dismiss(); String review=text.getText().toString();
@@ -466,7 +466,7 @@ final class MarketPage {
         own.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT)); view.addView(own); Ui.gap(view,6);
         TextView rules=Ui.bold(activity,Language.text(R.string.catalog_rules),13,Ui.ACCENT); Ui.pad(rules,0,6,0,6); view.addView(rules);
         ScrollView outer=new ScrollView(activity); outer.addView(view);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setView(outer).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.send_for_review),null).create();
+        AlertDialog dialog=new ThemeDialog(activity).setView(outer).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.send_for_review),null).create();
         rules.setOnClickListener(v -> { dialog.dismiss(); page.open(ModulesPage.RULES); });
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if(!own.isChecked()) { page.toast(Language.text(R.string.publish_license_required)); return; }
@@ -482,7 +482,7 @@ final class MarketPage {
         page.job(new TextView(activity),c -> { try { return new JSONObject().put("url",market.submit(submission,c)); } catch(Exception e) { return new JSONObject().put("error",e.getMessage()); } },result -> {
             if(!result.has("url")) { browseSubmission(submission); return; }
             String url=result.optString("url");
-            new AlertDialog.Builder(activity).setTitle(Language.text(R.string.submission_sent)).setMessage(Language.text(R.string.submission_sent_note))
+            new ThemeDialog(activity).setTitle(Language.text(R.string.submission_sent)).setMessage(Language.text(R.string.submission_sent_note))
                 .setPositiveButton(Language.text(R.string.close),null).setNeutralButton(Language.text(R.string.open_on_github),(d,w) -> page.browse(url)).show();
         });
     }
@@ -518,7 +518,7 @@ final class MarketPage {
     }
     void choose(List<String> ids,List<String> names) {
         if(ids.size()==1) { publish(ids.get(0)); return; }
-        new AlertDialog.Builder(activity).setTitle(Language.text(R.string.publish_my_module)).setItems(names.toArray(new String[0]),(d,n) -> publish(ids.get(n))).show();
+        new ThemeDialog(activity).setTitle(Language.text(R.string.publish_my_module)).setItems(names.toArray(new String[0]),(d,n) -> publish(ids.get(n))).show();
     }
     private void numbered(LinearLayout parent,String mark,String text,int color) {
         LinearLayout row=Ui.row(activity); row.setGravity(Gravity.TOP);

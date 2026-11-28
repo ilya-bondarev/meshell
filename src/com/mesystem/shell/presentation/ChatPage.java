@@ -119,7 +119,7 @@ final class ChatPage extends LinearLayout {
         final long thread=displayedThread; List<String> names=new ArrayList<>();
         for(int i=0;i<files.length();i++) { JSONObject item=files.optJSONObject(i); if(item!=null) names.add(item.optString("name")+Language.text(R.string.remove)); }
         if(!attached.isEmpty()) names.add(attachedTitle+Language.text(R.string.remove));
-        new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.next_message_attachments)).setItems(names.toArray(new String[0]),(d,index) -> {
+        new ThemeDialog(getContext()).setTitle(Language.text(R.string.next_message_attachments)).setItems(names.toArray(new String[0]),(d,index) -> {
             if(thread!=displayedThread) return;
             if(index<files.length()) { Attachments.remove(files.optJSONObject(index)); files.remove(index); chat.saveAttachments(thread,files); }
             else { attached=""; attachedTitle=""; chat.saveExtra(thread,"",""); } refresh();
@@ -152,12 +152,12 @@ final class ChatPage extends LinearLayout {
         if(user) {
             // Own messages: a right-aligned bubble that wraps short text and never spans the full width.
             card=Ui.row(c); card.setGravity(Gravity.END); Ui.pad(card,56,0,14,0); inner=Ui.column(c); Ui.pad(inner,14,10,14,10);
-            android.graphics.drawable.GradientDrawable shape=Ui.shape(c,Ui.PANEL3,0,0); float r=Ui.dp(c,20),tip=Ui.dp(c,6);
+            android.graphics.drawable.GradientDrawable shape=Ui.shape(c,Ui.PANEL3,0,0); float r=Ui.dp(c,Themes.current.corner(20)),tip=Ui.dp(c,Themes.current.corner(6));
             shape.setCornerRadii(new float[]{r,r,r,r,tip,tip,r,r}); inner.setBackground(shape); card.addView(inner,new LayoutParams(-2,-2));
         } else { card=Ui.column(c); Ui.pad(card,18,0,14,0); inner=card; }
         LayoutParams cp=Ui.size(c,-1,-2); cp.bottomMargin=Ui.dp(c,user?14:20); content.addView(card,cp);
         if(!user) {
-            LinearLayout line=Ui.row(c); IconView avatar=new IconView(c,IconView.FOX,null,null); avatar.color(Ui.ACCENT); avatar.glyphSize(16);
+            LinearLayout line=Ui.row(c); IconView avatar=new IconView(c,Themes.current.mascot==1?IconView.ROBOT:Themes.current.mascot==2?IconView.CHAT:IconView.FOX,null,null); avatar.color(Ui.ACCENT); avatar.glyphSize(16);
             avatar.setBackground(Ui.shape(c,Ui.ACCENT_SOFT,999,0)); avatar.setMinimumWidth(0); avatar.setMinimumHeight(0); line.addView(avatar,Ui.size(c,26,26));
             TextView name=Ui.bold(c,"ChatGPT",13,Ui.INK); Ui.pad(name,8,0,0,0); line.addView(name,new LayoutParams(0,-2,1));
             IconView copy=new IconView(c,IconView.COPY,Language.text(R.string.copy_message),v -> { for(ChatStore.Message current:chat.snapshot()) if(current.id==message.id) { c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("MeShell",current.text)); toast(Language.text(R.string.copied)); break; } });
@@ -177,7 +177,7 @@ final class ChatPage extends LinearLayout {
         if(!RetryPolicy.eligible(history,id)) { toast(Language.text(R.string.only_the_latest_response_can_be_retried)); return; }
         message=history.get(history.size()-1); final long thread=displayedThread;
         Runnable go=() -> { if(thread==chat.threadId() && chat.retry(id)) { scroll.jumpToEnd(); refresh(); } };
-        if(RetryPolicy.hasActions(message)) new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.check_and_continue_2))
+        if(RetryPolicy.hasActions(message)) new ThemeDialog(getContext()).setTitle(Language.text(R.string.check_and_continue_2))
             .setMessage(Language.text(R.string.existing_actions_are_kept_verify_unfinished_commands_before))
             .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.continue_action),(d,w) -> go.run()).show();
         else go.run();
@@ -187,11 +187,11 @@ final class ChatPage extends LinearLayout {
         for(int i=0;i<attempts.size();i++) { ChatStore.Message m=attempts.get(i); list.addView(Ui.bold(getContext(),Language.text(R.string.attempt)+(attempts.size()-i)+" · "+m.state,12,Ui.MUTED)); Ui.gap(list,8);
             TextView text=Ui.text(getContext(),m.text.isEmpty()?Language.text(R.string.no_text):m.text,14,Ui.INK); text.setTextIsSelectable(true); list.addView(text);
             if(!m.error.isEmpty()) list.addView(Ui.text(getContext(),m.error,12,Ui.DANGER)); Ui.gap(list,20); }
-        ScrollView view=new ScrollView(getContext()); view.addView(list); new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.previous_attempts)).setView(view).setPositiveButton(Language.text(R.string.close),null).show();
+        ScrollView view=new ScrollView(getContext()); view.addView(list); new ThemeDialog(getContext()).setTitle(Language.text(R.string.previous_attempts)).setView(view).setPositiveButton(Language.text(R.string.close),null).show();
     }
     private void showActions(Bubble bubble) {
         bubble.detail=Ui.text(getContext(),actionDetails(bubble.actions),12,Ui.INK); bubble.detail.setTypeface(android.graphics.Typeface.MONOSPACE); bubble.detail.setTextIsSelectable(true); Ui.pad(bubble.detail,18,12,18,16);
-        ScrollView view=new ScrollView(getContext()); view.addView(bubble.detail); bubble.dialog=new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.actions_and_results)).setView(view).setPositiveButton(Language.text(R.string.close),null).show();
+        ScrollView view=new ScrollView(getContext()); view.addView(bubble.detail); bubble.dialog=new ThemeDialog(getContext()).setTitle(Language.text(R.string.actions_and_results)).setView(view).setPositiveButton(Language.text(R.string.close),null).show();
     }
     private String actionDetails(String encoded) {
         StringBuilder text=new StringBuilder();
@@ -246,7 +246,7 @@ final class ChatPage extends LinearLayout {
             }
             boolean signed=chat.canSend();
             if(!Boolean.valueOf(signed).equals(emptyAction.getTag())) {
-                emptyAction.setTag(signed); emptyHint.setText(Language.text(signed?R.string.chat_welcome_hint:R.string.chat_login_hint));
+                emptyAction.setTag(signed); emptyHint.setVisibility(signed?GONE:VISIBLE); emptyAction.setVisibility(signed?GONE:VISIBLE); emptyHint.setText(Language.text(signed?R.string.chat_welcome_hint:R.string.chat_login_hint));
                 emptyAction.setText(Language.text(signed?R.string.attach_document:R.string.connect_chatgpt));
                 IconView.decorate(emptyAction,signed?IconView.CLIP:IconView.KEY,0,17,Ui.ACCENT);
             }
@@ -255,7 +255,7 @@ final class ChatPage extends LinearLayout {
             content.setGravity(Gravity.TOP); Ui.pad(content,0,14,0,12); emptyFox=null; emptyHint=null; emptyAction=null;
             if("empty".equals(content.getTag()) || bubbles.size()>messages.size() || (!bubbles.isEmpty() && bubbles.get(0).id!=messages.get(0).id)) { content.removeAllViews(); bubbles.clear(); content.setTag(null); contentChanged=true; }
             for(int i=0;i<messages.size();i++) {
-                ChatStore.Message m=messages.get(i); if(i>=bubbles.size()) { bubbles.add(addBubble(m)); contentChanged=true; }
+                ChatStore.Message m=messages.get(i); if(i>=bubbles.size()) { Bubble added=addBubble(m); bubbles.add(added); if(!switched && visible && isShown() && scroll.policy.following && i==messages.size()-1) Ui.reveal(added.card); contentChanged=true; }
                 Bubble b=bubbles.get(i);
                 if(!b.text.equals(m.text) || !b.state.equals(m.state) || !b.attachments.equals(m.attachments)) {
                     if("user".equals(m.role)) { b.body.removeAllViews(); TextView text=Ui.text(getContext(),m.text,15,Ui.INK); text.setTextIsSelectable(true); text.setLineSpacing(Ui.dp(getContext(),4),1); b.body.addView(text); attachmentViews(b.body,m.attachments); b.body.setVisibility(m.text.isEmpty() && "[]".equals(m.attachments)?GONE:VISIBLE); }

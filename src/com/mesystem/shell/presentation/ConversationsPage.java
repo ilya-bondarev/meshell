@@ -59,9 +59,9 @@ final class ConversationsPage extends LinearLayout {
     private void add() {
         if(!chat.ready) return;
         if(agentTab) AgentDialogs.edit(getContext(),chat,Language.text(R.string.new_agent),chat.configuration(),a -> chat.saveProfile(UUID.randomUUID().toString(),a));
-        else new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.new_chat))
+        else new ThemeDialog(getContext()).setTitle(Language.text(R.string.new_chat))
             .setItems(new String[]{Language.text(R.string.default_agent),Language.text(R.string.choose_agent)},(d,n) -> {
-                if(n==0) chat.newThread(null,opened); else AgentDialogs.choose(getContext(),chat,p -> chat.newThread(p.id,opened));
+                if(n==0) chat.newThread(null,opened); else AgentDialogs.choose(getContext(),chat,"",p -> chat.newThread(p.id,opened));
             }).setNegativeButton(Language.text(R.string.cancel),null).show();
     }
     void refresh() {
@@ -118,14 +118,14 @@ final class ConversationsPage extends LinearLayout {
             .replaceAll("(?m)^\\s{0,3}(#{1,6}|>|[-*+]|\\d+[.)])\\s+","").replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)","$1").replaceAll("\\s*\\|\\s*"," ").replaceAll("\\s+"," ").trim();
     }
     private void menu(ChatStore.Conversation t) {
-        Context c=getContext(); new AlertDialog.Builder(c).setTitle(t.title)
+        Context c=getContext(); new ThemeDialog(c).setTitle(t.title)
             .setItems(new String[]{Language.text(R.string.open), Language.text(R.string.rename),t.pinned?Language.text(R.string.unpin):Language.text(R.string.pin),t.archived?Language.text(R.string.unarchive):Language.text(R.string.archive),Language.text(R.string.delete)},(d,n) -> {
                 try {
                     if(n==0) chat.selectThread(t.id,opened);
                     else if(n==1) rename(t);
                     else if(n==2) chat.pinThread(t.id,!t.pinned);
                     else if(n==3) chat.archiveThread(t.id,!t.archived);
-                    else new AlertDialog.Builder(c).setTitle(Language.text(R.string.delete_chat)).setMessage("«"+t.title+Language.text(R.string.messages_response_versions_drafts_and_local_attachments_will))
+                    else new ThemeDialog(c).setTitle(Language.text(R.string.delete_chat)).setMessage("«"+t.title+Language.text(R.string.messages_response_versions_drafts_and_local_attachments_will))
                         .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.delete_2),(x,w) -> {
                             try { chat.deleteThread(t.id); refresh(); } catch(Exception e) { AgentDialogs.toast(c,e.getMessage()); }
                         }).show();
@@ -135,7 +135,7 @@ final class ConversationsPage extends LinearLayout {
     }
     private void rename(ChatStore.Conversation t) {
         Context c=getContext(); EditText name=AgentDialogs.entry(c,t.title,Language.text(R.string.title),InputType.TYPE_CLASS_TEXT); name.setSelectAllOnFocus(true);
-        AlertDialog dialog=new AlertDialog.Builder(c).setTitle(Language.text(R.string.chat_title)).setView(name).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.save),null).create();
+        AlertDialog dialog=new ThemeDialog(c).setTitle(Language.text(R.string.chat_title)).setView(name).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.save),null).create();
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try { chat.renameThread(t.id,name.getText().toString()); dialog.dismiss(); refresh(); } catch(Exception e) { name.setError(e.getMessage()); }
         })); dialog.show();
@@ -153,11 +153,11 @@ final class ConversationsPage extends LinearLayout {
             LinearLayout actions=Ui.row(c); Button start=Ui.button(c,Language.text(R.string.new_chat),true,v -> chat.newThread(p.id,opened)); start.setTextSize(13); actions.addView(start,new LayoutParams(0,Ui.dp(c,42),1));
             Button edit=Ui.button(c,Language.text(R.string.edit_2),false,v -> AgentDialogs.edit(c,chat,Language.text(R.string.agent_profile),a,next -> chat.saveProfile(p.id,next))); edit.setTextSize(13);
             LayoutParams ep=new LayoutParams(0,Ui.dp(c,42),1); ep.leftMargin=Ui.dp(c,8); actions.addView(edit,ep);
-            actions.addView(new IconView(c,IconView.MORE,Language.text(R.string.agent_actions)+a.name+"»",v -> new AlertDialog.Builder(c).setTitle(a.name)
+            actions.addView(new IconView(c,IconView.MORE,Language.text(R.string.agent_actions)+a.name+"»",v -> new ThemeDialog(c).setTitle(a.name)
                 .setItems(new String[]{Language.text(R.string.set_as_default),Language.text(R.string.duplicate),Language.text(R.string.delete_profile)},(d,n) -> {
                     if(n==0) chat.defaultProfile(p.id);
                     else if(n==1) AgentDialogs.edit(c,chat,Language.text(R.string.profile_copy),a,next -> chat.saveProfile(UUID.randomUUID().toString(),next));
-                    else new AlertDialog.Builder(c).setTitle(Language.text(R.string.delete_profile_2)+a.name+"»?").setMessage(Language.text(R.string.chats_and_their_settings_are_kept))
+                    else new ThemeDialog(c).setTitle(Language.text(R.string.delete_profile_2)+a.name+"»?").setMessage(Language.text(R.string.chats_and_their_settings_are_kept))
                         .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.delete_2),(x,w) -> chat.deleteProfile(p.id)).show();
                 }).setNegativeButton(Language.text(R.string.close),null).show()),Ui.size(c,48,48)); card.addView(actions); card(card);
         }

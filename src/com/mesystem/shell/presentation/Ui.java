@@ -21,7 +21,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 final class Ui {
-    static final int BG=0xff151517,PANEL=0xff202023,PANEL2=0xff2b2b2f,PANEL3=0xff363438,BORDER=0xff3a3839,
+    static int BG=0xff151517,PANEL=0xff202023,PANEL2=0xff2b2b2f,PANEL3=0xff363438,BORDER=0xff3a3839,
         INK=0xfff6f2ec,MUTED=0xffc2bbb6,FAINT=0xffa39b97,ACCENT=0xffffb486,ACCENT_SOFT=0x24ffb486,
         LAVENDER=0xffabc6f5,LAVENDER_SOFT=0x24abc6f5,DANGER=0xffffb1a6,DANGER_SOFT=0x24ffb1a6,WARN=0xfff7d07a,GOOD=0xffa4d8b4, HERO_EDGE=0xff594636, HERO_GLOW=0xff3e3029;
     static int wash(int color,int alpha) { return (color&0x00ffffff)|(alpha<<24); }
@@ -29,7 +29,7 @@ final class Ui {
 
     static int dp(Context c,float n) { return (int)(c.getResources().getDisplayMetrics().density*n+0.5f); }
     static GradientDrawable shape(Context c,int color,int radius,int border) {
-        GradientDrawable bg=new GradientDrawable(); bg.setColor(color); bg.setCornerRadius(dp(c,radius));
+        GradientDrawable bg=new GradientDrawable(); bg.setColor(color); bg.setCornerRadius(dp(c,Themes.current.corner(radius)));
         if(border!=0) bg.setStroke(dp(c,1),border); return bg;
     }
     static Drawable ripple(Context c,Drawable content,int radius) {
@@ -37,6 +37,7 @@ final class Ui {
     }
     static <T extends View> T pressable(T view,int color,int radius,int border) {
         Context c=view.getContext(); view.setBackground(ripple(c,shape(c,color,radius,border),radius));
+        if(!Themes.current.motion) { view.setStateListAnimator(null); view.setClickable(true); view.setFocusable(true); return view; }
         StateListAnimator press=new StateListAnimator();
         press.addState(new int[]{android.R.attr.state_pressed},scaleTo(.97f,90));
         press.addState(new int[0],scaleTo(1f,160));
@@ -109,7 +110,12 @@ final class Ui {
         GradientDrawable caret=new GradientDrawable(); caret.setColor(ACCENT); caret.setSize(dp(field.getContext(),2),dp(field.getContext(),20));
         field.setTextCursorDrawable(caret); field.setHighlightColor(wash(ACCENT,85));
     }
-    static void divider(LinearLayout parent) {
+static android.widget.Switch toggle(Context c,String text,boolean checked) {
+    android.widget.Switch s=new android.widget.Switch(c); int[][] states={{android.R.attr.state_checked},{}};
+    s.setThumbTintList(new ColorStateList(states,new int[]{ACCENT,MUTED})); s.setTrackTintList(new ColorStateList(states,new int[]{wash(ACCENT,110),BORDER}));
+    s.setText(text); s.setTextColor(INK); s.setTextSize(14); s.setChecked(checked); return s;
+}
+static void divider(LinearLayout parent) {
         View v=new View(parent.getContext()); v.setBackground(new ColorDrawable(BORDER)); parent.addView(v,new LinearLayout.LayoutParams(-1,1));
     }
     static LinearLayout column(Context c) { LinearLayout l=new LinearLayout(c); l.setOrientation(LinearLayout.VERTICAL); return l; }
@@ -134,8 +140,9 @@ final class Ui {
     static void pad(View v,int left,int top,int right,int bottom) {
         Context c=v.getContext(); v.setPadding(dp(c,left),dp(c,top),dp(c,right),dp(c,bottom));
     }
+    static boolean motion() { return Themes.current.motion && android.animation.ValueAnimator.areAnimatorsEnabled(); }
     static void reveal(View v) {
-        v.animate().cancel(); v.setAlpha(0f); v.setTranslationY(dp(v.getContext(),10));
+        v.animate().cancel(); if(!motion()) { v.setAlpha(1); v.setTranslationY(0); return; } v.setAlpha(0f); v.setTranslationY(dp(v.getContext(),10));
         v.animate().alpha(1f).translationY(0).setDuration(200).setInterpolator(new DecelerateInterpolator(1.6f)).start();
     }
 

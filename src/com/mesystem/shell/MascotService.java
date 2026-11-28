@@ -16,6 +16,7 @@ public final class MascotService extends Service {
     private LinearLayout overlay;
     private TextView balance;
     private FoxView fox;
+    private Themes.Spec appearance;
     private ChatEngine chat;
     private WindowManager.LayoutParams position;
     private float downX,downY;
@@ -23,6 +24,7 @@ public final class MascotService extends Service {
     private boolean dragged;
     private final Runnable pulse=new Runnable() { public void run() {
         if(!Settings.canDrawOverlays(MascotService.this)) { stopSelf(); return; }
+        if(appearance!=Themes.current) { appearance=Themes.current; fox.applyTheme(appearance); balance.setTextColor(Ui.ACCENT); }
         double left=chat.weeklyRemaining();
         balance.setText(chat.authenticated && !Double.isNaN(left)?String.format(Language.locale(),"%.0f%%",left):"??");
         fox.invalidate();

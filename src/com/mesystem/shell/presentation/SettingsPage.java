@@ -29,15 +29,17 @@ final class SettingsPage extends ScrollView {
     private final CheckBox agent;
     private final Button model,reset,codex;
     private int secretRevision=-1;
-    SettingsPage(Context context,ChatEngine chat,Runnable account,Runnable back,Runnable importFile) {
+    SettingsPage(Context context,ChatEngine chat,Runnable account,Runnable back,Runnable importFile,Runnable themes) {
         super(context); this.chat=chat; setFillViewport(true); setVerticalScrollBarEnabled(false);
         LinearLayout body=Ui.bounded(context); Ui.pad(body,16,8,16,24); addView(body,Ui.centred(-2));
         LinearLayout header=Ui.row(context);
         header.addView(new IconView(context,IconView.BACK,Language.text(R.string.back),v -> back.run()),Ui.size(context,48,48));
         header.addView(Ui.bold(context,Language.text(R.string.settings),24,Ui.INK)); body.addView(header); Ui.gap(body,14);
 
-        Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Language.locale().getDisplayLanguage(Language.locale()),false,v ->
-            new AlertDialog.Builder(context).setTitle(Language.text(R.string.language)).setItems(context.getResources().getStringArray(R.array.languages),(d,index) -> {
+Button studio=Ui.button(context,Language.text(R.string.th_title),false,v -> themes.run()); studio.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL);
+IconView.decorate(studio,IconView.PALETTE,IconView.CHEVRON,19,Ui.ACCENT); body.addView(studio,Ui.size(context,-1,52)); Ui.gap(body,8);
+Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Language.locale().getDisplayLanguage(Language.locale()),false,v ->
+            new ThemeDialog(context).setTitle(Language.text(R.string.language)).setItems(context.getResources().getStringArray(R.array.languages),(d,index) -> {
                 Language.select(context,index==0?"en":"ru"); chat.refreshLanguage(); ((android.app.Activity)context).recreate();
             }).show());
         IconView.decorate(language,IconView.LANGUAGE,IconView.CHEVRON,18,Ui.MUTED); language.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL); body.addView(language,Ui.size(context,-1,50)); Ui.gap(body,20);
@@ -102,7 +104,7 @@ final class SettingsPage extends ScrollView {
         secrets.addView(Ui.button(context,Language.text(R.string.import_key_file),false,v -> importFile.run()),Ui.size(context,-1,46)); Ui.gap(secrets,8);
         secrets.addView(Ui.button(context,Language.text(R.string.generate_random_secret),false,v -> {
             EditText name=entry(Language.text(R.string.secret_name),false);
-            new AlertDialog.Builder(context).setTitle(Language.text(R.string.new_random_secret)).setView(padded(name)).setNegativeButton(Language.text(R.string.cancel),null)
+            new ThemeDialog(context).setTitle(Language.text(R.string.new_random_secret)).setView(padded(name)).setNegativeButton(Language.text(R.string.cancel),null)
                 .setPositiveButton(Language.text(R.string.create),(d,w) -> { try { chat.tools.vault.generate(name.getText().toString().trim(),32); refreshSecrets(); toast(Language.text(R.string.secret_created)); }
                     catch(Exception e) { toast(e.getMessage()); } }).show();
         }),Ui.size(context,-1,46)); Ui.gap(body,22);
@@ -127,9 +129,9 @@ final class SettingsPage extends ScrollView {
     private void toast(String value) { Toast.makeText(getContext(),value,Toast.LENGTH_LONG).show(); }
     private void chooseModel() {
         List<String> models=chat.modelChoices();
-        new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.model)).setItems(models.toArray(new String[0]),(d,index) -> {
+        new ThemeDialog(getContext()).setTitle(Language.text(R.string.model)).setItems(models.toArray(new String[0]),(d,index) -> {
             String selected=models.get(index); List<String> levels=chat.effortsFor(selected);
-            new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.reasoning_effort)+" · "+selected).setItems(levels.toArray(new String[0]),(x,y) -> {
+            new ThemeDialog(getContext()).setTitle(Language.text(R.string.reasoning_effort)+" · "+selected).setItems(levels.toArray(new String[0]),(x,y) -> {
                 chat.selectModel(selected,levels.get(y)); refresh();
             }).show();
         }).setNeutralButton(Language.text(R.string.refresh_list),(d,w) -> {
@@ -171,13 +173,13 @@ final class SettingsPage extends ScrollView {
                 try { expiry=new SimpleDateFormat("dd.MM HH:mm",Language.locale()).format(Date.from(java.time.Instant.parse(expiry))); } catch(Exception ignored) { }
                 labels[i]=Language.text(R.string.reset_2)+(i+1)+(expiry.isEmpty()?"":Language.text(R.string.until)+expiry);
             }
-            new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.available_resets)).setItems(labels,(d,index) -> {
+            new ThemeDialog(getContext()).setTitle(Language.text(R.string.available_resets)).setItems(labels,(d,index) -> {
                 JSONObject entry=list.optJSONObject(index); confirmReset(entry==null?null:entry.optString("credit_id",entry.optString("id")));
             }).show();
         } else confirmReset(null);
     }
     private void confirmReset(String id) {
-        new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.use_one_reset))
+        new ThemeDialog(getContext()).setTitle(Language.text(R.string.use_one_reset))
             .setMessage(Language.text(R.string.one_quota_reset_will_be_used))
             .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.use),(d,w) -> chat.redeemCredit(id)).show();
     }
@@ -190,7 +192,7 @@ final class SettingsPage extends ScrollView {
         for(int i=0;i<kinds.length;i++) if(kinds[i].equals(existingKind)) type.setSelection(i); form.addView(type);
         EditText value=entry(Language.text(R.string.new_value_or_json),true); value.setMinLines(4); value.setMaxLines(9);
         if(imported!=null) value.setText(imported); form.addView(value);
-        AlertDialog dialog=new AlertDialog.Builder(c).setTitle(existingKind==null?Language.text(R.string.add_secret):Language.text(R.string.replace_secret))
+        AlertDialog dialog=new ThemeDialog(c).setTitle(existingKind==null?Language.text(R.string.add_secret):Language.text(R.string.replace_secret))
             .setView(form).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.save),null).create();
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
@@ -212,10 +214,10 @@ final class SettingsPage extends ScrollView {
                 TextView title=Ui.text(getContext(),name,13,Ui.INK); title.setSingleLine(true); title.setEllipsize(TextUtils.TruncateAt.MIDDLE); Ui.pad(title,10,0,8,0);
                 row.addView(title,new LinearLayout.LayoutParams(0,-2,1)); row.addView(Ui.chip(getContext(),kind,Ui.MUTED,Ui.PANEL3));
                 row.setContentDescription(Language.text(R.string.secret)+name+" · "+kind);
-                row.setOnClickListener(v -> new AlertDialog.Builder(getContext()).setTitle(name)
+                row.setOnClickListener(v -> new ThemeDialog(getContext()).setTitle(name)
                     .setItems(new String[]{Language.text(R.string.replace_value),Language.text(R.string.delete_2)},(d,which) -> {
                         if(which==0) editSecret(name,kind,null);
-                        else new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.delete_3)+name+"?").setNegativeButton(Language.text(R.string.cancel),null)
+                        else new ThemeDialog(getContext()).setTitle(Language.text(R.string.delete_3)+name+"?").setNegativeButton(Language.text(R.string.cancel),null)
                             .setPositiveButton(Language.text(R.string.delete_2),(x,y) -> { try { chat.tools.vault.remove(name); refreshSecrets(); } catch(Exception e) { toast(e.getMessage()); } }).show();
                     }).show());
                 LinearLayout.LayoutParams lp=Ui.size(getContext(),-1,48); lp.bottomMargin=Ui.dp(getContext(),6); secretRows.addView(row,lp);
@@ -239,13 +241,13 @@ final class SettingsPage extends ScrollView {
         TextView about=Ui.text(c,Language.text(R.string.packages_source),13,Ui.MUTED); about.setLineSpacing(Ui.dp(c,3),1); form.addView(about); Ui.gap(form,10);
         CheckBox build=new CheckBox(c); build.setText(Language.text(R.string.include_build_tools)); build.setTextColor(Ui.INK); build.setTextSize(14);
         build.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT)); form.addView(build);
-        new AlertDialog.Builder(c).setTitle(Language.text(R.string.packages)).setView(form).setNegativeButton(Language.text(R.string.cancel),null)
+        new ThemeDialog(c).setTitle(Language.text(R.string.packages)).setView(form).setNegativeButton(Language.text(R.string.cancel),null)
             .setPositiveButton(Language.text(R.string.install),(d,w) -> installPackages(build.isChecked())).show();
     }
     private void installPackages(boolean build) {
         OpenAiClient.Cancel cancel=new OpenAiClient.Cancel(); TextView output=Ui.text(getContext(),Language.text(R.string.reading_package_index),13,Ui.INK);
         Ui.pad(output,22,12,22,12); output.setTextIsSelectable(true);
-        AlertDialog dialog=new AlertDialog.Builder(getContext()).setTitle(Language.text(R.string.packages)).setView(output)
+        AlertDialog dialog=new ThemeDialog(getContext()).setTitle(Language.text(R.string.packages)).setView(output)
             .setNegativeButton(Language.text(R.string.stop),(d,w) -> cancel.stop()).create();
         dialog.setOnCancelListener(d -> cancel.stop()); dialog.show();
         List<String> names=new java.util.ArrayList<>(java.util.Arrays.asList(Packages.CORE));
@@ -269,7 +271,7 @@ final class SettingsPage extends ScrollView {
         OpenAiClient.Cancel cancel=new OpenAiClient.Cancel(); TextView output=Ui.text(getContext(),Language.text(R.string.running_2)+name,12,Ui.INK);
         output.setTypeface(android.graphics.Typeface.MONOSPACE);
         Ui.pad(output,22,12,22,12); output.setTextIsSelectable(true); ScrollView scroll=new ScrollView(getContext()); scroll.addView(output);
-        AlertDialog dialog=new AlertDialog.Builder(getContext()).setTitle(name).setView(scroll).setNegativeButton(Language.text(R.string.stop),(d,w) -> cancel.stop()).create();
+        AlertDialog dialog=new ThemeDialog(getContext()).setTitle(name).setView(scroll).setNegativeButton(Language.text(R.string.stop),(d,w) -> cancel.stop()).create();
         dialog.setOnCancelListener(d -> cancel.stop()); dialog.show();
         new Thread(() -> {
             String result;

@@ -37,7 +37,7 @@ final class AuthPage extends ScrollView {
         continueButton=Ui.button(context,Language.text(R.string.open_chat_2),true,v -> openChat.run());
         body.addView(continueButton,Ui.size(context,-1,52)); Ui.gap(body,10);
         primary=Ui.button(context,Language.text(R.string.get_sign_in_code),true,v -> {
-            if(chat.authenticated) new AlertDialog.Builder(context).setTitle(Language.text(R.string.sign_out_of_chatgpt))
+            if(chat.authenticated) new ThemeDialog(context).setTitle(Language.text(R.string.sign_out_of_chatgpt))
                 .setMessage(Language.text(R.string.chats_stay_on_this_phone)).setNegativeButton(Language.text(R.string.cancel),null)
                 .setPositiveButton(Language.text(R.string.sign_out),(d,w) -> chat.logout()).show();
             else if(chat.loggingIn) chat.cancel(); else chat.login();

@@ -1,5 +1,10 @@
 # Changes
 
+## 0.13.0
+
+- Add a local theme studio with separate named themes, live preview, wallpapers, mascots, surface opacity, corners, colors and motion.
+- Replace the chat action lists with compact icon trays and move context controls behind a second level.
+
 ## 0.12.0
 
 - Redesign the workspace around a compact assistant card, labelled navigation and an apricot-on-graphite palette.

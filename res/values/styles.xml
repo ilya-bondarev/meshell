@@ -19,7 +19,17 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:alertDialogTheme">@style/MeShellDialog</item>
     </style>
-    <!-- Dialogs share the app palette: rounded charcoal panel, apricot actions. -->
+<style name="MeShellDay" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">#f3eee6</item>
+    <item name="android:colorAccent">#844324</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:alertDialogTheme">@style/DayDialog</item>
+</style>
+<style name="DayDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+    <item name="android:colorAccent">#844324</item>
+</style>
+<!-- Dialogs share the app palette: rounded charcoal panel, apricot actions. -->
     <style name="MeShellDialog" parent="android:style/Theme.Material.Dialog.Alert">
         <item name="android:windowBackground">@drawable/dialog_bg</item>
         <item name="android:colorAccent">#ffb486</item>
