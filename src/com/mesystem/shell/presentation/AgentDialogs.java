@@ -8,6 +8,7 @@ import android.widget.*;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.UUID;
+import org.json.JSONObject;
 import java.util.function.Consumer;
 
 final class AgentDialogs {
@@ -15,6 +16,12 @@ final class AgentDialogs {
     static EditText entry(Context c,String value,String hint,int type) {
         EditText e=new EditText(c); e.setTextColor(Ui.INK); e.setHintTextColor(Ui.MUTED); e.setTextSize(14);
         e.setInputType(type); e.setText(value); e.setHint(hint); return e;
+    }
+    static void showSpeed(Switch control,ChatEngine chat,String model,boolean chosen) {
+        JSONObject info=chat.modelInfo(model); String tier=OpenAiClient.fastTier(info);
+        control.setEnabled(tier!=null); control.setChecked(tier!=null && chosen);
+        String label=Language.text(tier!=null?R.string.ag_fast:!chat.authenticated?R.string.rs_speed_login:info.length()==0?R.string.rs_speed_unknown:R.string.rs_speed_no);
+        control.setText(tier!=null && !tier.isEmpty()?label+"\n"+tier:label);
     }
     static void edit(Context c,ChatEngine chat,String title,AgentConfig value,Consumer<AgentConfig> save) {
         LinearLayout form=Ui.column(c); form.setFocusableInTouchMode(true); Ui.pad(form,20,12,20,18);
@@ -25,10 +32,10 @@ final class AgentDialogs {
         model.setAdapter(new ArrayAdapter<>(c,android.R.layout.simple_spinner_dropdown_item,models.toArray(new String[0])));
         model.setSelection(models.indexOf(value.model)); form.addView(model,Ui.size(c,-1,48));
         form.addView(Ui.text(c,Language.text(R.string.reasoning_effort),12,Ui.MUTED)); Spinner effort=new Spinner(c); form.addView(effort,Ui.size(c,-1,48));
-        Switch fast=Ui.toggle(c,Language.text(R.string.ag_fast),value.fast); form.addView(fast,Ui.size(c,-1,48));
+        Switch fast=Ui.toggle(c,Language.text(R.string.ag_fast),value.fast); fast.setMinimumHeight(Ui.dp(c,48)); form.addView(fast,Ui.size(c,-1,-2));
         Runnable levels=() -> { String selected=models.get(model.getSelectedItemPosition()); List<String> list=chat.effortsFor(selected);
             list.add(0,Language.text(R.string.ag_auto));
-            fast.setVisibility(OpenAiClient.fast(chat.modelInfo(selected))?View.VISIBLE:View.GONE); fast.setChecked(selected.equals(value.model) && value.fast);
+            showSpeed(fast,chat,selected,selected.equals(value.model) && value.fast);
             effort.setAdapter(new ArrayAdapter<>(c,android.R.layout.simple_spinner_dropdown_item,list));
             effort.setSelection(Math.max(0,list.indexOf(value.effort))); };
         model.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -48,7 +55,7 @@ final class AgentDialogs {
                 int tokens=Integer.parseInt(budget.getText().toString()); String selected=models.get(model.getSelectedItemPosition());
                 int maximum=chat.modelInfo(selected).optInt("context_window",262144);
                 if(tokens<4096 || tokens>maximum) throw new IllegalArgumentException(Language.text(R.string.context_4096)+maximum+Language.text(R.string.tokens));
-                AgentConfig config=new AgentConfig(name.getText().toString(),selected,effort.getSelectedItemPosition()==0?"auto":effort.getSelectedItem().toString(),tokens,tools.isChecked(),instructions.getText().toString(),fast.getVisibility()==View.VISIBLE && fast.isChecked());
+                AgentConfig config=new AgentConfig(name.getText().toString(),selected,effort.getSelectedItemPosition()==0?"auto":effort.getSelectedItem().toString(),tokens,tools.isChecked(),instructions.getText().toString(),fast.isEnabled() && fast.isChecked());
                 save.accept(config); dialog.dismiss();
             } catch(Exception e) { toast(c,e.getMessage()==null?Language.text(R.string.cannot_save):e.getMessage()); }
         })); dialog.show();

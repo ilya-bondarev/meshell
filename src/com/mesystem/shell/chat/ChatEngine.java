@@ -86,20 +86,73 @@ final class ChatEngine {
         if("read_tool_result".equals(name)) return readToolResult(task.thread,args);
         task.phase=Language.text(R.string.waiting_for_tools)+name; changed();
         while(!toolGate.tryLock(200,java.util.concurrent.TimeUnit.MILLISECONDS)) task.token.check();
-        boolean exclusive="build_self".equals(name) || "install_self".equals(name);
-        boolean updating=false;
         try {
             task.token.check();
-            synchronized(this) {
-                if(exclusive && tasks.size()>1)
-                    return new JSONObject().put("error",Language.text(R.string.finish_other_tasks_first_build_update_affects_the_entire_app));
-                if(exclusive) selfOperation=true;
-            }
             task.phase=Language.text(R.string.running_2)+name; changed();
-            JSONObject result=tools.execute(name,args,task.token);
-            updating="install_self".equals(name) && result.optInt("exit_code",-1)==0;
-            return result;
-        } finally { if(exclusive && !updating) selfOperation=false; toolGate.unlock(); }
+            if(selfTool(name)) return selfTool(task,name,args,task.token,task.thread);
+            return tools.execute(name,args,task.token);
+        } finally { toolGate.unlock(); }
+    }
+    private static boolean selfTool(String name) {
+        return name.equals("restart_self") || name.equals("build_self") || name.equals("install_self");
+    }
+    JSONObject localTool(String name,JSONObject args,OpenAiClient.Cancel token,long target) throws Exception {
+        return selfTool(name)?selfTool(null,name,args,token,target):tools.execute(name,args,token);
+    }
+    private JSONObject selfTool(AgentTask task,String name,JSONObject args,OpenAiClient.Cancel token,long target) throws Exception {
+        AgentTask pause;
+        synchronized(this) {
+            pause=task==null && name.equals("restart_self") && tasks.size()==1?tasks.get(target):null;
+            boolean occupied=task==null?(!ready || !tasks.isEmpty() && pause==null):(tasks.size()!=1 || tasks.get(task.thread)!=task);
+            if(selfOperation || loggingIn || occupied)
+                throw new IllegalStateException(Language.text(R.string.finish_other_tasks_first_build_update_affects_the_entire_app));
+            selfOperation=true;
+        }
+        boolean scheduled=false; String nonce="";
+        try {
+            token.check();
+            if(pause!=null) synchronized(this) {
+                cancel(pause.thread,pause.notificationId);
+                long until=android.os.SystemClock.elapsedRealtime()+30000;
+                while(tasks.get(target)==pause) { token.check(); if(android.os.SystemClock.elapsedRealtime()>=until) throw new IOException(Language.text(R.string.finish_or_stop_tasks_before_building_installing)); wait(150); }
+            }
+            if(task!=null && !name.equals("build_self") && RetryPolicy.scheduledRestart(task.answer))
+                throw new IllegalStateException("This answer already scheduled a restart. Check the installation result; do not repeat.");
+            if(name.equals("build_self")) return tools.execute(name,args,token);
+            boolean planned=name.equals("restart_self");
+            if(planned && !db.exists(target)) throw new IllegalStateException(Language.text(R.string.this_chat_was_deleted_or_is_unavailable));
+            if(planned && args.optBoolean("rebuild")) {
+                JSONObject build=tools.execute("build_self",new JSONObject(),token);
+                if(build.optInt("exit_code",-1)!=0 || build.optBoolean("timed_out")) return build;
+                token.check();
+            }
+            if(planned) {
+                ChatStore.Message answer=null;
+                if(args.optBoolean("continue_chat")) {
+                    if(task!=null) answer=task.answer;
+                    else { List<ChatStore.Message> history=db.messages(target); if(!history.isEmpty()) answer=history.get(history.size()-1); }
+                }
+                nonce=RestartTicket.issue(prefs,target,answer,accountKey,db.field(target,"settings",""),System.currentTimeMillis());
+            }
+            JSONObject result=tools.scheduleRestart(!planned || args.optBoolean("rebuild"),nonce,token);
+            scheduled=result.optBoolean("scheduled"); return result;
+        } finally {
+            if(!scheduled) { RestartTicket.take(prefs,nonce,System.currentTimeMillis()); selfOperation=false; }
+            changed();
+        }
+    }
+    void returnFromRestart(String nonce,java.util.function.Consumer<String> opened) {
+        JSONObject t=RestartTicket.take(prefs,nonce,System.currentTimeMillis()); if(t==null) return;
+        long thread=t.optLong("thread"),id=t.optLong("answer");
+        selectThread(thread,() -> {
+            boolean resumed=false;
+            synchronized(this) {
+                if(id>0 && currentThread==thread && !busy && !accountKey.isEmpty() && accountKey.equals(t.optString("account")) &&
+                    db.field(thread,"settings","").equals(t.optString("settings")) && RetryPolicy.eligible(messages,id) &&
+                    RetryPolicy.afterRestart(messages.get(messages.size()-1),t.optInt("attempt",-1),t.optBoolean("stopped"))) resumed=retry(id);
+            }
+            opened.accept(id>0 && !resumed?Language.text(R.string.rs_open_only):"");
+        });
     }
     private final ExecutorService metadata=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -736,10 +789,13 @@ final class ChatEngine {
                         .put(new JSONObject().put("type","input_image").put("image_url",image));
                     else payload=visible;
                     wire.put(new JSONObject().put("type","function_call_output").put("call_id",call.getString("call_id")).put("output",payload));
-                    action.put("output",visible).put("state",output.has("error") || (output.has("exit_code") && output.optInt("exit_code")!=0)?"error":"done")
+                    action.put("output",visible).put("state",output.has("error") || output.optBoolean("timed_out") || (output.has("exit_code") && output.optInt("exit_code")!=0)?"error":"done")
                         .put("elapsed_ms",System.currentTimeMillis()-started);
                     synchronized(this) { answer.actions=actions.toString(); answer.wire=wire.toString(); }
                     db.save(answer); changed();
+                    if(selfTool(name) && output.optBoolean("scheduled")) {
+                        answer.state="interrupted"; answer.error=Language.text(R.string.rs_waiting); return;
+                    }
                 }
                 if(!called) break;
 

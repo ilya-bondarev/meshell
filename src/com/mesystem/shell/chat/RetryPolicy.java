@@ -59,10 +59,29 @@ final class RetryPolicy {
         return false;
     }
     static boolean preserve(ChatStore.Message m) { return hasActions(m) || (!"complete".equals(m.state) && !m.text.trim().isEmpty()); }
-    static boolean settled(ChatStore.Message m) {
-        if(m.attempt!=0) return false;
+    static boolean settled(ChatStore.Message m) { return m.attempt==0 && finishedActions(m); }
+    private static boolean finishedActions(ChatStore.Message m) {
         try { JSONArray log=new JSONArray(m.actions); for(int i=0;i<log.length();i++) if(!"done".equals(log.getJSONObject(i).optString("state"))) return false; return true; }
         catch(Exception damaged) { return false; }
+    }
+    static boolean afterRestart(ChatStore.Message m,int attempt,boolean stopped) {
+        if(m.attempt!=attempt || !("interrupted".equals(m.state) || "error".equals(m.state) || stopped && "stopped".equals(m.state)) || !finishedActions(m)) return false;
+        try {
+            JSONArray wire=new JSONArray(m.wire),log=new JSONArray(m.actions); ContextBudget.validatePairs(wire); int calls=0;
+            for(int i=0;i<wire.length();i++) {
+                JSONObject item=wire.getJSONObject(i);
+                if("function_call".equals(item.optString("type")) && !item.getString("name").equals(log.getJSONObject(calls++).getString("name"))) return false;
+            }
+            return calls==log.length();
+        } catch(Exception ambiguous) { return false; }
+    }
+    static boolean scheduledRestart(ChatStore.Message m) throws Exception {
+        JSONArray actions=new JSONArray(m.actions);
+        for(int i=0;i<actions.length();i++) {
+            JSONObject a=actions.getJSONObject(i); String name=a.optString("name");
+            if((name.equals("restart_self") || name.equals("install_self")) && "done".equals(a.optString("state")) && new JSONObject(a.getString("output")).optBoolean("scheduled")) return true;
+        }
+        return false;
     }
     static int reconnectDelay(int used) { return used==0?1000:used==1?3000:0; }
     static void acceptCallIds(java.util.Set<String> seen,JSONArray items) throws Exception {

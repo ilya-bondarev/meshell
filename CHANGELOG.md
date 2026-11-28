@@ -1,5 +1,10 @@
 # Changes
 
+## 0.16.0
+
+- Restart directly into a selected chat, optionally rebuild and install first, and opt in to one continuation with a verified, settled action journal. Other active chats block the restart.
+- Keep the Speed row visible, explain missing or unadvertised capabilities, and display provider-reported Fast details rather than promising a fixed multiplier.
+
 ## 0.15.0
 
 - Use the account model catalogue for reasoning effort and priority speed. Add opt-in text-only subagents, linked chat notebooks and directional transcript sharing.

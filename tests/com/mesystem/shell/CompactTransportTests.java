@@ -232,6 +232,37 @@ final class CompactTransportTests {
             JSONObject body=requests.get(requests.size()-1).body(); check(!body.has("reasoning") && body.getString("service_tier").equals("priority"),"tier and effort are independently gated by the live model record");
             capability.remove("service_tiers"); replies.add(new Reply(path,200,sse)); client.stream(fast,new JSONArray(),new JSONArray(),"fixture",new OpenAiClient.Cancel(),sink);
             check(!requests.get(requests.size()-1).body().has("service_tier"),"removed tier cannot be sent by stale profile");
+            JSONObject speedRecord=new JSONObject().put("service_tiers",new JSONArray().put(new JSONObject().put("id","priority").put("description","1.5× fixture")));
+            check(OpenAiClient.fastTier(speedRecord).contains("1.5×") && OpenAiClient.fastTier(new JSONObject())==null,"only catalogue metadata supplies a numeric speed claim");
+            android.content.SharedPreferences prefs=isolated.getSharedPreferences("chat-ui",Context.MODE_PRIVATE);
+            long stamp=System.currentTimeMillis(); String expired=RestartTicket.issue(prefs,recovery,null,"slot","",stamp-1000000);
+            check(RestartTicket.take(prefs,expired,stamp)==null,"expired restart cannot start a request");
+            java.lang.reflect.Field account=ChatEngine.class.getDeclaredField("accountKey"); account.setAccessible(true); account.set(engine,"fixture-slot");
+            engine.authenticated=true;
+            // Do not request account usage at the end of the fixture answer.
+            java.lang.reflect.Field quotaGate=ChatEngine.class.getDeclaredField("quotaPending"); quotaGate.setAccessible(true);
+            ((java.util.concurrent.atomic.AtomicBoolean)quotaGate.get(engine)).set(true);
+            db.settings(recovery,config,""); db.enqueue(recovery,"unsent queue","[]"); db.draft(recovery,"unsent draft",null,null);
+            String ticket=RestartTicket.issue(prefs,recovery,interrupted,"fixture-slot",db.field(recovery,"settings",""),stamp);
+            engine.returnFromRestart(UUID.randomUUID().toString(),x -> { throw new AssertionError("forged ticket accepted"); });
+            boolean[] opened={false}; replies.add(new Reply(path,200,sse)); before=requests.size();
+            engine.returnFromRestart(ticket,x -> opened[0]=true); ManagementTests.pumpUntil(() -> opened[0] && !engine.busy);
+            check(engine.threadId()==recovery && requests.size()==before+1 && db.messages(recovery).get(1).state.equals("complete") &&
+            db.messages(recovery).get(1).actions.equals(doneLog.toString()) && requests.get(before).body().toString().contains("saved-14"),"one matching relaunch resumes exactly the selected journal with one new request");
+            check(db.queued(recovery).size()==1 && db.field(recovery,"draft","").equals("unsent draft"),"relaunch never sends drafts or drains the outbox");
+            engine.returnFromRestart(ticket,x -> { throw new AssertionError("replayed restart"); });
+            check(RestartTicket.take(prefs,ticket,stamp)==null,"used restart ticket is removed durably");
+            ChatStore.Message pending=db.addTurn(db.create(),"unknown","[]").get(1); pending.wire=new JSONArray().put(doneWire.getJSONObject(0)).toString(); pending.state="interrupted"; db.save(pending);
+            check(!RetryPolicy.afterRestart(pending,0,false) && !RetryPolicy.afterRestart(never,0,false),"unpaired call or uncertain local result requires manual review");
+            String mismatch=RestartTicket.issue(prefs,pending.thread,pending,"different-account","",stamp);
+            final boolean[] manual={false}; engine.returnFromRestart(mismatch,x -> manual[0]=!x.isEmpty()); ManagementTests.pumpUntil(() -> manual[0]);
+            check(engine.threadId()==pending.thread && requests.size()==before+1,"changed account or unresolved result only opens the chat");
+            ChatStore.Message control=pending.copy(); control.wire="[]"; control.state="stopped"; control.attempt=2;
+            check(RetryPolicy.afterRestart(control,2,true) && !RetryPolicy.afterRestart(control,1,true) && !RetryPolicy.afterRestart(control,2,false),"resume requires pinned attempt and an explicitly chosen stopped answer");
+            control.state="complete"; check(!RetryPolicy.afterRestart(control,2,true),"restart does not regenerate a complete answer");
+            control.actions=new JSONArray().put(new JSONObject().put("state","done").put("name","restart_self").put("output",new JSONObject().put("scheduled",true).toString())).toString();
+            check(RetryPolicy.scheduledRestart(control),"continued answer cannot schedule the same restart again");
+            account.set(engine,""); engine.authenticated=false;
             long parentThread=db.create(); ChatStore.Message boss=db.addTurn(parentThread,"private-parent-marker","[]").get(1); OpenAiClient.Cancel parentToken=new OpenAiClient.Cancel();
             java.lang.reflect.Method begin=ChatEngine.class.getDeclaredMethod("beginTask",ChatStore.Message.class,AgentConfig.class,OpenAiClient.Cancel.class),end=ChatEngine.class.getDeclaredMethod("endTask",OpenAiClient.Cancel.class,ChatStore.Message.class),analyst=ChatEngine.class.getDeclaredMethod("analyst",AgentTask.class,String.class,JSONObject.class);
             begin.setAccessible(true); end.setAccessible(true); analyst.setAccessible(true); engine.delegates(parentThread,true); check((Boolean)begin.invoke(engine,boss,config,parentToken),"parent task registered");

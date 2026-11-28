@@ -7,6 +7,25 @@ export PATH=$ROOT/toolusr/bin:/system/bin
 unset LD_LIBRARY_PATH
 exec 9>"$HOME/self-update.lock"
 flock -n 9 9>&9 || { echo 'Another updater is running'; exit 1; }
+MODE=${1:---install}
+TICKET=${2:-}
+case "$MODE" in --install|--restart-only) ;; *) echo 'Invalid restart mode'; exit 2;; esac
+case "$TICKET" in *[!0-9a-f-]*) echo 'Invalid return ticket'; exit 2;; esac
+[ -z "$TICKET" ] || [ "${#TICKET}" -eq 36 ] || exit 2
+relaunch() {
+    if [ -n "$TICKET" ]; then
+        am start -W --user 0 -f 0x24000000 -n com.mesystem.shell/.MainActivity --es restart-ticket "$TICKET"
+    else
+        am start -W --user 0 -f 0x24000000 -n com.mesystem.shell/.MainActivity
+    fi
+}
+if [ "$MODE" = --restart-only ]; then
+    sleep 2
+    am force-stop --user 0 com.mesystem.shell
+    relaunch
+    echo SELF_RESTART_OK
+    exit 0
+fi
 STAGE=$(mktemp -d "$HOME/tmp/update.XXXXXXXX")
 changed=0
 cleanup() {
@@ -46,7 +65,9 @@ chmod 700 "$ROOT/meshelld.next"
 mv -f "$ROOT/meshelld.next" "$ROOT/meshelld"
 cp "$STAGE/start" "$ROOT/start.sh"
 sh "$ROOT/start.sh"
-am start --user 0 -n com.mesystem.shell/.MainActivity
+# Installation and broker activation succeeded. A navigation failure is not a reason to downgrade.
+changed=0
 echo SELF_UPDATE_OK
 sha256sum "$APK"
 date
+relaunch || { echo SELF_RELAUNCH_FAILED; exit 1; }

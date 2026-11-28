@@ -756,7 +756,7 @@
     <string name="release_saved">Verified APK saved</string>
     <string name="release_downloads">Open downloads</string>
     <string name="account_switching">Switching account…</string>
-    <string name="ag_fast">Fast mode · may use more quota</string>
+    <string name="ag_fast">Speed · Fast (may use more quota)</string>
     <string name="ag_auto">Model default</string>
     <string name="ag_branch">New branch</string>
     <string name="ag_edit">Edit from here</string>
@@ -790,4 +790,15 @@
     <string name="ag_output_limit">The response reached the model output limit</string>
     <string name="ag_auto_resume">Continue once after a lost stream (uses quota)</string>
     <string name="ag_resuming">Continuing from the saved step</string>
+    <string name="rs_title">Restart with a chat</string>
+    <string name="rs_chat">Open after restart</string>
+    <string name="rs_rebuild">Rebuild and install before restarting</string>
+    <string name="rs_resume">Continue the unfinished answer once (uses quota)</string>
+    <string name="rs_explain">An active reply in the selected chat will stop. Finish tasks in other chats first. If a command outcome is unknown, only the chat will open. Drafts and queued messages won’t be sent.</string>
+    <string name="rs_open_only">Chat opened without a new request. Check the last answer and its action journal.</string>
+    <string name="rs_waiting">Restart scheduled. Check the result after relaunch.</string>
+    <string name="rs_go">Restart</string>
+    <string name="rs_speed_login">Speed · sign in to check Fast availability</string>
+    <string name="rs_speed_unknown">Speed · no catalogue data for this model</string>
+    <string name="rs_speed_no">Speed · the catalogue does not offer Fast for this model</string>
 </resources>

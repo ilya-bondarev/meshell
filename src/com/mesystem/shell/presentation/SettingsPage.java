@@ -70,7 +70,7 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
         LinearLayout thread=group(body);
         scope=Ui.bold(context,"",14,Ui.ACCENT); scope.setMaxLines(2); scope.setEllipsize(TextUtils.TruncateAt.END); thread.addView(scope); Ui.gap(thread,12); thread.addView(label(Language.text(R.string.model_and_effort)));
         model=Ui.button(context,"",false,v -> chooseModel()); thread.addView(model,Ui.size(context,-1,48)); Ui.gap(thread,6);
-        fast=Ui.toggle(context,Language.text(R.string.ag_fast),false); thread.addView(fast,Ui.size(context,-1,48));
+        fast=Ui.toggle(context,Language.text(R.string.ag_fast),false); fast.setMinimumHeight(Ui.dp(context,48)); thread.addView(fast,Ui.size(context,-1,-2));
         fast.setOnClickListener(v -> { AgentConfig current=chat.configuration(); if(chat.ready && OpenAiClient.fast(chat.modelInfo(current.model))) chat.setConfiguration(chat.threadId(),current.speed(fast.isChecked()),chat.profileId); });
         modelInfo=Ui.caption(context,""); thread.addView(modelInfo); Ui.gap(thread,16);
         thread.addView(label(Language.text(R.string.input_context_budget_estimated_tokens)));
@@ -122,6 +122,7 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
         device.addView(Ui.button(context,Language.text(R.string.check_environment_and_usb),false,v -> local("environment_info")),Ui.size(context,-1,46)); Ui.gap(device,8);
         device.addView(Ui.button(context,Language.text(R.string.build_meshell_on_phone),false,v -> local("build_self")),Ui.size(context,-1,46)); Ui.gap(device,8);
         device.addView(Ui.button(context,Language.text(R.string.install_built_meshell),false,v -> local("install_self")),Ui.size(context,-1,46));
+        Ui.gap(device,8); device.addView(Ui.button(context,Language.text(R.string.rs_title),false,v -> restartDialog()),Ui.size(context,-1,50));
         refresh();
     }
     private LinearLayout group(LinearLayout body) { LinearLayout card=Ui.card(getContext()); body.addView(card); return card; }
@@ -272,8 +273,28 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
             });
         },"meshell-packages").start();
     }
-    private void local(String name) {
-        if((chat.busy || chat.loggingIn) && !"environment_info".equals(name)) { toast(Language.text(R.string.finish_or_stop_tasks_before_building_installing)); return; }
+    private void restartDialog() {
+        if(!chat.ready || chat.loggingIn) { toast(Language.text(R.string.finish_or_stop_tasks_before_building_installing)); return; }
+        chat.history(list -> chat.history("",true,archive -> {
+            if(!isAttachedToWindow() || !chat.ready) return;
+            list.addAll(archive);
+            long current=chat.threadId(); java.util.ArrayList<Long> ids=new java.util.ArrayList<>(); java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+            ids.add(current); labels.add(chat.threadTitle);
+            for(ChatStore.Conversation c:list) if(c.id!=current) { ids.add(c.id); labels.add(c.title); }
+            LinearLayout form=Ui.column(getContext()); Ui.pad(form,22,12,22,8);
+            form.addView(label(Language.text(R.string.rs_chat))); Spinner target=new Spinner(getContext());
+            target.setAdapter(new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_dropdown_item,labels)); form.addView(target,Ui.size(getContext(),-1,48));
+            Switch rebuild=Ui.toggle(getContext(),Language.text(R.string.rs_rebuild),false), resume=Ui.toggle(getContext(),Language.text(R.string.rs_resume),false);
+            form.addView(rebuild); form.addView(resume); Ui.gap(form,8); form.addView(Ui.caption(getContext(),Language.text(R.string.rs_explain)));
+            new ThemeDialog(getContext()).setTitle(Language.text(R.string.rs_title)).setView(form).setNegativeButton(Language.text(R.string.cancel),null)
+            .setPositiveButton(Language.text(R.string.rs_go),(d,w) -> { try {
+                    local("restart_self",new JSONObject().put("rebuild",rebuild.isChecked()).put("continue_chat",resume.isChecked()),ids.get(target.getSelectedItemPosition()));
+                } catch(Exception e) { toast(e.toString()); } }).show();
+        }));
+    }
+    private void local(String name) { local(name,new JSONObject(),chat.threadId()); }
+    private void local(String name,JSONObject args,long target) {
+        if((chat.busy || chat.loggingIn) && !"environment_info".equals(name) && !"restart_self".equals(name)) { toast(Language.text(R.string.finish_or_stop_tasks_before_building_installing)); return; }
         OpenAiClient.Cancel cancel=new OpenAiClient.Cancel(); TextView output=Ui.text(getContext(),Language.text(R.string.running_2)+name,12,Ui.INK);
         output.setTypeface(android.graphics.Typeface.MONOSPACE);
         Ui.pad(output,22,12,22,12); output.setTextIsSelectable(true); ScrollView scroll=new ScrollView(getContext()); scroll.addView(output);
@@ -281,8 +302,8 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
         dialog.setOnCancelListener(d -> cancel.stop()); dialog.show();
         new Thread(() -> {
             String result;
-            try { JSONObject value=chat.tools.execute(name,new JSONObject(),cancel); value.remove("_image");
-                result=value.has("output")?"Exit: "+value.optInt("exit_code")+"\n"+value.optString("output"):value.toString(2); }
+            try { JSONObject value=chat.localTool(name,args,cancel,target); value.remove("_image");
+                result=value.optBoolean("scheduled")?Language.text(R.string.rs_waiting):value.has("output")?"Exit: "+value.optInt("exit_code")+"\n"+value.optString("output"):value.toString(2); }
             catch(Exception e) { result=cancel.stopped?Language.text(R.string.stopped):e.toString(); }
             String finalResult=result;
             post(() -> { if(dialog.isShowing()) { output.setText(finalResult); dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText(Language.text(R.string.close)); } });
@@ -296,7 +317,7 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
         codex.setText(String.format(Language.locale(),Language.text(R.string.update_codex),chat.codexVersion()));
         scope.setText(chat.threadTitle+" · "+chat.configuration().name);
         model.setText(chat.model+" / "+(chat.effortsFor(chat.model).contains(chat.effort)?chat.effort:Language.text(R.string.ag_auto))+"  ⌄");
-        boolean accelerated=OpenAiClient.fast(chat.modelInfo(chat.model)); fast.setVisibility(accelerated?VISIBLE:GONE); fast.setChecked(accelerated && chat.configuration().fast);
+        AgentDialogs.showSpeed(fast,chat,chat.model,chat.configuration().fast);
         int max=chat.modelInfo(chat.model).optInt("context_window"); modelInfo.setText(max>0?Language.text(R.string.model_context_limit)+max+Language.text(R.string.tokens):Language.text(R.string.model_context_limit_unavailable));
         usage.setText(Language.text(R.string.context_2)+chat.contextEstimate+Language.text(R.string.input)+chat.lastInputTokens);
         limits.setText(quota(chat.limits)+Language.text(R.string.available_resets_2)+chat.availableResets()+

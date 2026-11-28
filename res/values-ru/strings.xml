@@ -756,7 +756,7 @@
     <string name="release_saved">Проверенный APK сохранён</string>
     <string name="release_downloads">Открыть загрузки</string>
     <string name="account_switching">Смена аккаунта…</string>
-    <string name="ag_fast">Ускорение · расход квоты может вырасти</string>
+    <string name="ag_fast">Скорость · Fast (расход квоты может вырасти)</string>
     <string name="ag_auto">По умолчанию для модели</string>
     <string name="ag_branch">Новая ветка</string>
     <string name="ag_edit">Редактировать отсюда</string>
@@ -790,4 +790,15 @@
     <string name="ag_output_limit">Достигнут предел длины ответа модели</string>
     <string name="ag_auto_resume">Продолжить один раз после обрыва связи (расходует квоту)</string>
     <string name="ag_resuming">Продолжаю с сохранённого шага</string>
+    <string name="rs_title">Перезапуск с выбором чата</string>
+    <string name="rs_chat">Открыть после перезапуска</string>
+    <string name="rs_rebuild">Сначала пересобрать и установить APK</string>
+    <string name="rs_resume">Один раз продолжить незавершённый ответ (расходует квоту)</string>
+    <string name="rs_explain">Активный ответ в выбранном чате остановится. Сначала завершите задачи в других чатах. Если результат команды неизвестен, чат просто откроется. Черновики и очередь не отправятся.</string>
+    <string name="rs_open_only">Чат открыт без нового запроса. Проверьте последний ответ и журнал действий.</string>
+    <string name="rs_waiting">Перезапуск запланирован. Проверьте результат после запуска.</string>
+    <string name="rs_go">Перезапустить</string>
+    <string name="rs_speed_login">Скорость · войдите, чтобы проверить доступность Fast</string>
+    <string name="rs_speed_unknown">Скорость · нет данных каталога об этой модели</string>
+    <string name="rs_speed_no">Скорость · для этой модели в каталоге нет режима Fast</string>
 </resources>

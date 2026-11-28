@@ -29,6 +29,7 @@ The Java directory groups retain one package. This keeps existing package-privat
 - Linked notebooks and directional transcript permissions: `ChatExchange`. `TeamTools` describes optional agent functions; scheduling, cancellation and queue advancement remain in `ChatEngine`. Forks, FIFO promotion and v7 migration belong to `ChatStore`.
 - ChatGPT identities: `AccountStore` owns the sealed account book and migration; `ChatEngine` serializes selection with account metadata and excludes running tasks.
 - App release downloads: `AppRelease` validates GitHub metadata and the staged APK before publishing it to Downloads; it cannot install it.
+- Explicit post-relaunch selection: `RestartTicket` durably consumes one private return address; `ChatEngine` admits the selected task via `RetryPolicy`. The updater script is the success-side issuer of the return intent.
 - Model catalogue and the reported Codex client version: `OpenAiClient`. Settings only triggers the update.
 - Workspace appearance: `Themes` owns named presets, private overrides and the active palette. `ThemeStudio` edits a detached draft; `ThemeBackdrop` renders the same wallpaper in preview and workspace. System pickers and the paper reader keep their native surfaces.
 - Chat Markdown presentation: `MarkdownView` (blocks), `MarkdownInline` (inline spans), `MarkdownTables` (table cells), [rules](MARKDOWN_RULES.md).

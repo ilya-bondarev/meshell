@@ -65,7 +65,7 @@ final class ManagementTests {
     }
     private static Object field(Object target,String name) throws Exception { Field f=target.getClass().getDeclaredField(name); f.setAccessible(true); return f.get(target); }
     private static void field(Object target,String name,Object value) throws Exception { Field f=target.getClass().getDeclaredField(name); f.setAccessible(true); f.set(target,value); }
-    private static void pumpUntil(BooleanSupplier done) throws Exception {
+    static void pumpUntil(BooleanSupplier done) throws Exception {
         long until=System.currentTimeMillis()+5000; Handler h=new Handler(Looper.getMainLooper());
         Method next=MessageQueue.class.getDeclaredMethod("next"); next.setAccessible(true);
         while(!done.getAsBoolean()) {
@@ -167,6 +167,9 @@ final class ManagementTests {
         select(engine,y);
         check(!engine.busyHere() && engine.busy && !engine.agentEnabled && !engine.snapshot().get(1).text.contains("Live first"),"switch isolates configuration and live answer");
         check((Boolean)begin.invoke(engine,second,b,ytoken) && engine.activeTasks().size()==2,"two chats admitted concurrently");
+        boolean blockedRestart=false;
+        try { engine.localTool("restart_self",new JSONObject(),new OpenAiClient.Cancel(),x); } catch(IllegalStateException expected) { blockedRestart=true; }
+        check(blockedRestart && !xtoken.stopped && !ytoken.stopped,"planned restart cannot stop another chat or touch the broker during parallel work");
         check(!(Boolean)begin.invoke(engine,second,b,new OpenAiClient.Cancel()),"one task per chat");
         boolean protectedDelete=false; try { engine.deleteThread(x); } catch(IllegalStateException e) { protectedDelete=true; }
         check(protectedDelete,"nonselected active chat is protected from deletion");

@@ -34,7 +34,7 @@ final class AgentTools {
         "Chats have separate histories and cancellation, but share the phone, files and accounts. Tool calls are ordered; a sequence of calls is not a transaction. "+
         "packages_install installs or updates Termux packages (Codex CLI, git, curl, ssh and zip by default; build_tools adds clang, Java and aapt2) into /data/local/tmp/meshell/toolusr, which is on PATH for run_shell and the terminal. "+
         "build_self builds a signed APK; install_self starts a separate updater and restarts the app. environment_info reports the update result. Build and installation are unavailable while other tasks are active. "+
-        "Agent tasks run only during an active request, are displayed in a notification and can be stopped. They do not continue after the process stops or the request ends.";
+        "Agent tasks run only during an active request, are displayed in a notification and can be stopped. Ordinary process death never resumes work. Only an explicitly requested planned restart can hand off one new request to the same chat.";
 
     static JSONObject field(String type,String description) throws Exception { return new JSONObject().put("type",type).put("description",description); }
     static void tool(JSONArray tools,String name,String description,JSONObject properties,String... required) throws Exception {
@@ -82,6 +82,7 @@ final class AgentTools {
             .put("build_tools",field("boolean","Also clang, lld, make, openjdk-21, aapt2, aapt"))
             .put("upgrade",field("boolean","Also update every installed package")));
         tool(tools,"build_self","Build a signed MeShell APK from phone sources.",new JSONObject());
+        tool(tools,"restart_self","Restart MeShell, optionally rebuild and install first. Use only at user request, as the last and only tool call of a step. Return to this chat. Set continue_chat only when the user explicitly wants one new inference after restart. Never retry a scheduled restart.",new JSONObject().put("rebuild",field("boolean","Build, verify and install first (default false)")).put("continue_chat",field("boolean","Continue this unfinished answer once if the journal is settled (default false)")));
         tool(tools,"install_self","Install the built APK. App restarts; check environment_info afterwards.",new JSONObject());
         tool(tools,"module_list","List modules, states and actions. Use module_run for notes, device sensors, the floating mascot, GitHub and custom modules.",new JSONObject());
         tool(tools,"module_run","Run an enabled module action. Call module_list first for actions and parameters.",new JSONObject()
@@ -115,6 +116,13 @@ final class AgentTools {
             (expected==null?"":"cmp -s -- "+ShellBroker.quote(dir+"/expected")+" "+ShellBroker.quote(path)+" || { echo 'File changed; replacement refused'; exit 3; }; ")+
             "mv -f -- "+ShellBroker.quote(dir+"/next")+" "+ShellBroker.quote(path);
         return shell.run(cmd,ShellBroker.HOME,ShellBroker.tar(files),null,30000,cancel).json().put("path",path);
+    }
+    JSONObject scheduleRestart(boolean install,String nonce,OpenAiClient.Cancel cancel) throws Exception {
+        String script=ShellBroker.SOURCE+"/device/install_self.sh";
+        String checks="test -r "+script+" || exit 2; "+(install?"test -s "+ShellBroker.HOME+"/build/MeShell.apk || exit 2; ":"");
+        String args=(install?" --install ":" --restart-only ")+ShellBroker.quote(nonce);
+        ShellBroker.Result result=shell.run(checks+"setsid sh "+script+args+" </dev/null >"+ShellBroker.HOME+"/update-result.txt 2>&1 &",5000,cancel);
+        return result.json().put("scheduled",result.exitCode==0).put("state",result.exitCode==0?"Scheduled. Check update-result.txt after relaunch; do not repeat.":"Not scheduled: missing script or APK");
     }
     JSONObject execute(String name,JSONObject args,OpenAiClient.Cancel cancel) throws Exception {
         cancel.check(); JSONObject value;
@@ -189,11 +197,7 @@ final class AgentTools {
                 finally { try { shell.run("rm -rf -- "+ShellBroker.quote(dir),5000,new OpenAiClient.Cancel()); } catch(Exception ignored) { } }
                 break;
             }
-            case "install_self": {
-                ShellBroker.Result result=shell.run("test -s "+ShellBroker.HOME+"/build/MeShell.apk || exit 2; test -s "+ShellBroker.HOME+
-                    "/build/meshelld || exit 2; setsid sh "+ShellBroker.SOURCE+"/device/install_self.sh </dev/null >"+ShellBroker.HOME+"/update-result.txt 2>&1 &",5000,cancel);
-                value=result.json().put("state",result.exitCode==0?"Update scheduled; inspect update-result.txt after relaunch":"Build artifacts missing; nothing was scheduled"); break;
-            }
+            case "install_self": value=scheduleRestart(true,"",cancel); break;
             case "packages_install": {
                 List<String> names=new ArrayList<>(); JSONArray list=args.optJSONArray("names");
                 if(list!=null && list.length()>0) for(int i=0;i<list.length();i++) names.add(list.getString(i));

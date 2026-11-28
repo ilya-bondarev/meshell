@@ -13,6 +13,7 @@ else
 fi
 "$TEST/handshake-test"
 sh "$SOURCE/tests/file_write_test.sh"
+sh "$SOURCE/tests/relaunch_test.sh"
 compile_app "$TEST/app"
 rm -rf "$TEST/classes" "$TEST/dex"
 mkdir -p "$TEST/classes" "$TEST/dex"

@@ -237,11 +237,16 @@ final class OpenAiClient {
             if(!id.isEmpty() && !out.contains(id)) out.add(id); }
         return out;
     }
-    static boolean fast(JSONObject info) {
+    static boolean fast(JSONObject info) { return fastTier(info)!=null; }
+    static String fastTier(JSONObject info) {
         JSONArray tiers=info.optJSONArray("service_tiers"),legacy=info.optJSONArray("additional_speed_tiers");
-        if(tiers!=null) for(int i=0;i<tiers.length();i++) { JSONObject t=tiers.optJSONObject(i); if(t!=null && "priority".equals(t.optString("id"))) return true; }
-        if(legacy!=null) for(int i=0;i<legacy.length();i++) if("fast".equals(legacy.optString(i))) return true;
-        return false;
+        if(tiers!=null) for(int i=0;i<tiers.length();i++) { JSONObject t=tiers.optJSONObject(i); if(t!=null && "priority".equals(t.optString("id"))) {
+                String label=t.optString("name").trim(), detail=t.optString("description").trim();
+                if(!label.isEmpty() && !label.equalsIgnoreCase("Fast")) detail=detail.isEmpty()?label:label+" · "+detail;
+                return ChatStore.shortText(detail,160);
+            } }
+        if(legacy!=null) for(int i=0;i<legacy.length();i++) if("fast".equals(legacy.optString(i))) return "";
+        return null;
     }
     List<String> models(Cancel cancel) throws Exception {
         JSONObject result;

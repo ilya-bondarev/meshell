@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private ChatPage conversation;
     private ConversationsPage conversations;
     private long pendingAttachmentThread,requestedThread;
+    private String restartNonce;
     private String pendingModuleExport="";
     private AuthPage auth;
     private SettingsPage settings;
@@ -76,6 +77,7 @@ public final class MainActivity extends Activity {
         conversations=new ConversationsPage(this,chat,() -> show(1),() -> show(4));
         pendingModuleExport=saved==null?"":saved.getString("module-export","");
         pendingAttachmentThread=saved==null?0:saved.getLong("attachment-thread",0);
+        restartNonce=saved==null?getIntent().getStringExtra("restart-ticket"):saved.getString("restart-ticket");
         requestedThread=saved==null?getIntent().getLongExtra("open-thread",0):0;
         auth=new AuthPage(this,chat,() -> show(1),() -> show(0));
         settings=new SettingsPage(this,chat,() -> show(3),() -> show(0),() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -147,6 +149,7 @@ navigation[i].setSelected(selected);
     private void refresh() {
         if(home==null) return;
         if(page==0) home.refresh(chat,service!=null && service.connected);
+        if(restartNonce!=null && chat.ready) { String nonce=restartNonce; restartNonce=null; chat.returnFromRestart(nonce,note -> { if(!isDestroyed()) { show(1); if(!note.isEmpty()) toast(note); } }); }
         if(requestedThread>0 && chat.ready) { long id=requestedThread; requestedThread=0; chat.selectThread(id,() -> show(1)); }
         if(page==1) conversation.refresh(); if(page==6) conversations.refresh(); if(page==3) auth.refresh(); if(page==4) settings.refresh();
     }
@@ -296,9 +299,9 @@ navigation[i].setSelected(selected);
     }
     @Override public void onBackPressed() { if(page==5 && modules!=null && modules.back()) return; if(page==1) show(6); else if(page!=0) show(0); else super.onBackPressed(); }
     @Override protected void onResume() { super.onResume(); if(chat!=null) chat.refreshLimits(); if(terminal!=null) terminal.refreshed(); if(modules!=null) modules.active(page==5); if(conversation!=null) conversation.active(page==1); if(conversations!=null) conversations.active(page==6); refresh(); }
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); requestedThread=intent.getLongExtra("open-thread",0); if(intent.getBooleanExtra("open-chat",false)) show(1); refresh(); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); restartNonce=intent.getStringExtra("restart-ticket"); requestedThread=intent.getLongExtra("open-thread",0); if(intent.getBooleanExtra("open-chat",false)) show(1); refresh(); }
     @Override protected void onPause() { if(modules!=null) modules.active(false); if(conversation!=null) conversation.active(false); if(conversations!=null) conversations.active(false); super.onPause(); }
-    @Override protected void onSaveInstanceState(Bundle state) { state.putInt("page",page); state.putLong("attachment-thread",pendingAttachmentThread); state.putString("module-export",pendingModuleExport); conversation.saveDraftNow(); super.onSaveInstanceState(state); }
+    @Override protected void onSaveInstanceState(Bundle state) { state.putInt("page",page); state.putString("restart-ticket",restartNonce); state.putLong("attachment-thread",pendingAttachmentThread); state.putString("module-export",pendingModuleExport); conversation.saveDraftNow(); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {
         if(chat!=null) chat.observe(null); if(service!=null) service.observe(null);
         if(modules!=null) modules.active(false);
