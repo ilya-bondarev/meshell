@@ -31,18 +31,19 @@ final class SettingsPage extends ScrollView {
     private int secretRevision=-1;
     SettingsPage(Context context,ChatEngine chat,Runnable account,Runnable back,Runnable importFile) {
         super(context); this.chat=chat; setFillViewport(true); setVerticalScrollBarEnabled(false);
-        LinearLayout body=Ui.bounded(context); Ui.pad(body,20,6,20,28); addView(body,Ui.centred(-2));
+        LinearLayout body=Ui.bounded(context); Ui.pad(body,16,8,16,24); addView(body,Ui.centred(-2));
         LinearLayout header=Ui.row(context);
-        header.addView(new IconView(context,IconView.BACK,Language.text(R.string.back),v -> back.run()),Ui.size(context,44,44));
+        header.addView(new IconView(context,IconView.BACK,Language.text(R.string.back),v -> back.run()),Ui.size(context,48,48));
         header.addView(Ui.bold(context,Language.text(R.string.settings),24,Ui.INK)); body.addView(header); Ui.gap(body,14);
 
-        body.addView(Ui.button(context,Language.text(R.string.language),false,v ->
+        Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Language.locale().getDisplayLanguage(Language.locale()),false,v ->
             new AlertDialog.Builder(context).setTitle(Language.text(R.string.language)).setItems(context.getResources().getStringArray(R.array.languages),(d,index) -> {
                 Language.select(context,index==0?"en":"ru"); chat.refreshLanguage(); ((android.app.Activity)context).recreate();
-            }).show()),Ui.size(context,-1,48)); Ui.gap(body,22);
+            }).show());
+        IconView.decorate(language,IconView.LANGUAGE,IconView.CHEVRON,18,Ui.MUTED); language.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL); body.addView(language,Ui.size(context,-1,50)); Ui.gap(body,20);
         body.addView(Ui.section(context,Language.text(R.string.account)));
         LinearLayout accountRow=Ui.row(context); Ui.pad(accountRow,14,12,8,12); Ui.pressable(accountRow,Ui.PANEL,20,Ui.BORDER);
-        IconView fox=new IconView(context,IconView.FOX,null,null); fox.color(Ui.MINT); accountRow.addView(fox,Ui.size(context,28,40));
+        accountRow.addView(Ui.badge(context,IconView.PERSON,Ui.ACCENT,20),Ui.size(context,40,40));
         LinearLayout names=Ui.column(context); Ui.pad(names,12,0,0,0); names.addView(Ui.bold(context,Language.text(R.string.chatgpt_account),15,Ui.INK)); Ui.gap(names,4);
         accountState=Ui.text(context,"",12,Ui.MUTED); accountState.setSingleLine(true); accountState.setEllipsize(TextUtils.TruncateAt.END); names.addView(accountState);
         accountRow.addView(names,new LinearLayout.LayoutParams(0,-2,1));
@@ -61,15 +62,14 @@ final class SettingsPage extends ScrollView {
 
         body.addView(Ui.section(context,Language.text(R.string.this_chat_2)));
         LinearLayout thread=group(body);
-        scope=Ui.bold(context,"",14,Ui.MINT); scope.setMaxLines(2); scope.setEllipsize(TextUtils.TruncateAt.END); thread.addView(scope); Ui.gap(thread,6);
-        Ui.gap(thread,16); thread.addView(label(Language.text(R.string.model_and_effort)));
+        scope=Ui.bold(context,"",14,Ui.ACCENT); scope.setMaxLines(2); scope.setEllipsize(TextUtils.TruncateAt.END); thread.addView(scope); Ui.gap(thread,12); thread.addView(label(Language.text(R.string.model_and_effort)));
         model=Ui.button(context,"",false,v -> chooseModel()); thread.addView(model,Ui.size(context,-1,48)); Ui.gap(thread,6);
         modelInfo=Ui.caption(context,""); thread.addView(modelInfo); Ui.gap(thread,16);
         thread.addView(label(Language.text(R.string.input_context_budget_estimated_tokens)));
         contextSize=Ui.input(context,"",false); contextSize.setInputType(InputType.TYPE_CLASS_NUMBER); contextSize.setText(Integer.toString(chat.contextTokens));
         thread.addView(contextSize,Ui.size(context,-1,48)); Ui.gap(thread,10);
         agent=new CheckBox(context); agent.setText(Language.text(R.string.agent_tools)); agent.setTextColor(Ui.INK); agent.setTextSize(14);
-        agent.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.MINT)); agent.setChecked(chat.agentEnabled); thread.addView(agent); Ui.gap(thread,10);
+        agent.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT)); agent.setChecked(chat.agentEnabled); thread.addView(agent); Ui.gap(thread,10);
         thread.addView(Ui.button(context,Language.text(R.string.save_chat_settings),true,v -> {
             try { chat.configure(Integer.parseInt(contextSize.getText().toString()),agent.isChecked());
                 contextSize.setText(Integer.toString(chat.contextTokens)); toast(Language.text(R.string.settings_saved)); }
@@ -238,7 +238,7 @@ final class SettingsPage extends ScrollView {
         Context c=getContext(); LinearLayout form=Ui.column(c); Ui.pad(form,22,10,22,4);
         TextView about=Ui.text(c,Language.text(R.string.packages_source),13,Ui.MUTED); about.setLineSpacing(Ui.dp(c,3),1); form.addView(about); Ui.gap(form,10);
         CheckBox build=new CheckBox(c); build.setText(Language.text(R.string.include_build_tools)); build.setTextColor(Ui.INK); build.setTextSize(14);
-        build.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.MINT)); form.addView(build);
+        build.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT)); form.addView(build);
         new AlertDialog.Builder(c).setTitle(Language.text(R.string.packages)).setView(form).setNegativeButton(Language.text(R.string.cancel),null)
             .setPositiveButton(Language.text(R.string.install),(d,w) -> installPackages(build.isChecked())).show();
     }

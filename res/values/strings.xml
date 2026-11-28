@@ -138,7 +138,7 @@
     <string name="shell_response_too_large" formatted="false">"Shell response too large"</string>
     <string name="unknown_shell_response" formatted="false">"Unknown shell response"</string>
     <string name="notes" formatted="false">"Notes"</string>
-    <string name="local_text_notes" formatted="false">"Local text notes"</string>
+    <string name="local_text_notes" formatted="false">"Notes on this phone"</string>
     <string name="device" formatted="false">"Device"</string>
     <string name="cpu_memory_and_sensors" formatted="false">"CPU, memory and sensors"</string>
     <string name="module_queue_busy" formatted="false">"Module queue busy"</string>
@@ -230,7 +230,7 @@
     <string name="send_message" formatted="false">"Send message"</string>
     <string name="stop_this_chat_s_task" formatted="false">"Stop this chat\'s task"</string>
     <string name="connect_chatgpt" formatted="false">"Connect ChatGPT"</string>
-    <string name="next_message_draft" formatted="false">"Next message draft…"</string>
+    <string name="next_message_draft" formatted="false">"Draft…"</string>
     <string name="analyze_the_attached_text" formatted="false">"Analyze the attached text."</string>
     <string name="attachment_2" formatted="false">"\n\n[Attachment: "</string>
     <string name="end_of_attachment" formatted="false">"\n[End of attachment]"</string>
@@ -266,7 +266,7 @@
     <string name="new_agent" formatted="false">"New agent"</string>
     <string name="default_agent" formatted="false">"Default agent"</string>
     <string name="choose_agent" formatted="false">"Choose agent"</string>
-    <string name="active_tasks_2" formatted="false">"● Active tasks: "</string>
+    <string name="active_tasks_2" formatted="false">"Active tasks: "</string>
     <string name="select_chat_stop" formatted="false">"\nSelect chat / stop ›"</string>
     <string name="all_chats" formatted="false">"← All chats"</string>
     <string name="archive_2" formatted="false">"Archive · "</string>
@@ -319,7 +319,7 @@
     <string name="good_night" formatted="false">"Good night"</string>
     <string name="sign_in" formatted="false">"Sign in"</string>
     <string name="chatgpt_connected_account" formatted="false">"ChatGPT connected · account"</string>
-    <string name="not_signed_in" formatted="false">"Not signed in"</string>
+    <string name="not_signed_in" formatted="false">"Signed out"</string>
     <string name="tasks_running" formatted="false">"Tasks running"</string>
     <string name="task_running" formatted="false">"Task running"</string>
     <string name="something_went_wrong" formatted="false">"Something went wrong"</string>
@@ -683,7 +683,7 @@
     <plurals name="rating_count"><item quantity="one">rating</item><item quantity="other">ratings</item></plurals>
     <string name="autocompact_unavailable_original_context" formatted="false">"AutoCompact unavailable; continuing with original context: "</string>
     <string name="math_title">Mathematics</string>
-    <string name="math_description">Paper practice: one large task on a white landscape screen. The tutor prepares tasks and checks your solutions in chat.</string>
+    <string name="math_description">Paper practice and solution review in chat.</string>
     <string name="math_paper">On paper · landscape screen</string>
     <string name="math_phone">On phone · coming later</string>
     <string name="math_phone_later">Writing solutions on the phone is not implemented yet. Use paper and send your solution or a photo to the tutor.</string>
@@ -702,4 +702,11 @@
     <string name="math_demo_system">Solve the system:\n\\[\\begin{cases}2x+y=7\\\\x-y=2\\end{cases}\\]</string>
     <string name="math_demo_advanced">Advanced notation demo:\n\\[\\int_0^1 x^2\\,dx,\\qquad\\sum_{k=1}^{n}k,\\qquad\\begin{pmatrix}1&amp;2\\\\3&amp;4\\end{pmatrix}\\]</string>
     <string name="math_tutor_instructions">You are a careful mathematics tutor in MeShell. Respond in the user language. Ask about current progress and goals before choosing a level; do not infer mastery from the rendering demo. Compose well-posed tasks, solve and verify them privately before assigning them. State uncertainty and limitations honestly. Ask for clarification if a solution photo is unreadable. Check reasoning step by step, not just the final number. Offer hints before spoilers; show a solution only when requested. Use standard TeX delimited by \\( ... \\) inline and \\[ ... \\] for display, without code fences. Prefer ams, mathtools, matrices, cases, fractions, roots, sums, integrals. The renderer is offline MathJax 3.2.2, not a complete LaTeX document processor; do not use external packages, images, HTML or TikZ. For paper tasks call module_list, then module_run with module mathematics, action set_tasks and arguments tasks (array of objects with optional title and required statement). set_tasks replaces the whole queue and resets its position; use only when requested and do not replace a practice set while checking a solution. Statements contain the complete task and TeX, never answers, hints or solutions. Keep tasks concise for a landscape phone. Read the current set with action list before checking a task; positions are zero-based. Do not advance the paper cursor unless asked. Explain that the set is in Modules → Mathematics → On paper. Checking is an AI assessment, not a formal proof guarantee. Sending requests uses the configured ChatGPT account and quota. Never change app source, shell settings or credentials to teach mathematics.</string>
+    <string name="assistant_label">Assistant</string>
+    <string name="module_options">Options for %1$s</string>
+    <string name="action_log_count">Action log · %1$d</string>
+    <string name="chat_welcome">What’s on your mind?</string>
+    <string name="chat_login_hint">Connect your account to send your first message.</string>
+    <string name="chat_welcome_hint">Ask a question or add a file to your message.</string>
+    <string name="attach_document">Attach a file</string>
 </resources>

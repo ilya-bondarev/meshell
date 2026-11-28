@@ -73,9 +73,16 @@ final class AgentDialogs {
             new AlertDialog.Builder(c).setTitle(Language.text(R.string.stop_all_tasks)).setMessage(Language.text(R.string.commands_may_have_run_stopping_does_not_undo_changes))
                 .setPositiveButton(Language.text(R.string.stop),(x,n) -> chat.cancelAll()).setNegativeButton(Language.text(R.string.cancel),null).show()).show();
     }
+    private static LinearLayout chatHeading(Context c,ChatEngine chat,AgentConfig agent,long thread) {
+        LinearLayout head=Ui.column(c); Ui.pad(head,24,20,24,8);
+        head.addView(Ui.bold(c,agent.name+Language.text(R.string.this_chat),19,Ui.INK)); Ui.gap(head,6);
+        head.addView(Ui.caption(c,agent.model+" · "+agent.effort+" · "+Language.text(agent.tools?R.string.tools:R.string.chat_only_2)));
+        if(chat.taskThread==thread && !chat.actualModel.isEmpty()) head.addView(Ui.caption(c,chat.actualModel+" · "+chat.totalTokens+Language.text(R.string.tokens)));
+        return head;
+    }
     static void chat(Context c,ChatEngine chat) {
         if(!chat.ready) return; final long thread=chat.threadId(); final AgentConfig current=chat.configuration();
-        new AlertDialog.Builder(c).setTitle(current.name+Language.text(R.string.this_chat))
+        new AlertDialog.Builder(c).setCustomTitle(chatHeading(c,chat,current,thread))
             .setItems(new String[]{Language.text(R.string.select_agent_profile),Language.text(R.string.edit_chat_settings),Language.text(R.string.save_as_new_profile),Language.text(R.string.compact_context),"AutoCompact: "+(chat.autoCompact(thread)?Language.text(R.string.on):Language.text(R.string.off)),Language.text(R.string.context_summary_reset)},(d,n) -> {
                 if(n==0) choose(c,chat,p -> { chat.setConfiguration(thread,p.config,p.id); toast(c,Language.text(R.string.profile_applied_to_this_chat)); });
                 else if(n==1) edit(c,chat,Language.text(R.string.chat_settings),current,a -> chat.setConfiguration(thread,a,""));

@@ -15,15 +15,15 @@ final class QuotaCard extends LinearLayout {
     private final IconView refresh;
     private String revision="",problem="";
     QuotaCard(Context c,Runnable reload) {
-        super(c); setOrientation(VERTICAL); setBackground(Ui.shape(c,Ui.PANEL,22,Ui.BORDER)); Ui.pad(this,16,6,8,14);
+        super(c); setOrientation(VERTICAL); setBackground(Ui.shape(c,Ui.PANEL,16,Ui.BORDER)); Ui.pad(this,16,6,8,14);
         LinearLayout header=Ui.row(c); LinearLayout names=Ui.column(c);
         names.addView(Ui.bold(c,Language.text(R.string.chatgpt_limits),15,Ui.INK)); Ui.gap(names,4);
         updated=Ui.text(c,"",11,Ui.FAINT); names.addView(updated); header.addView(names,new LayoutParams(0,-2,1));
-        refresh=new IconView(c,IconView.REFRESH,Language.text(R.string.refresh_limits),v -> reload.run()); refresh.color(Ui.MINT);
+        refresh=new IconView(c,IconView.REFRESH,Language.text(R.string.refresh_limits),v -> reload.run()); refresh.color(Ui.ACCENT);
         header.addView(refresh,Ui.size(c,48,48)); addView(header); Ui.gap(this,6);
         windows=Ui.column(c); Ui.pad(windows,0,0,8,0); addView(windows);
         warning=Ui.text(c,"",12,Ui.WARN); warning.setSingleLine(true); warning.setEllipsize(TextUtils.TruncateAt.END);
-        warning.setBackground(Ui.shape(c,0x1fefc48c,12,0)); Ui.pad(warning,12,9,12,9);
+        warning.setBackground(Ui.shape(c,0x1ff7d07a,12,0)); Ui.pad(warning,12,9,12,9);
         warning.setOnClickListener(v -> new AlertDialog.Builder(c).setTitle(Language.text(R.string.limits_not_refreshed)).setMessage(problem).setPositiveButton(Language.text(R.string.ok),null).show());
         LayoutParams wp=Ui.size(c,-1,-2); wp.setMargins(0,Ui.dp(c,10),Ui.dp(c,8),0); addView(warning,wp);
     }
@@ -53,7 +53,7 @@ final class QuotaCard extends LinearLayout {
         String duration=seconds==0?"":" · "+services.quota.QuotaRules.duration(seconds)+(services.quota.QuotaRules.days(seconds)?Language.text(R.string.d):Language.text(R.string.h));
         LinearLayout line=Ui.row(c); line.addView(Ui.text(c,label+duration,13,Ui.INK),new LayoutParams(0,-2,1));
         double left=services.quota.QuotaRules.remaining(used); int tone;
-        switch(services.quota.QuotaRules.level(left)) { case LOW: tone=Ui.DANGER; break; case WARNING: tone=Ui.WARN; break; case NORMAL: tone=Ui.MINT; break; default: tone=Ui.MUTED; }
+        switch(services.quota.QuotaRules.level(left)) { case LOW: tone=Ui.DANGER; break; case WARNING: tone=Ui.WARN; break; case NORMAL: tone=Ui.GOOD; break; default: tone=Ui.MUTED; }
         line.addView(Ui.bold(c,Double.isNaN(left)?"—":String.format(Language.locale(),"%.0f%%",left),13,tone)); windows.addView(line); Ui.gap(windows,8);
         if(!Double.isNaN(used)) {
             ProgressBar bar=new ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal); bar.setMax(1000);

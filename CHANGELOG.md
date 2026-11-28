@@ -1,5 +1,10 @@
 # Changes
 
+## 0.12.0
+
+- Redesign the workspace around a compact assistant card, labelled navigation and an apricot-on-graphite palette.
+- Make module management visible, simplify chat controls and unify icon, field and button treatments.
+
 ## 0.11.1
 
 - Remove the reserved status-bar gap from the paper screen and give its window a white background instead of inheriting the dark application theme.

@@ -29,8 +29,8 @@ final class AuthPage extends ScrollView {
         TextView title=Ui.bold(context,"ChatGPT",27,Ui.INK); title.setLineSpacing(Ui.dp(context,2),1); body.addView(title); Ui.gap(body,12);
         LinearLayout status=Ui.card(context);
         account=Ui.bold(context,"",16,Ui.INK); status.addView(account); Ui.gap(status,10);
-        code=Ui.bold(context,"",32,Ui.MINT); code.setTypeface(Typeface.MONOSPACE); code.setGravity(Gravity.CENTER); code.setLetterSpacing(.12f);
-        code.setTextIsSelectable(true); Ui.pad(code,8,20,8,20); code.setBackground(Ui.shape(context,Ui.BG,16,Ui.MINT_SOFT));
+        code=Ui.bold(context,"",32,Ui.ACCENT); code.setTypeface(Typeface.MONOSPACE); code.setGravity(Gravity.CENTER); code.setLetterSpacing(.12f);
+        code.setTextIsSelectable(true); Ui.pad(code,8,20,8,20); code.setBackground(Ui.shape(context,Ui.BG,16,Ui.ACCENT_SOFT));
         LinearLayout.LayoutParams cp=Ui.size(context,-1,-2); cp.bottomMargin=Ui.dp(context,12); status.addView(code,cp);
         detail=Ui.caption(context,""); detail.setTextSize(13); status.addView(detail);
         body.addView(status); Ui.gap(body,16);
@@ -65,7 +65,7 @@ final class AuthPage extends ScrollView {
             chat.loggingIn?Language.text(R.string.requesting_sign_in_code):"");
         primary.setText(chat.authenticated?Language.text(R.string.sign_out):chat.loggingIn?Language.text(R.string.cancel_sign_in):Language.text(R.string.get_sign_in_code));
         int look=chat.authenticated?1:0;
-        if(look!=styled) { styled=look; primary.setTextColor(look==1?Ui.DANGER:Ui.BG); Ui.pressable(primary,look==1?Ui.PANEL2:Ui.MINT,16,look==1?Ui.BORDER:0); }
+        if(look!=styled) { styled=look; primary.setTextColor(look==1?Ui.DANGER:Ui.BG); Ui.pressable(primary,look==1?Ui.PANEL2:Ui.ACCENT,16,look==1?Ui.BORDER:0); }
         browser.setVisibility(hasCode?VISIBLE:GONE); copy.setVisibility(hasCode?VISIBLE:GONE);
         continueButton.setVisibility(chat.authenticated?VISIBLE:GONE);
         error.setText(chat.error); error.setVisibility(chat.error.isEmpty()?GONE:VISIBLE);

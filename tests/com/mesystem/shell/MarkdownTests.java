@@ -47,7 +47,7 @@ final class MarkdownTests {
         check(text.getSpanStart(styles[0])==2 && text.getSpanEnd(styles[0])==6 && text.getSpanStart(styles[1])==7 && text.getSpanEnd(styles[1])==13 && text.getSpanStart(styles[2])==22 && text.getSpanEnd(styles[2])==26,"existing emphasis ranges");
         check(span(text,TypefaceSpan.class,14,17).getFamily().equals("monospace"),"inline code font");
         check(span(text,RelativeSizeSpan.class,14,17).getSizeChange()==.9f,"inline code size");
-        check(span(text,ForegroundColorSpan.class,14,17).getForegroundColor()==Ui.MINT,"inline code foreground");
+        check(span(text,ForegroundColorSpan.class,14,17).getForegroundColor()==Ui.ACCENT,"inline code foreground");
         check(span(text,BackgroundColorSpan.class,14,17).getBackgroundColor()==Ui.PANEL,"inline code background");
         span(text,StrikethroughSpan.class,18,21);
         text=render("See [MeShell](https://example.org/repo).",false,"See MeShell.");
@@ -120,7 +120,7 @@ final class MarkdownTests {
         List<TextView> linked=new ArrayList<>(); linkedViews(parent,linked);
         check(linked.size()==4,"heading, prose and both table cells share link rendering; fenced code is literal");
         for(TextView view:linked) {
-            check(view.isTextSelectable() && view.getMovementMethod() instanceof LinkMovementMethod && view.getLinkTextColors().getDefaultColor()==Ui.MINT,"links support tapping, selection and theme color");
+            check(view.isTextSelectable() && view.getMovementMethod() instanceof LinkMovementMethod && view.getLinkTextColors().getDefaultColor()==Ui.ACCENT,"links support tapping, selection and theme color");
             Spanned text=(Spanned)view.getText(); URLSpan link=text.getSpans(0,text.length(),URLSpan.class)[0];
             view.measure(View.MeasureSpec.makeMeasureSpec(700,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
             view.layout(0,0,view.getMeasuredWidth(),view.getMeasuredHeight());

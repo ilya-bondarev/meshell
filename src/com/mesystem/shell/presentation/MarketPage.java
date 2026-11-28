@@ -63,7 +63,7 @@ final class MarketPage {
     }
     static int tint(JSONObject module) {
         switch(module.optString("category")) {
-            case "network": case "developer": return Ui.LAVENDER; case "files": case "media": return Ui.WARN; case "fun": return Ui.DANGER; default: return Ui.MINT;
+            case "network": case "developer": return Ui.LAVENDER; case "files": case "media": return Ui.WARN; case "fun": return Ui.DANGER; default: return Ui.ACCENT;
         }
     }
     static String category(String key) {
@@ -99,11 +99,11 @@ final class MarketPage {
         return String.join(", ",out);
     }
     void permissionRows(LinearLayout parent,JSONArray permissions,JSONArray packages) {
-        if(permissions==null || permissions.length()==0) { permissionRow(parent,IconView.SHIELD,Ui.MINT,Language.text(R.string.no_special_permissions),Language.text(R.string.no_special_permissions_note)); return; }
+        if(permissions==null || permissions.length()==0) { permissionRow(parent,IconView.SHIELD,Ui.ACCENT,Language.text(R.string.no_special_permissions),Language.text(R.string.no_special_permissions_note)); return; }
         for(int i=0;i<permissions.length();i++) {
             String name=permissions.optString(i),note=permissionNote(name);
             if(name.equals("packages") && packages!=null && packages.length()>0) note=Language.text(R.string.permission_packages_list)+join(packages);
-            permissionRow(parent,permissionIcon(name),sensitive(name)?Ui.WARN:name.equals("packages") || name.equals("overlay")?Ui.MINT:Ui.LAVENDER,permission(name),note);
+            permissionRow(parent,permissionIcon(name),sensitive(name)?Ui.WARN:name.equals("packages") || name.equals("overlay")?Ui.ACCENT:Ui.LAVENDER,permission(name),note);
         }
     }
     private void permissionRow(LinearLayout parent,int icon,int color,String heading,String note) {
@@ -143,7 +143,7 @@ final class MarketPage {
     }
     private TextView chip(LinearLayout parent,String label,boolean on,Runnable run) {
         TextView chip=Ui.chip(activity,label,on?Ui.BG:Ui.MUTED,0); chip.setTextSize(12); Ui.pad(chip,14,8,14,8);
-        Ui.pressable(chip,on?Ui.MINT:Ui.PANEL2,999,on?0:Ui.BORDER); chip.setOnClickListener(v -> run.run());
+        Ui.pressable(chip,on?Ui.ACCENT:Ui.PANEL2,999,on?0:Ui.BORDER); chip.setOnClickListener(v -> run.run());
         LinearLayout.LayoutParams lp=Ui.size(activity,-2,-2); lp.rightMargin=Ui.dp(activity,8); parent.addView(chip,lp); return chip;
     }
     private TextView section(LinearLayout parent,String label) { Ui.gap(parent,18); TextView v=Ui.section(activity,label); parent.addView(v); return v; }
@@ -222,7 +222,7 @@ final class MarketPage {
             LinearLayout row=Ui.row(activity); row.setGravity(Gravity.CENTER_VERTICAL); Ui.pad(row,14,10,10,10); row.setBackground(Ui.shape(activity,Ui.PANEL,18,Ui.BORDER));
             LinearLayout texts=Ui.column(activity);
             TextView name=Ui.bold(activity,title,14,Ui.INK); name.setMaxLines(2); name.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(name); Ui.gap(texts,3);
-            TextView vote=Ui.bold(activity,"👍 "+request.optInt("votes")+" · "+Language.text(R.string.want_it_too),12,Ui.MINT); texts.addView(vote);
+            TextView vote=Ui.bold(activity,"👍 "+request.optInt("votes")+" · "+Language.text(R.string.want_it_too),12,Ui.ACCENT); texts.addView(vote);
             vote.setOnClickListener(v -> page.browse(url));
             row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
             Button build=Ui.button(activity,Language.text(R.string.build_it),true,v -> page.toChat.accept(Language.text(R.string.build_requested_module)+" "+title));
@@ -266,7 +266,7 @@ final class MarketPage {
         TextView figures=Ui.text(activity,"",12,Ui.INK); figures.setText(numbers(tool)); figures.setSingleLine(true); figures.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(figures); Ui.gap(texts,6);
         TextView about=Ui.text(activity,tool.optString("description"),13,Ui.MUTED); about.setMaxLines(2); about.setEllipsize(android.text.TextUtils.TruncateAt.END); about.setLineSpacing(Ui.dp(activity,2),1); texts.addView(about); Ui.gap(texts,6);
         JSONArray needs=tool.optJSONArray("permissions"); boolean none=needs==null || needs.length()==0;
-        TextView rights=Ui.text(activity,permissions(needs),11,none?Ui.MINT:Ui.FAINT); rights.setSingleLine(true); rights.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(rights);
+        TextView rights=Ui.text(activity,permissions(needs),11,none?Ui.ACCENT:Ui.FAINT); rights.setSingleLine(true); rights.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(rights);
         card.addView(texts);
         return card;
     }
@@ -280,7 +280,7 @@ final class MarketPage {
         hero.addView(Ui.badge(activity,glyph(item),tint(item),30),Ui.size(activity,64,64));
         LinearLayout names=Ui.column(activity); Ui.pad(names,14,0,0,0);
         TextView name=Ui.bold(activity,item.optString("title"),20,Ui.INK); name.setMaxLines(2); names.addView(name); Ui.gap(names,5);
-        TextView by=Ui.bold(activity,author(item),13,Ui.MINT);
+        TextView by=Ui.bold(activity,author(item),13,Ui.ACCENT);
         if(!item.optString("github").isEmpty()) { by.setOnClickListener(v -> page.browse(Marketplace.profileLink(item.optString("github")))); by.setContentDescription(Language.text(R.string.author_profile)); }
         names.addView(by); Ui.gap(names,5);
         names.addView(Ui.text(activity,"v"+item.optString("version")+" · "+category(item.optString("category")),12,Ui.MUTED));
@@ -308,10 +308,10 @@ final class MarketPage {
         if(actions!=null && actions.length()>0) {
             section(body,Language.text(R.string.what_it_does));
             for(int i=0;i<actions.length();i++) { JSONObject action=actions.optJSONObject(i);
-                LinearLayout row=Ui.row(activity); IconView play=new IconView(activity,IconView.PLAY,null,null); play.color(Ui.MINT); play.glyphSize(14); row.addView(play,Ui.size(activity,24,28));
+                LinearLayout row=Ui.row(activity); IconView play=new IconView(activity,IconView.PLAY,null,null); play.color(Ui.ACCENT); play.glyphSize(14); row.addView(play,Ui.size(activity,24,28));
                 row.addView(Ui.text(activity,action.optString("label",action.optString("id")),14,Ui.INK),new LinearLayout.LayoutParams(0,-2,1)); body.addView(row); }
             Ui.gap(body,8);
-            TextView commands=Ui.bold(activity,Language.text(R.string.show_commands),13,Ui.MINT); Ui.pad(commands,0,8,0,8);
+            TextView commands=Ui.bold(activity,Language.text(R.string.show_commands),13,Ui.ACCENT); Ui.pad(commands,0,8,0,8);
             commands.setOnClickListener(v -> page.job(line,c -> market.definition(item,false,c),definition -> page.preview(Language.text(R.string.show_commands),definition)));
             body.addView(commands);
         }
@@ -366,7 +366,7 @@ final class MarketPage {
         rate.setEnabled(installed); body.addView(rate,Ui.size(activity,-1,46)); Ui.gap(body,12);
         JSONArray reviews=tool.optJSONArray("reviews");
         for(int i=0;reviews!=null && i<reviews.length();i++) review(body,reviews.optJSONObject(i));
-        if(votes>0) { TextView all=Ui.bold(activity,Language.text(R.string.all_reviews),13,Ui.MINT); Ui.pad(all,0,6,0,6);
+        if(votes>0) { TextView all=Ui.bold(activity,Language.text(R.string.all_reviews),13,Ui.ACCENT); Ui.pad(all,0,6,0,6);
             all.setOnClickListener(v -> { try { page.browse(Marketplace.reviewsLink(tool)); } catch(Exception ignored) { } }); body.addView(all); }
     }
     private void share(JSONObject tool) {
@@ -463,8 +463,8 @@ final class MarketPage {
         view.addView(Ui.section(activity,Language.text(R.string.permissions)));
         try { permissionRows(view,hub.permissions(definition),definition.optJSONArray("packages")); } catch(Exception ignored) { }
         CheckBox own=new CheckBox(activity); own.setText(Language.text(R.string.publish_license)); own.setTextColor(Ui.INK); own.setTextSize(13);
-        own.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.MINT)); view.addView(own); Ui.gap(view,6);
-        TextView rules=Ui.bold(activity,Language.text(R.string.catalog_rules),13,Ui.MINT); Ui.pad(rules,0,6,0,6); view.addView(rules);
+        own.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT)); view.addView(own); Ui.gap(view,6);
+        TextView rules=Ui.bold(activity,Language.text(R.string.catalog_rules),13,Ui.ACCENT); Ui.pad(rules,0,6,0,6); view.addView(rules);
         ScrollView outer=new ScrollView(activity); outer.addView(view);
         AlertDialog dialog=new AlertDialog.Builder(activity).setView(outer).setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.send_for_review),null).create();
         rules.setOnClickListener(v -> { dialog.dismiss(); page.open(ModulesPage.RULES); });
@@ -502,7 +502,7 @@ final class MarketPage {
         body.addView(hero,Ui.size(activity,-1,-2));
         section(body,Language.text(R.string.how_to_publish));
         int[] steps={R.string.publish_step_1,R.string.publish_step_2,R.string.publish_step_3,R.string.publish_step_4};
-        for(int i=0;i<steps.length;i++) numbered(body,Integer.toString(i+1),Language.text(steps[i]),Ui.MINT);
+        for(int i=0;i<steps.length;i++) numbered(body,Integer.toString(i+1),Language.text(steps[i]),Ui.ACCENT);
         section(body,Language.text(R.string.catalog_rules));
         int[] rules={R.string.rule_1,R.string.rule_2,R.string.rule_3,R.string.rule_4,R.string.rule_5,R.string.rule_6,R.string.rule_7,R.string.rule_8};
         for(int rule:rules) numbered(body,"✓",Language.text(rule),Ui.LAVENDER);
@@ -523,7 +523,7 @@ final class MarketPage {
     private void numbered(LinearLayout parent,String mark,String text,int color) {
         LinearLayout row=Ui.row(activity); row.setGravity(Gravity.TOP);
         TextView badge=Ui.bold(activity,mark,12,color); badge.setGravity(Gravity.CENTER);
-        badge.setBackground(Ui.shape(activity,color==Ui.LAVENDER?Ui.LAVENDER_SOFT:color==Ui.WARN?0x24efc48c:Ui.MINT_SOFT,999,0)); row.addView(badge,Ui.size(activity,26,26));
+        badge.setBackground(Ui.shape(activity,color==Ui.LAVENDER?Ui.LAVENDER_SOFT:color==Ui.WARN?0x24f7d07a:Ui.ACCENT_SOFT,999,0)); row.addView(badge,Ui.size(activity,26,26));
         TextView body=Ui.text(activity,text,14,Ui.INK); body.setLineSpacing(Ui.dp(activity,3),1); Ui.pad(body,12,3,0,0); row.addView(body,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout.LayoutParams lp=Ui.size(activity,-1,-2); lp.bottomMargin=Ui.dp(activity,12); parent.addView(row,lp);
     }

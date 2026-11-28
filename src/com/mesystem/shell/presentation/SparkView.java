@@ -24,7 +24,7 @@ final class SparkView extends View {
         float min=percent?0:Float.MAX_VALUE,max=percent?100:-Float.MAX_VALUE;
         if(!percent) for(int s=0;s<series;s++) for(int i=0;i<count;i++) { float v=values[s][(head-count+i+120)%120]; min=Math.min(min,v); max=Math.max(max,v); }
         if(max-min<.001f) { max+=1; min-=1; }
-        int[] colors={Ui.MINT,Ui.LAVENDER,0xffefc48c};
+        int[] colors={Ui.ACCENT,Ui.LAVENDER,0xfff7d07a};
         for(int s=0;s<series;s++) {
             path.reset();
             for(int i=0;i<count;i++) {

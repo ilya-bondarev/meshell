@@ -29,13 +29,13 @@ final class ConversationsPage extends LinearLayout {
         super(c); chat=engine; this.opened=opened; this.settings=settings; setOrientation(VERTICAL);
         LinearLayout header=Ui.row(c); Ui.pad(header,20,10,8,8);
         header.addView(Ui.bold(c,Language.text(R.string.chats),24,Ui.INK),new LayoutParams(0,-2,1));
-        header.addView(new IconView(c,IconView.SETTINGS,Language.text(R.string.settings),v -> settings.run()),Ui.size(c,44,44));
-        header.addView(new IconView(c,IconView.PLUS,Language.text(R.string.create_chat_or_agent_profile),v -> add()),Ui.size(c,44,44)); addView(header);
+        header.addView(new IconView(c,IconView.SETTINGS,Language.text(R.string.settings),v -> settings.run()),Ui.size(c,48,48));
+        header.addView(new IconView(c,IconView.COMPOSE,Language.text(R.string.create_chat_or_agent_profile),v -> add()),Ui.size(c,48,48)); addView(header);
         chats=Ui.button(c,Language.text(R.string.chats),true,v -> tab(false)); agents=Ui.button(c,Language.text(R.string.agents),false,v -> tab(true));
         LinearLayout tabs=Ui.tabs(c,chats,agents);
         LayoutParams tl=Ui.size(c,-1,46); tl.setMargins(Ui.dp(c,16),0,Ui.dp(c,16),Ui.dp(c,10)); addView(tabs,tl);
-        taskRow=Ui.row(c); Ui.pressable(taskRow,Ui.MINT_SOFT,16,0); taskRow.setOnClickListener(v -> AgentDialogs.tasks(c,chat,opened));
-        task=Ui.text(c,"",12,Ui.MINT); task.setLineSpacing(Ui.dp(c,3),1); Ui.pad(task,14,10,8,10); taskRow.addView(task,new LayoutParams(0,-2,1));
+        taskRow=Ui.row(c); Ui.pressable(taskRow,Ui.ACCENT_SOFT,16,0); taskRow.setOnClickListener(v -> AgentDialogs.tasks(c,chat,opened));
+        task=Ui.bold(c,"",13,Ui.ACCENT); IconView.decorate(task,IconView.HISTORY,0,18,Ui.ACCENT); task.setLineSpacing(Ui.dp(c,3),1); Ui.pad(task,14,10,8,10); taskRow.addView(task,new LayoutParams(0,-2,1));
         stop=new IconView(c,IconView.STOP,Language.text(R.string.stop_running_task),v -> AgentDialogs.tasks(c,chat,opened)); stop.color(Ui.DANGER); taskRow.addView(stop,Ui.size(c,48,48));
         LayoutParams trp=Ui.size(c,-1,-2); trp.setMargins(Ui.dp(c,16),0,Ui.dp(c,16),Ui.dp(c,10)); addView(taskRow,trp);
         search=AgentDialogs.entry(c,"",Language.text(R.string.search_titles_and_messages),InputType.TYPE_CLASS_TEXT);
@@ -48,8 +48,8 @@ final class ConversationsPage extends LinearLayout {
         });
         LinearLayout controls=Ui.row(c); Ui.pad(controls,16,8,16,8);
         summary=Ui.text(c,"",12,Ui.MUTED); controls.addView(summary,new LayoutParams(0,-2,1));
-        filter=Ui.button(c,Language.text(R.string.archive),false,v -> { archive=!archive; generation++; query.run(); }); filter.setTextSize(12); Ui.pad(filter,14,0,14,0);
-        controls.addView(filter,Ui.size(c,-2,36)); addView(controls);
+        filter=Ui.button(c,Language.text(R.string.archive),false,v -> { archive=!archive; generation++; query.run(); }); filter.setTextSize(13); IconView.decorate(filter,IconView.ARCHIVE,0,16,Ui.MUTED); Ui.pad(filter,14,0,14,0);
+        controls.addView(filter,Ui.size(c,-2,44)); addView(controls);
         loadError=Ui.text(c,"",13,Ui.DANGER); loadError.setBackground(Ui.shape(c,Ui.DANGER_SOFT,14,0)); Ui.pad(loadError,14,10,14,10); loadError.setVisibility(GONE);
         LayoutParams lp=Ui.size(c,-1,-2); lp.setMargins(Ui.dp(c,16),0,Ui.dp(c,16),Ui.dp(c,8)); addView(loadError,lp);
         scroll=new ScrollView(c); scroll.setVerticalScrollBarEnabled(false); rows=Ui.bounded(c); Ui.pad(rows,16,0,16,18); scroll.addView(rows,Ui.centred(-2)); addView(scroll,new LayoutParams(-1,0,1));
@@ -67,7 +67,7 @@ final class ConversationsPage extends LinearLayout {
     void refresh() {
         if(!visible) return;
         loadError.setText(chat.error); loadError.setVisibility(chat.error.isEmpty()?GONE:VISIBLE);
-        taskRow.setVisibility(chat.busy?VISIBLE:GONE); stop.setEnabled(!chat.stopping()); task.setText(Language.text(R.string.active_tasks_2)+chat.activeTasks().size()+Language.text(R.string.select_chat_stop));
+        taskRow.setVisibility(chat.busy?VISIBLE:GONE); stop.setEnabled(!chat.stopping()); task.setText(Language.text(R.string.active_tasks_2)+chat.activeTasks().size());
         filter.setText(archive?Language.text(R.string.all_chats):Language.text(R.string.archive)); filter.setVisibility(agentTab?GONE:VISIBLE); ((View)search.getParent()).setVisibility(agentTab?GONE:VISIBLE);
         Ui.selected(chats,!agentTab); Ui.selected(agents,agentTab);
         long revision=chat.managementRevision(); if(!chat.ready || revision==rendered) return;
@@ -90,11 +90,11 @@ final class ConversationsPage extends LinearLayout {
         }
         for(int i=0;i<Math.min(limit,history.size());i++) {
             ChatStore.Conversation t=history.get(i); LinearLayout card=Ui.column(c);
-            Ui.pressable(card,t.id==chat.threadId()?Ui.PANEL2:Ui.PANEL,20,t.id==chat.threadId()?0x8070edc8:Ui.BORDER); Ui.pad(card,16,10,6,14);
-            LinearLayout heading=Ui.row(c); TextView title=Ui.bold(c,(t.pinned?"★ ":"")+t.title,16,Ui.INK);
+            Ui.pressable(card,t.id==chat.threadId()?Ui.PANEL2:Ui.PANEL,14,t.id==chat.threadId()?Ui.HERO_EDGE:Ui.BORDER); Ui.pad(card,16,10,6,14);
+            LinearLayout heading=Ui.row(c); TextView title=Ui.bold(c,t.title,16,Ui.INK); if(t.pinned) IconView.decorate(title,IconView.STAR_FULL,0,14,Ui.ACCENT);
             title.setMaxLines(2); title.setEllipsize(android.text.TextUtils.TruncateAt.END); heading.addView(title,new LayoutParams(0,-2,1));
             IconView more=new IconView(c,IconView.MORE,Language.text(R.string.chat_actions)+t.title+"»",v -> menu(t)); more.color(Ui.FAINT);
-            heading.addView(more,Ui.size(c,44,44)); card.addView(heading);
+            heading.addView(more,Ui.size(c,48,48)); card.addView(heading);
             TextView preview=Ui.text(c,plain(t.preview),13,Ui.MUTED); preview.setMaxLines(2); preview.setLineSpacing(Ui.dp(c,2),1); preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
             Ui.pad(preview,0,0,10,0); card.addView(preview); Ui.gap(card,12);
             boolean running=chat.running(t.id);
@@ -103,8 +103,8 @@ final class ConversationsPage extends LinearLayout {
             String date=new SimpleDateFormat("dd.MM HH:mm",Language.locale()).format(new Date(t.updated));
             LinearLayout meta=Ui.row(c);
             if(!state.isEmpty()) { boolean bad=Language.text(R.string.error_2).equals(state) || Language.text(R.string.interrupted).equals(state);
-                int tone=running||t.unread?Ui.MINT:bad?Ui.DANGER:Language.text(R.string.draft).equals(state)?Ui.LAVENDER:Ui.MUTED;
-                meta.addView(Ui.chip(c,state.replace("● ",""),tone,running||t.unread?Ui.MINT_SOFT:bad?Ui.DANGER_SOFT:Language.text(R.string.draft).equals(state)?Ui.LAVENDER_SOFT:Ui.PANEL3));
+                int tone=running||t.unread?Ui.ACCENT:bad?Ui.DANGER:Language.text(R.string.draft).equals(state)?Ui.LAVENDER:Ui.MUTED;
+                meta.addView(Ui.chip(c,state.replace("● ",""),tone,running||t.unread?Ui.ACCENT_SOFT:bad?Ui.DANGER_SOFT:Language.text(R.string.draft).equals(state)?Ui.LAVENDER_SOFT:Ui.PANEL3));
                 meta.addView(new android.view.View(c),Ui.size(c,8,1)); }
             TextView when=Ui.text(c,a.name+" · "+date,11,Ui.FAINT); when.setSingleLine(true); when.setEllipsize(android.text.TextUtils.TruncateAt.END); meta.addView(when);
             card.addView(meta);
@@ -144,10 +144,10 @@ final class ConversationsPage extends LinearLayout {
         Context c=getContext(); rows.removeAllViews(); List<ChatStore.Profile> list=chat.profiles(); summary.setText(list.size()+Language.text(R.string.profiles));
         for(ChatStore.Profile p:list) {
             AgentConfig a=p.config; LinearLayout card=Ui.card(c);
-            LinearLayout top=Ui.row(c); IconView glyph=new IconView(c,IconView.FOX,null,null); glyph.color(a.tools?Ui.MINT:Ui.LAVENDER);
-            glyph.setBackground(Ui.shape(c,a.tools?Ui.MINT_SOFT:Ui.LAVENDER_SOFT,12,0)); top.addView(glyph,Ui.size(c,40,40));
+            LinearLayout top=Ui.row(c); IconView glyph=new IconView(c,IconView.FOX,null,null); glyph.color(a.tools?Ui.ACCENT:Ui.LAVENDER);
+            glyph.setBackground(Ui.shape(c,a.tools?Ui.ACCENT_SOFT:Ui.LAVENDER_SOFT,12,0)); top.addView(glyph,Ui.size(c,40,40));
             TextView name=Ui.bold(c,a.name,17,Ui.INK); Ui.pad(name,12,0,8,0); top.addView(name,new LayoutParams(0,-2,1));
-            if(p.id.equals(chat.defaultProfile())) top.addView(Ui.chip(c,Language.text(R.string.default_profile),Ui.MINT,Ui.MINT_SOFT));
+            if(p.id.equals(chat.defaultProfile())) top.addView(Ui.chip(c,Language.text(R.string.default_profile),Ui.ACCENT,Ui.ACCENT_SOFT));
             card.addView(top); Ui.gap(card,12);
             card.addView(Ui.caption(c,a.model+" · "+a.effort+"\n"+(a.tools?Language.text(R.string.tools_enabled):Language.text(R.string.chat_only))+Language.text(R.string.context)+a.context)); Ui.gap(card,14);
             LinearLayout actions=Ui.row(c); Button start=Ui.button(c,Language.text(R.string.new_chat),true,v -> chat.newThread(p.id,opened)); start.setTextSize(13); actions.addView(start,new LayoutParams(0,Ui.dp(c,42),1));
@@ -159,7 +159,7 @@ final class ConversationsPage extends LinearLayout {
                     else if(n==1) AgentDialogs.edit(c,chat,Language.text(R.string.profile_copy),a,next -> chat.saveProfile(UUID.randomUUID().toString(),next));
                     else new AlertDialog.Builder(c).setTitle(Language.text(R.string.delete_profile_2)+a.name+"»?").setMessage(Language.text(R.string.chats_and_their_settings_are_kept))
                         .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.delete_2),(x,w) -> chat.deleteProfile(p.id)).show();
-                }).setNegativeButton(Language.text(R.string.close),null).show()),Ui.size(c,44,44)); card.addView(actions); card(card);
+                }).setNegativeButton(Language.text(R.string.close),null).show()),Ui.size(c,48,48)); card.addView(actions); card(card);
         }
         Button add=Ui.button(c,Language.text(R.string.create_agent),false,v -> add()); LayoutParams ap=Ui.size(c,-1,50); ap.bottomMargin=Ui.dp(c,10); rows.addView(add,ap);
     }

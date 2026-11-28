@@ -124,7 +124,7 @@ final class MarkdownView {
     }
     private static void selectableLinks(TextView text) {
         text.setTextIsSelectable(true);
-        text.setLinkTextColor(Ui.MINT);
+        text.setLinkTextColor(Ui.ACCENT);
         text.setMovementMethod(LinkMovementMethod.getInstance());
     }
     private static String trimLastNewline(String text) { return text.endsWith("\n")?text.substring(0,text.length()-1):text; }
@@ -145,7 +145,7 @@ final class MarkdownView {
                 c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(Language.text(R.string.code),trimLastNewline(r.text))); terminal.run();
                 Toast.makeText(c,Language.text(R.string.code_in_clipboard),Toast.LENGTH_SHORT).show();
             }); top.addView(open,Ui.size(c,40,40)); r.container.addView(top);
-            HorizontalScrollView scroll=new HorizontalScrollView(c); r.textView=Ui.text(c,"",13,0xffc7e5de);
+            HorizontalScrollView scroll=new HorizontalScrollView(c); r.textView=Ui.text(c,"",13,Ui.INK);
             r.textView.setTypeface(Typeface.MONOSPACE); r.textView.setTextIsSelectable(true); r.textView.setLineSpacing(Ui.dp(c,3),1);
             scroll.addView(r.textView); r.container.addView(scroll); return r;
         }

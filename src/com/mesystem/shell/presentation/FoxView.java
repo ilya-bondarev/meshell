@@ -15,8 +15,8 @@ import android.view.View;
 
 final class FoxView extends View {
     static final int IDLE=0,THINKING=1,SLEEPING=2,ALERT=3;
-    private static final int RIM=0xff557f87,FACE=0xff98f3d5,EAR=0xff255761,SHADE=0xffb4baff,CHEEK=0xffe1fff3,CHEEK_SHADE=0xffd9e5ff,
-        EYE=0xff183443,NOSE=0xff193544;
+    private static final int RIM=0xff98664a,FACE=0xffffc293,EAR=0xff7e4940,SHADE=0xffdf956b,CHEEK=0xfffff0dd,CHEEK_SHADE=0xfff2ceae,
+        EYE=0xff342a29,NOSE=0xff372729;
     private static final float[] RIM_SHAPE={114,102,117,34,151,68,191,68,223,35,225,103,172,145},
         FACE_SHAPE={118,96,122,45,149,76,172,64,196,77,218,46,222,97,173,139},
         EAR_L={124,61,126,90,143,80},EAR_R={213,61,192,81,215,90},
@@ -41,7 +41,7 @@ final class FoxView extends View {
         super(context); this.scenery=scenery;
         left=scenery?0:96; top=scenery?0:18; width=scenery?320:152; height=scenery?184:140;
         line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); line.setStrokeJoin(Paint.Join.ROUND);
-        glow.setShader(new RadialGradient(177,97,123,new int[]{0x404b8fbc,0x08142235,0x0009121c},null,Shader.TileMode.CLAMP));
+        glow.setShader(new RadialGradient(177,97,123,new int[]{0x40bd8254,0x08433631,0x00211d1c},null,Shader.TileMode.CLAMP));
         signal.moveTo(29,111); signal.cubicTo(43,153,132,170,236,127);
         setClickable(true); describe();
     }
@@ -88,7 +88,7 @@ final class FoxView extends View {
         scale=Math.min(getWidth()/width,getHeight()/height); offsetX=(getWidth()-width*scale)/2; offsetY=(getHeight()-height*scale)/2;
         c.save(); c.translate(offsetX,offsetY); c.scale(scale,scale); c.translate(-left,-top);
         if(scenery) { backdrop(c); planets(c,false); }
-        else { line.setStrokeWidth(.8f); line.setColor(0xff35515c); c.drawCircle(170,91,59,line); }
+        else { line.setStrokeWidth(.8f); line.setColor(0xff674c3c); c.drawCircle(170,91,59,line); }
         float lift=motion.bob+motion.hop;
         c.save(); c.translate(0,lift); c.rotate(motion.sway*.35f,172,145); c.scale(motion.scale,motion.scale,172,145);
         head(c);
@@ -108,14 +108,14 @@ final class FoxView extends View {
     private void backdrop(Canvas c) {
         float energy=motion.energy;
         glow.setAlpha((int)Math.max(0,Math.min(255,255-12*energy+6*motion.bob))); c.drawRect(0,0,320,184,glow);
-        line.setStrokeWidth(.8f); line.setColor(0xff2a4757);
+        line.setStrokeWidth(.8f); line.setColor(0xff634d40);
         c.save(); c.rotate(-20,166,100); oval.set(24,49,304,147); c.drawOval(oval,line); c.restore();
-        line.setColor(0xff264039); c.drawCircle(170,91,77,line);
-        line.setColor(0xff35515c); c.drawCircle(170,91,59,line);
+        line.setColor(0xff503f39); c.drawCircle(170,91,77,line);
+        line.setColor(0xff674c3c); c.drawCircle(170,91,59,line);
         line.setStrokeWidth(1.3f);
         for(int i=0;i<STARS.length;i+=2) {
             float dim=energy*(.5f-.5f*(float)Math.sin(motion.clock*.0021+i*1.7)),x=STARS[i],y=STARS[i+1],arm=2-.7f*dim;
-            line.setColor(i%4==0?0xff5c849a:0xff7e8bba); line.setAlpha((int)(255*(1-.65f*dim)));
+            line.setColor(i%4==0?0xffad8365:0xff7e8bba); line.setAlpha((int)(255*(1-.65f*dim)));
             c.drawLine(x-arm,y,x+arm,y,line); c.drawLine(x,y-arm,x,y+arm,line);
         }
         line.setAlpha(255);
@@ -128,13 +128,13 @@ final class FoxView extends View {
             if((sin>0)!=front) continue;
             float dx=-2+140*(float)Math.cos(angle),dy=-2+49*sin;
             float x=166+dx*TILT_COS+dy*TILT_SIN,y=100-dx*TILT_SIN+dy*TILT_COS,r=(i==0?3.3f:2.5f)*(1+.2f*sin);
-            fill.setColor(Ui.MINT); c.drawCircle(x,y,r,fill);
+            fill.setColor(Ui.ACCENT); c.drawCircle(x,y,r,fill);
             if(motion.energy>0) { fill.setAlpha((int)(40*motion.energy)); c.drawCircle(x,y,r*2.6f,fill); fill.setAlpha(255); }
         }
     }
     private void signal(Canvas c) {
-        line.setStrokeWidth(.9f); line.setColor(0xff517989); c.drawPath(signal,line);
-        fill.setColor(Ui.MINT); c.drawCircle(236,127,3,fill);
+        line.setStrokeWidth(.9f); line.setColor(0xff9e7964); c.drawPath(signal,line);
+        fill.setColor(Ui.ACCENT); c.drawCircle(236,127,3,fill);
         if(motion.energy==0) return;
         float u=(float)(motion.clock/4200%1),v=1-u,a=v*v*v,b=3*v*v*u,d=3*v*u*u,e=u*u*u;
         fill.setAlpha((int)(230*motion.energy*Math.sin(Math.PI*u)));
@@ -190,13 +190,13 @@ final class FoxView extends View {
     private void thinking(Canvas c,float lift) {
         for(int i=0;i<3;i++) {
             float wave=Math.max(0,(float)Math.sin(motion.clock*.006-i*.9));
-            fill.setColor(Ui.MINT); fill.setAlpha((int)(70+185*wave));
+            fill.setColor(Ui.ACCENT); fill.setAlpha((int)(70+185*wave));
             c.drawCircle(228+i*8,42-i*7+lift-wave*2,2.4f+i*.6f,fill);
         }
         fill.setAlpha(255);
     }
     private void dozing(Canvas c) {
-        fill.setColor(Ui.MINT);
+        fill.setColor(Ui.ACCENT);
         for(int i=0;i<2;i++) {
             float phase=(float)((motion.clock/2200+i*.5)%1);
             fill.setAlpha((int)(220*Math.sin(Math.PI*phase))); fill.setTextSize(11+i*4+phase*3);

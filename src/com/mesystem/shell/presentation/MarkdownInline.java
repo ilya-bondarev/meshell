@@ -41,7 +41,7 @@ final class MarkdownInline {
                 result.append(m.group(4)); int end=result.length();
                 result.setSpan(new TypefaceSpan("monospace"),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 result.setSpan(new RelativeSizeSpan(.9f),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                result.setSpan(new ForegroundColorSpan(Ui.MINT),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                result.setSpan(new ForegroundColorSpan(Ui.ACCENT),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 result.setSpan(new BackgroundColorSpan(Ui.PANEL),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else if(m.group(6)!=null) {
                 int end=linkEnd(source,next);

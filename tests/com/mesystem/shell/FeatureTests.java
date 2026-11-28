@@ -40,6 +40,7 @@ public final class FeatureTests {
             checks+=ModuleTests.run(LanguageTests.load(base,args[1],"en"));
             Language.initialize(LanguageTests.load(base,args[1],args.length>2?args[2]:"en"));
             checks+=MarkdownTests.run(c);
+            checks+=AppearanceTests.run(c);
             check(MarkdownTables.cells("| ``a|b`` | c \\| d |").equals(Arrays.asList("``a|b``","c | d")),"code and escaped pipes");
             Attachments.init(c);
             File text=new File(root,"sample.txt"); try(FileOutputStream out=new FileOutputStream(text)) { out.write("Привет\nКод: x=1".getBytes(StandardCharsets.UTF_8)); }

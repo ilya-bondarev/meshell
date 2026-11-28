@@ -73,11 +73,11 @@ public final class TerminalView extends View {
             paint.setFakeBoldText(false); paint.setUnderlineText(false);
             if(scroll==0 && model.cursorVisible) {
                 float left=inset+model.cursorX()*cellWidth, top=inset+model.cursorY()*cellHeight;
-                paint.setColor(service.connected?0xff63e6be:0xff6d8190);
+                paint.setColor(service.connected?Ui.ACCENT:Ui.FAINT);
                 canvas.drawRect(left,top+cellHeight-2,left+cellWidth,top+cellHeight,paint);
             }
             if(scroll>0) {
-                paint.setColor(0xff63e6be); canvas.drawRect(getWidth()-3,inset,getWidth(),inset+24,paint);
+                paint.setColor(Ui.ACCENT); canvas.drawRect(getWidth()-3,inset,getWidth(),inset+24,paint);
             }
         }
     }

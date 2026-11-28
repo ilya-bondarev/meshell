@@ -44,7 +44,7 @@ public final class MascotService extends Service {
         manager=getSystemService(WindowManager.class);
         overlay=Ui.column(this);
         fox=new FoxView(this,false); overlay.addView(fox,Ui.size(this,112,96));
-        balance=Ui.text(this,"??",11,Ui.MINT); balance.setGravity(Gravity.CENTER);
+        balance=Ui.text(this,"??",11,Ui.ACCENT); balance.setGravity(Gravity.CENTER);
         balance.setShadowLayer(Ui.dp(this,2),0,Ui.dp(this,1),0xcc000000);
         overlay.addView(balance,Ui.size(this,112,-2));
         position=new WindowManager.LayoutParams(Ui.dp(this,112),-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);

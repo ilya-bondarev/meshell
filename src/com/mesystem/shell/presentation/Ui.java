@@ -21,9 +21,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 final class Ui {
-    static final int BG=0xff0a131d,PANEL=0xff111f2c,PANEL2=0xff182a3b,PANEL3=0xff203649,BORDER=0xff243a4d,
-        INK=0xffeef4fa,MUTED=0xff93a8bb,FAINT=0xff60778b,MINT=0xff70edc8,MINT_SOFT=0x2470edc8,
-        LAVENDER=0xffb4baff,LAVENDER_SOFT=0x24b4baff,DANGER=0xffffb1a6,DANGER_SOFT=0x24ffb1a6,WARN=0xffefc48c;
+    static final int BG=0xff151517,PANEL=0xff202023,PANEL2=0xff2b2b2f,PANEL3=0xff363438,BORDER=0xff3a3839,
+        INK=0xfff6f2ec,MUTED=0xffc2bbb6,FAINT=0xffa39b97,ACCENT=0xffffb486,ACCENT_SOFT=0x24ffb486,
+        LAVENDER=0xffabc6f5,LAVENDER_SOFT=0x24abc6f5,DANGER=0xffffb1a6,DANGER_SOFT=0x24ffb1a6,WARN=0xfff7d07a,GOOD=0xffa4d8b4, HERO_EDGE=0xff594636, HERO_GLOW=0xff3e3029;
+    static int wash(int color,int alpha) { return (color&0x00ffffff)|(alpha<<24); }
     static final int MAX_CONTENT=680;
 
     static int dp(Context c,float n) { return (int)(c.getResources().getDisplayMetrics().density*n+0.5f); }
@@ -32,7 +33,7 @@ final class Ui {
         if(border!=0) bg.setStroke(dp(c,1),border); return bg;
     }
     static Drawable ripple(Context c,Drawable content,int radius) {
-        return new RippleDrawable(ColorStateList.valueOf(0x2c70edc8),content,shape(c,0xffffffff,radius,0));
+        return new RippleDrawable(ColorStateList.valueOf(wash(ACCENT,40)),content,shape(c,0xffffffff,radius,0));
     }
     static <T extends View> T pressable(T view,int color,int radius,int border) {
         Context c=view.getContext(); view.setBackground(ripple(c,shape(c,color,radius,border),radius));
@@ -51,24 +52,25 @@ final class Ui {
         view.setFontFeatureSettings("kern"); view.setIncludeFontPadding(false); return view;
     }
     static TextView bold(Context c,String value,int size,int color) {
-        TextView v=text(c,value,size,color); v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); return v;
+        TextView v=text(c,value,size,color); v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); if(size>=18) v.setLetterSpacing(-.025f); return v;
     }
     static TextView caption(Context c,String value) {
         TextView v=text(c,value,12,MUTED); v.setLineSpacing(dp(c,3),1); return v;
     }
     static TextView section(Context c,String value) {
-        TextView v=bold(c,value.toUpperCase(java.util.Locale.ROOT),11,FAINT); v.setLetterSpacing(.08f); pad(v,4,0,4,8); return v;
+        TextView v=bold(c,value,17,INK); v.setLetterSpacing(-.015f); pad(v,0,0,0,10); v.setAccessibilityHeading(true); return v;
     }
     static Button button(Context c,String label,boolean primary,View.OnClickListener listener) {
         Button b=new Button(c); b.setText(label); b.setTextSize(15); b.setAllCaps(false);
         b.setTextColor(primary?BG:INK); b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        pressable(b,primary?MINT:PANEL2,16,primary?0:BORDER);
+        pressable(b,primary?ACCENT:PANEL2,12,primary?0:BORDER);
+        b.setLetterSpacing(0);
         b.setPadding(dp(c,16),0,dp(c,16),0); b.setMinHeight(0); b.setMinimumHeight(0); b.setMinWidth(0); b.setMinimumWidth(0);
         b.setOnClickListener(listener); return b;
     }
     static void selected(Button b,boolean on) {
-        Context c=b.getContext(); b.setTextColor(on?BG:MUTED);
-        b.setBackground(ripple(c,shape(c,on?MINT:0x00000000,12,0),12));
+        Context c=b.getContext(); if(Boolean.valueOf(on).equals(b.getTag()) && b.isSelected()==on) return; b.setTag(on); b.setSelected(on); b.setTextColor(on?INK:MUTED);
+        b.setBackground(ripple(c,shape(c,on?PANEL3:0x00000000,10,0),10));
     }
     static TextView chip(Context c,String label,int color,int fill) {
         TextView v=bold(c,label,11,color); v.setGravity(Gravity.CENTER_VERTICAL); v.setSingleLine(true);
@@ -77,7 +79,7 @@ final class Ui {
     /** Rounded icon tile used for modules, permissions and catalogue entries. */
     static IconView badge(Context c,int icon,int color,int glyph) {
         IconView view=new IconView(c,icon,null,null); view.color(color); view.glyphSize(glyph); view.setMinimumWidth(0); view.setMinimumHeight(0);
-        view.setBackground(shape(c,color==LAVENDER?LAVENDER_SOFT:color==WARN?0x24efc48c:color==DANGER?DANGER_SOFT:MINT_SOFT,glyph<24?12:18,0)); return view;
+        view.setBackground(shape(c,wash(color,30),glyph<24?11:15,0)); return view;
     }
     /** Two or more segment buttons in one rounded track; callers mark the current one with {@link #selected}. */
     static LinearLayout tabs(Context c,Button... items) {
@@ -96,7 +98,7 @@ final class Ui {
         box.addView(field,new LinearLayout.LayoutParams(0,-2,1)); return box;
     }
     static LinearLayout card(Context c) {
-        LinearLayout card=column(c); card.setBackground(shape(c,PANEL,22,BORDER)); pad(card,16,14,16,16); return card;
+        LinearLayout card=column(c); card.setBackground(shape(c,PANEL,16,BORDER)); pad(card,16,14,16,16); return card;
     }
     static EditText input(Context c,String hint,boolean multiline) {
         EditText e=new EditText(c); e.setTextColor(INK); e.setHintTextColor(FAINT); e.setTextSize(15); e.setHint(hint);
@@ -104,8 +106,8 @@ final class Ui {
         e.setBackground(shape(c,PANEL,16,BORDER)); pad(e,14,12,14,12); cursor(e); return e;
     }
     static void cursor(TextView field) {
-        GradientDrawable caret=new GradientDrawable(); caret.setColor(MINT); caret.setSize(dp(field.getContext(),2),dp(field.getContext(),20));
-        field.setTextCursorDrawable(caret); field.setHighlightColor(0x5570edc8);
+        GradientDrawable caret=new GradientDrawable(); caret.setColor(ACCENT); caret.setSize(dp(field.getContext(),2),dp(field.getContext(),20));
+        field.setTextCursorDrawable(caret); field.setHighlightColor(wash(ACCENT,85));
     }
     static void divider(LinearLayout parent) {
         View v=new View(parent.getContext()); v.setBackground(new ColorDrawable(BORDER)); parent.addView(v,new LinearLayout.LayoutParams(-1,1));

@@ -46,6 +46,7 @@ public final class MainActivity extends Activity {
     private FrameLayout stage;
     private View terminalPage;
     private final LinearLayout[] navigation=new LinearLayout[4];
+    private final TextView[] navLabels=new TextView[4];
     private final View[] navPills=new View[4];
     private final IconView[] navIcons=new IconView[4];
 
@@ -64,9 +65,9 @@ public final class MainActivity extends Activity {
     };
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().setStatusBarColor(Ui.BG); getWindow().setNavigationBarColor(Ui.BG);
+        getWindow().setStatusBarColor(Ui.BG); getWindow().setNavigationBarColor(Ui.PANEL);
         chat=((MeShellApp)getApplication()).chat();
-        LinearLayout root=Ui.column(this); root.setBackgroundColor(Ui.BG);
+        LinearLayout root=Ui.column(this); root.setBackgroundColor(Ui.BG); root.setFocusableInTouchMode(true); root.requestFocus();
         stage=new FrameLayout(this); root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
         terminalPage=buildTerminal();
         home=new HomePage(this,chat,() -> show(chat.authenticated?1:3),() -> chat.newThread(null,() -> show(1)),
@@ -81,7 +82,7 @@ public final class MainActivity extends Activity {
             .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),41));
         stage.addView(home); stage.addView(conversation); stage.addView(conversations); stage.addView(terminalPage); stage.addView(auth); stage.addView(settings);
         Ui.divider(root);
-        LinearLayout nav=Ui.row(this); Ui.pad(nav,8,6,8,6); nav.setBackgroundColor(Ui.BG);
+        LinearLayout nav=Ui.row(this); Ui.pad(nav,6,5,6,6); nav.setBackgroundColor(Ui.PANEL);
         String[] labels={Language.text(R.string.home),Language.text(R.string.chats),Language.text(R.string.modules),Language.text(R.string.terminal)}; int[] icons={IconView.HOME,IconView.CHAT,IconView.GRID,IconView.TERMINAL};
         for(int i=0;i<4;i++) {
             final int target=NAV_TARGETS[i]; navigation[i]=Ui.column(this); navigation[i].setGravity(Gravity.CENTER);
@@ -89,9 +90,12 @@ public final class MainActivity extends Activity {
             navigation[i].setBackground(Ui.ripple(this,Ui.shape(this,0x00000000,16,0),16));
             FrameLayout pill=new FrameLayout(this); navPills[i]=pill;
             navIcons[i]=new IconView(this,icons[i],null,null); navIcons[i].glyphSize(21);
-            pill.addView(navIcons[i],new FrameLayout.LayoutParams(-1,-1)); navigation[i].addView(pill,Ui.size(this,56,30));
+            pill.addView(navIcons[i],new FrameLayout.LayoutParams(-1,-1)); navigation[i].addView(pill,Ui.size(this,50,27));
+            Ui.gap(navigation[i],3); navLabels[i]=Ui.bold(this,labels[i],11,Ui.MUTED); navLabels[i].setGravity(Gravity.CENTER); navLabels[i].setSingleLine(true);
+            navLabels[i].setEllipsize(android.text.TextUtils.TruncateAt.END); navLabels[i].setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            navigation[i].addView(navLabels[i]);
 
-            nav.addView(navigation[i],new LinearLayout.LayoutParams(0,Ui.dp(this,58),1));
+            navigation[i].setMinimumHeight(Ui.dp(this,50)); nav.addView(navigation[i],new LinearLayout.LayoutParams(0,-2,1));
         }
         root.addView(nav); setContentView(root);
         show(getIntent().getBooleanExtra("open-chat",false)?1:saved==null?0:saved.getInt("page",0));
@@ -115,9 +119,10 @@ public final class MainActivity extends Activity {
         if(modules!=null) { modules.setVisibility(page==5?View.VISIBLE:View.GONE); modules.active(page==5); }
         for(int i=0;i<4;i++) {
             if(navigation[i]==null) continue;
-            boolean selected=page==NAV_TARGETS[i] || (i==1 && page==1);
-            navIcons[i].color(selected?Ui.MINT:Ui.MUTED);
-            navPills[i].setBackground(Ui.shape(this,selected?Ui.MINT_SOFT:0x00000000,999,0));
+            boolean selected=page==NAV_TARGETS[i] || (i==1 && page==1) || (i==0 && (page==3 || page==4));
+            navLabels[i].setTextColor(selected?Ui.ACCENT:Ui.MUTED);
+            navIcons[i].color(selected?Ui.ACCENT:Ui.MUTED);
+            navPills[i].setBackground(Ui.shape(this,selected?Ui.ACCENT_SOFT:0x00000000,999,0));
             navigation[i].setSelected(selected);
         }
         if(moved) { View shown=current(); if(shown!=null) Ui.reveal(shown); }
@@ -148,8 +153,8 @@ public final class MainActivity extends Activity {
         status=Ui.text(this,Language.text(R.string.connecting),12,Ui.MUTED); status.setSingleLine(true);
         status.setEllipsize(android.text.TextUtils.TruncateAt.END); names.addView(status);
         heading.addView(names,new LinearLayout.LayoutParams(0,-2,1));
-        heading.addView(new IconView(this,IconView.REFRESH,Language.text(R.string.reconnect_terminal),v -> { if(service!=null) service.reconnect(); }),Ui.size(this,44,44));
-        heading.addView(new IconView(this,IconView.MORE,Language.text(R.string.actions_and_permissions),v -> terminalMenu()),Ui.size(this,44,44)); root.addView(heading);
+        heading.addView(new IconView(this,IconView.REFRESH,Language.text(R.string.reconnect_terminal),v -> { if(service!=null) service.reconnect(); }),Ui.size(this,48,48));
+        heading.addView(new IconView(this,IconView.MORE,Language.text(R.string.actions_and_permissions),v -> terminalMenu()),Ui.size(this,48,48)); root.addView(heading);
         FrameLayout screen=new FrameLayout(this); screen.setBackground(Ui.shape(this,TerminalModel.DEFAULT_BG,18,Ui.BORDER));
         screen.setClipToOutline(true); Ui.pad(screen,4,6,4,6);
         terminal=new TerminalView(this); screen.addView(terminal,new FrameLayout.LayoutParams(-1,-1));
@@ -168,7 +173,7 @@ public final class MainActivity extends Activity {
         bar.addView(keys); root.addView(bar,Ui.size(this,-1,48)); Ui.gap(root,6); return root;
     }
     private void keycap(Button key,boolean on) {
-        key.setTextColor(on?Ui.BG:Ui.INK); key.setBackground(Ui.ripple(this,Ui.shape(this,on?Ui.MINT:Ui.PANEL2,12,on?0:Ui.BORDER),12));
+        key.setTextColor(on?Ui.BG:Ui.INK); key.setBackground(Ui.ripple(this,Ui.shape(this,on?Ui.ACCENT:Ui.PANEL2,12,on?0:Ui.BORDER),12));
     }
     private Button addKey(LinearLayout parent,String label,String description,View.OnClickListener listener) {
         Button key=Ui.button(this,label,false,listener); key.setTextSize(14); key.setContentDescription(description);

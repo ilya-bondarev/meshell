@@ -1,33 +1,33 @@
 <resources>
     <style name="MeShellTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorPrimary">#111F2C</item>
-        <item name="android:colorPrimaryDark">#0A131D</item>
-        <item name="android:colorAccent">#70EDC8</item>
-        <item name="android:colorControlActivated">#70EDC8</item>
-        <item name="android:colorControlNormal">#93A8BB</item>
-        <item name="android:colorControlHighlight">#2470EDC8</item>
-        <item name="android:textColorPrimary">#EEF4FA</item>
-        <item name="android:textColorSecondary">#93A8BB</item>
-        <item name="android:textColorHint">#60778B</item>
-        <item name="android:windowBackground">#0A131D</item>
-        <item name="android:colorBackground">#111F2C</item>
-        <item name="android:statusBarColor">#0A131D</item>
-        <item name="android:navigationBarColor">#0A131D</item>
+        <item name="android:colorPrimary">#202023</item>
+        <item name="android:colorPrimaryDark">#151517</item>
+        <item name="android:colorAccent">#ffb486</item>
+        <item name="android:colorControlActivated">#ffb486</item>
+        <item name="android:colorControlNormal">#c2bbb6</item>
+        <item name="android:colorControlHighlight">#24ffb486</item>
+        <item name="android:textColorPrimary">#f6f2ec</item>
+        <item name="android:textColorSecondary">#c2bbb6</item>
+        <item name="android:textColorHint">#a39b97</item>
+        <item name="android:windowBackground">#151517</item>
+        <item name="android:colorBackground">#202023</item>
+        <item name="android:statusBarColor">#151517</item>
+        <item name="android:navigationBarColor">#202023</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:alertDialogTheme">@style/MeShellDialog</item>
     </style>
-    <!-- Dialogs share the app palette: rounded panel, mint actions. -->
+    <!-- Dialogs share the app palette: rounded charcoal panel, apricot actions. -->
     <style name="MeShellDialog" parent="android:style/Theme.Material.Dialog.Alert">
         <item name="android:windowBackground">@drawable/dialog_bg</item>
-        <item name="android:colorAccent">#70EDC8</item>
-        <item name="android:colorControlActivated">#70EDC8</item>
-        <item name="android:colorControlHighlight">#2470EDC8</item>
-        <item name="android:textColorPrimary">#EEF4FA</item>
-        <item name="android:textColorSecondary">#93A8BB</item>
-        <item name="android:textColorHint">#60778B</item>
-        <item name="android:colorBackground">#152434</item>
+        <item name="android:colorAccent">#ffb486</item>
+        <item name="android:colorControlActivated">#ffb486</item>
+        <item name="android:colorControlHighlight">#24ffb486</item>
+        <item name="android:textColorPrimary">#f6f2ec</item>
+        <item name="android:textColorSecondary">#c2bbb6</item>
+        <item name="android:textColorHint">#a39b97</item>
+        <item name="android:colorBackground">#262528</item>
     </style>
 </resources>

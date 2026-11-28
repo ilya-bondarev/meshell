@@ -61,13 +61,13 @@ final class ModulesPage extends LinearLayout {
         super(activity); this.activity=activity; this.hub=hub; this.pickModule=pickModule; this.toChat=toChat; this.saveModule=saveModule;
         setOrientation(VERTICAL); market=new MarketPage(this);
         LinearLayout heading=Ui.row(activity); Ui.pad(heading,8,10,8,6);
-        back=new IconView(activity,IconView.BACK,Language.text(R.string.module_list),v -> back()); heading.addView(back,Ui.size(activity,44,44));
+        back=new IconView(activity,IconView.BACK,Language.text(R.string.module_list),v -> back()); heading.addView(back,Ui.size(activity,48,48));
         LinearLayout labels=Ui.column(activity); Ui.pad(labels,12,0,0,0); title=Ui.bold(activity,Language.text(R.string.modules),24,Ui.INK); title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END); labels.addView(title); Ui.gap(labels,5);
         subtitle=Ui.text(activity,"",12,Ui.MUTED); subtitle.setSingleLine(true); subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         labels.addView(subtitle); heading.addView(labels,new LayoutParams(0,-2,1));
-        reload=new IconView(activity,IconView.REFRESH,Language.text(R.string.refresh_catalog),v -> market.refresh()); heading.addView(reload,Ui.size(activity,44,44));
-        add=new IconView(activity,IconView.PLUS,Language.text(R.string.add_module),v -> addModule()); heading.addView(add,Ui.size(activity,44,44)); addView(heading);
+        reload=new IconView(activity,IconView.REFRESH,Language.text(R.string.refresh_catalog),v -> market.refresh()); heading.addView(reload,Ui.size(activity,48,48));
+        add=new IconView(activity,IconView.PLUS,Language.text(R.string.add_module),v -> addModule()); heading.addView(add,Ui.size(activity,48,48)); addView(heading);
         mine=Ui.button(activity,Language.text(R.string.my_modules),true,v -> open("")); catalog=Ui.button(activity,Language.text(R.string.catalog),false,v -> open(STORE));
         tabs=Ui.tabs(activity,mine,catalog); LayoutParams tl=Ui.size(activity,-1,46); tl.setMargins(Ui.dp(activity,16),0,Ui.dp(activity,16),Ui.dp(activity,6)); addView(tabs,tl);
         stage=new FrameLayout(activity); addView(stage,new LayoutParams(-1,0,1)); open("");
@@ -129,47 +129,48 @@ final class ModulesPage extends LinearLayout {
     }
     LinearLayout body() {
         ScrollView scroll=new ScrollView(activity); scroll.setFillViewport(true); scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout body=Ui.bounded(activity); Ui.pad(body,18,8,18,28); scroll.addView(body,Ui.centred(-2)); stage.addView(scroll); Ui.reveal(scroll); return body;
+        LinearLayout body=Ui.bounded(activity); Ui.pad(body,16,8,16,24); scroll.addView(body,Ui.centred(-2)); stage.addView(scroll); Ui.reveal(scroll); return body;
     }
     private TextView status(LinearLayout parent,String text) { TextView v=Ui.caption(activity,text); v.setTextSize(13); parent.addView(v); Ui.gap(parent,14); return v; }
     private Button action(LinearLayout parent,String label,boolean primary,Runnable run) {
         Button b=Ui.button(activity,label,primary,v -> run.run()); parent.addView(b,Ui.size(activity,-1,50)); Ui.gap(parent,10); return b;
     }
     private LinearLayout card(LinearLayout parent,String heading,String note,int icon,Runnable run) {
-        LinearLayout card=Ui.row(activity); card.setGravity(Gravity.TOP); Ui.pad(card,14,14,14,14);
-        if(run!=null) { Ui.pressable(card,Ui.PANEL,20,Ui.BORDER); card.setOnClickListener(v -> run.run()); card.setContentDescription(heading); }
-        else card.setBackground(Ui.shape(activity,Ui.PANEL,20,Ui.BORDER));
-        card.addView(Ui.badge(activity,icon,Ui.MINT,20),Ui.size(activity,38,38));
+        return card(parent,heading,note,icon,Ui.ACCENT,run,null);
+    }
+    private LinearLayout card(LinearLayout parent,String heading,String note,int icon,int tone,Runnable run,Runnable options) {
+        LinearLayout card=Ui.row(activity); Ui.pad(card,14,12,options==null?12:6,12);
+
+        if(run!=null) { Ui.pressable(card,Ui.PANEL,15,Ui.BORDER); card.setOnClickListener(v -> run.run()); card.setContentDescription(heading); }
+        else card.setBackground(Ui.shape(activity,Ui.PANEL,15,Ui.BORDER));
+        card.addView(Ui.badge(activity,icon,tone,21),Ui.size(activity,40,40));
         LinearLayout texts=Ui.column(activity); Ui.pad(texts,12,2,0,0);
         TextView name=Ui.bold(activity,heading,15,Ui.INK); name.setMaxLines(2); name.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(name); Ui.gap(texts,5);
-        TextView text=Ui.text(activity,note,12,Ui.MUTED); text.setMaxLines(4); text.setLineSpacing(Ui.dp(activity,2),1); text.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(text);
+        TextView text=Ui.text(activity,note,12,Ui.MUTED); text.setMaxLines(options==null?4:2); text.setLineSpacing(Ui.dp(activity,2),1); text.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(text);
         card.addView(texts,new LayoutParams(0,-2,1));
-        if(run!=null) { IconView next=new IconView(activity,IconView.CHEVRON,null,null); next.color(Ui.FAINT); next.glyphSize(16); card.addView(next,Ui.size(activity,24,38)); }
+        if(options!=null) { IconView more=new IconView(activity,IconView.MORE,activity.getString(R.string.module_options,heading),v -> options.run()); more.glyphSize(18); card.addView(more,Ui.size(activity,48,48)); }
+        else if(run!=null) { IconView next=new IconView(activity,IconView.CHEVRON,null,null); next.color(Ui.FAINT); next.glyphSize(16); card.addView(next,Ui.size(activity,24,38)); }
         LayoutParams lp=Ui.size(activity,-1,-2); lp.bottomMargin=Ui.dp(activity,10); parent.addView(card,lp); return card;
     }
     /** Installed modules; catalogue updates and pending permission approvals show on the tile. */
     private void installed() {
         LinearLayout body=body();
-        Ui.Grid grid=new Ui.Grid(activity,150,12,4); body.addView(grid,Ui.size(activity,-1,-2));
+
         Map<String,JSONObject> listed=new HashMap<>();
         try { JSONArray tools=hub.market.tools(); for(int i=0;i<tools.length();i++) listed.put(tools.getJSONObject(i).getString("id"),tools.getJSONObject(i)); } catch(Exception ignored) { }
         try {
             JSONArray modules=hub.list(); subtitle(Language.quantity(R.plurals.module_count,modules.length()));
             for(int i=0;i<modules.length();i++) {
                 JSONObject module=modules.getJSONObject(i); String id=module.getString("id"); JSONObject tool=listed.get(id);
-                LinearLayout tile=Ui.column(activity); Ui.pad(tile,14,14,14,16); Ui.pressable(tile,Ui.PANEL,20,Ui.BORDER);
                 boolean enabled=module.optBoolean("enabled"),update=tool!=null && Marketplace.update(tool),waiting=module.optJSONArray("missing")!=null && module.optJSONArray("missing").length()>0;
-                tile.setAlpha(enabled?1:.5f);
-                tile.addView(Ui.badge(activity,MarketPage.glyph(module),module.has("category")?MarketPage.tint(module):i%3==0?Ui.LAVENDER:Ui.MINT,20),Ui.size(activity,40,40)); Ui.gap(tile,14);
-                TextView name=Ui.bold(activity,module.optString("title"),15,Ui.INK); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); tile.addView(name); Ui.gap(tile,6);
-                String note=!enabled?Language.text(R.string.disabled):update?Language.text(R.string.update_available):waiting?Language.text(R.string.needs_approval):byline(module);
-                TextView copy=Ui.text(activity,note,12,update?Ui.MINT:waiting?Ui.WARN:Ui.MUTED); copy.setMaxLines(1);
-                copy.setEllipsize(android.text.TextUtils.TruncateAt.END); tile.addView(copy);
-                tile.setOnClickListener(v -> open(id)); tile.setContentDescription(Language.text(R.string.module)+module.optString("title")); tile.setOnLongClickListener(v -> { manage(module); return true; });
-                grid.addView(tile);
+                String description=module.optString("description");
+                String note=!enabled?Language.text(R.string.disabled):update?Language.text(R.string.update_available):waiting?Language.text(R.string.needs_approval):description.isEmpty()?byline(module):description;
+                int tone=!enabled?Ui.MUTED:waiting?Ui.WARN:module.has("category")?MarketPage.tint(module):id.equals("device")?Ui.GOOD:id.equals("notes") || id.equals("github")?Ui.LAVENDER:Ui.ACCENT;
+                LinearLayout tile=card(body,module.optString("title"),note,MarketPage.glyph(module),tone,() -> open(id),() -> manage(module));
+                tile.setContentDescription(module.optString("title")+". "+note); tile.setOnLongClickListener(v -> { manage(module); return true; });
             }
         } catch(Exception e) { status(body,e.getMessage()); }
-        Ui.gap(body,16);
+        Ui.gap(body,6);
         card(body,Language.text(R.string.catalog),listed.isEmpty()?Language.text(R.string.catalog_invite):Language.quantity(R.plurals.module_count,listed.size())+" · "+Language.text(R.string.catalog_invite),IconView.STORE,() -> open(STORE));
     }
     private void manage(JSONObject module) {
@@ -200,7 +201,7 @@ final class ModulesPage extends LinearLayout {
         };
         for(Object[] row:rows) {
             LinearLayout item=Ui.row(activity); Ui.pad(item,10,10,10,10); Ui.pressable(item,0x00000000,16,0);
-            item.addView(Ui.badge(activity,(Integer)row[0],Ui.MINT,20),Ui.size(activity,40,40));
+            item.addView(Ui.badge(activity,(Integer)row[0],Ui.ACCENT,20),Ui.size(activity,40,40));
             LinearLayout texts=Ui.column(activity); Ui.pad(texts,12,0,0,0);
             texts.addView(Ui.bold(activity,Language.text((Integer)row[1]),15,Ui.INK)); Ui.gap(texts,3); texts.addView(Ui.text(activity,Language.text((Integer)row[2]),12,Ui.MUTED));
             item.addView(texts,new LayoutParams(0,-2,1)); Runnable run=(Runnable)row[3];
@@ -223,7 +224,7 @@ final class ModulesPage extends LinearLayout {
     }
     /** File and pasted imports show the same permission consent as catalogue installs, with the full JSON one tap away. */
     private void confirmModule(JSONObject value) throws Exception {
-        market.consent(Language.text(R.string.import_replace_module),value.optString("title")+" · "+Language.text(R.string.your_module),IconView.TERMINAL,Ui.MINT,hub.permissions(value),value.optJSONArray("packages"),
+        market.consent(Language.text(R.string.import_replace_module),value.optString("title")+" · "+Language.text(R.string.your_module),IconView.TERMINAL,Ui.ACCENT,hub.permissions(value),value.optJSONArray("packages"),
             Language.text(R.string.add),() -> { try { hub.install(value,true); open(""); toast(Language.text(R.string.module_added)); } catch(Exception e) { toast(e.getMessage()); } },
             Language.text(R.string.show_json),() -> { try { new AlertDialog.Builder(activity).setTitle(value.optString("title")).setView(modulePreview(value))
                 .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.back),(d,w) -> { try { confirmModule(value); } catch(Exception e) { toast(e.getMessage()); } }).show(); } catch(Exception e) { toast(e.getMessage()); } });
@@ -278,9 +279,9 @@ final class ModulesPage extends LinearLayout {
         TextWatcher watcher=new TextWatcher() { public void beforeTextChanged(CharSequence s,int a,int c,int n) {} public void onTextChanged(CharSequence s,int a,int b,int c) { schedule.run(); } public void afterTextChanged(Editable e) {} };
         name.addTextChangedListener(watcher); text.addTextChangedListener(watcher);
         LinearLayout actions=Ui.row(activity); actions.addView(state,new LayoutParams(0,-2,1));
-        actions.addView(new IconView(activity,IconView.CHAT,Language.text(R.string.send_note_to_chat),v -> { save.run(); toChat.accept(text.getText().toString()); }),Ui.size(activity,44,44));
+        actions.addView(new IconView(activity,IconView.CHAT,Language.text(R.string.send_note_to_chat),v -> { save.run(); toChat.accept(text.getText().toString()); }),Ui.size(activity,48,48));
         actions.addView(new IconView(activity,IconView.TRASH,Language.text(R.string.delete_note),v -> new AlertDialog.Builder(activity).setTitle(Language.text(R.string.delete_note_2))
-            .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.delete_2),(d,w) -> { main.removeCallbacks(save); changed[0]=false; if(id[0]>0) hub.deleteNote(id[0]); open("notes"); }).show()),Ui.size(activity,44,44));
+            .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.delete_2),(d,w) -> { main.removeCallbacks(save); changed[0]=false; if(id[0]>0) hub.deleteNote(id[0]); open("notes"); }).show()),Ui.size(activity,48,48));
         body.addView(actions); leave=() -> { main.removeCallbacks(save); save.run(); };
     }
     private void mascot() {
@@ -336,7 +337,7 @@ final class ModulesPage extends LinearLayout {
         if(!module.optString("description").isEmpty()) status(body,module.optString("description"));
         JSONArray missing=module.optJSONArray("missing"); boolean waiting=missing!=null && missing.length()>0;
         if(waiting) {
-            LinearLayout box=Ui.column(activity); box.setBackground(Ui.shape(activity,0x24efc48c,20,0)); Ui.pad(box,16,14,16,14);
+            LinearLayout box=Ui.column(activity); box.setBackground(Ui.shape(activity,0x24f7d07a,20,0)); Ui.pad(box,16,14,16,14);
             box.addView(Ui.bold(activity,Language.text(R.string.needs_approval),15,Ui.WARN)); Ui.gap(box,10);
             market.permissionRows(box,missing,module.optJSONArray("packages"));
             box.addView(Ui.button(activity,Language.text(R.string.allow),true,v -> { try { hub.grant(id); show(id); } catch(Exception e) { toast(e.getMessage()); } }),Ui.size(activity,-1,46));
