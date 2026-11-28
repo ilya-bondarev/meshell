@@ -743,4 +743,17 @@
     <string name="th_profile">Profile</string>
     <string name="th_copy">Copy profile</string>
     <string name="th_linen">Linen</string>
+    <string name="account_busy">Finish the current task before changing accounts.</string>
+    <string name="accounts">ChatGPT accounts</string>
+    <string name="account_add">Add an account</string>
+    <string name="release_check">MeShell updates · GitHub</string>
+    <string name="release_checking">Checking GitHub releases…</string>
+    <string name="release_downloading">Downloading MeShell…</string>
+    <string name="release_download">Download APK</string>
+    <string name="release_current">No newer MeShell release on GitHub.</string>
+    <string name="release_invalid">Release data or APK verification failed. No update saved.</string>
+    <string name="release_signer">This release is signed with a different key and cannot update this installation.</string>
+    <string name="release_saved">Verified APK saved</string>
+    <string name="release_downloads">Open downloads</string>
+    <string name="account_switching">Switching account…</string>
 </resources>

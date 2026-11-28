@@ -17,7 +17,7 @@ final class AuthPage extends ScrollView {
     private final ChatEngine chat;
     private final FoxView fox;
     private final TextView account,code,detail,error;
-    private final Button primary,browser,copy,continueButton;
+    private final Button primary,browser,copy,continueButton,chooser;
     private int styled=-1;
     AuthPage(Context context,ChatEngine engine,Runnable openChat,Runnable back) {
         super(context); chat=engine; setFillViewport(true); setVerticalScrollBarEnabled(false);
@@ -36,11 +36,17 @@ final class AuthPage extends ScrollView {
         body.addView(status); Ui.gap(body,16);
         continueButton=Ui.button(context,Language.text(R.string.open_chat_2),true,v -> openChat.run());
         body.addView(continueButton,Ui.size(context,-1,52)); Ui.gap(body,10);
+        chooser=Ui.button(context,Language.text(R.string.accounts),false,v -> {
+            ChoiceSheet sheet=new ChoiceSheet(context,Language.text(R.string.accounts));
+            for(AccountStore.Entry entry:chat.accounts) sheet.row(IconView.PERSON,entry.label,entry.active,() -> { if(!entry.active) chat.selectAccount(entry.key); });
+            sheet.row(IconView.COMPOSE,Language.text(R.string.account_add),false,chat::login); sheet.show();
+        }); body.addView(chooser,Ui.size(context,-1,52)); Ui.gap(body,10);
         primary=Ui.button(context,Language.text(R.string.get_sign_in_code),true,v -> {
+            if(chat.loggingIn) { chat.cancel(); return; }
             if(chat.authenticated) new ThemeDialog(context).setTitle(Language.text(R.string.sign_out_of_chatgpt))
                 .setMessage(Language.text(R.string.chats_stay_on_this_phone)).setNegativeButton(Language.text(R.string.cancel),null)
                 .setPositiveButton(Language.text(R.string.sign_out),(d,w) -> chat.logout()).show();
-            else if(chat.loggingIn) chat.cancel(); else chat.login();
+            else chat.login();
         }); body.addView(primary,Ui.size(context,-1,52)); Ui.gap(body,10);
         browser=Ui.button(context,Language.text(R.string.open_openai),true,v -> {
             if(!chat.loginCode.isEmpty()) {
@@ -60,14 +66,15 @@ final class AuthPage extends ScrollView {
         fox.mood(chat.authenticated?FoxView.IDLE:chat.loggingIn?FoxView.THINKING:FoxView.SLEEPING);
         account.setText(chat.authenticated?chat.authLabel:chat.loggingIn?Language.text(R.string.waiting_for_sign_in):Language.text(R.string.account_not_connected));
         code.setVisibility(hasCode?VISIBLE:GONE); code.setText(chat.loginCode);
-        detail.setText(chat.authenticated?Language.text(R.string.connected):hasCode?
+        detail.setText(!chat.loggingIn && chat.authenticated?Language.text(R.string.connected):hasCode?
             Language.text(R.string.enter_the_code_on_openai_then_return_here):
-            chat.loggingIn?Language.text(R.string.requesting_sign_in_code):"");
-        primary.setText(chat.authenticated?Language.text(R.string.sign_out):chat.loggingIn?Language.text(R.string.cancel_sign_in):Language.text(R.string.get_sign_in_code));
-        int look=chat.authenticated?1:0;
+            chat.switching?Language.text(R.string.account_switching):chat.loggingIn?Language.text(R.string.requesting_sign_in_code):"");
+        primary.setText(chat.loggingIn?Language.text(R.string.cancel_sign_in):chat.authenticated?Language.text(R.string.sign_out):Language.text(R.string.get_sign_in_code));
+        primary.setEnabled(chat.ready && !chat.switching && !chat.busy); chooser.setVisibility(!chat.accounts.isEmpty()?VISIBLE:GONE); chooser.setEnabled(chat.ready && !chat.loggingIn && !chat.busy);
+        int look=!chat.loggingIn && chat.authenticated?1:0;
         if(look!=styled) { styled=look; primary.setTextColor(look==1?Ui.DANGER:Ui.BG); Ui.pressable(primary,look==1?Ui.PANEL2:Ui.ACCENT,16,look==1?Ui.BORDER:0); }
         browser.setVisibility(hasCode?VISIBLE:GONE); copy.setVisibility(hasCode?VISIBLE:GONE);
-        continueButton.setVisibility(chat.authenticated?VISIBLE:GONE);
+        continueButton.setVisibility(!chat.loggingIn && chat.authenticated?VISIBLE:GONE);
         error.setText(chat.error); error.setVisibility(chat.error.isEmpty()?GONE:VISIBLE);
     }
 }

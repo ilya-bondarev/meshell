@@ -52,3 +52,9 @@ Context records expose message IDs and action indices; current response ID is su
 `CompactTests` gates budget boundaries, exact canonical-window retention, projections, partial checkpoints/resume, model switches, pairing, Unicode, read-only evidence and deterministic payload fixtures. `CompactTransportTests` intercepts every HTTPS URL and gates request schema, usage, 401/429/unsupported handling, deadlines and the actual `ChatEngine` history/live/failure/evidence flows. `FeatureTests` runs both through `ManagementTests` and the normal phone/device test scripts. No real account, command replay or paid model request is used by those tests.
 
 `RepositoryCheck` additionally rejects Android/HTTP dependencies in the compaction policy, context rules in presentation, and copies of the local checkpoint schema outside `ContextBudget`. These are targeted gates, not a proof of model accuracy. See [validation and upstream references](COMPACTION_VALIDATION.md) for measured fixtures and unverified outcomes.
+
+## Accounts and long tasks
+
+A step number is progress, not an execution limit. A response without tool calls completes the task; cancellation, transport/quota errors and context exhaustion still apply. The offline transport suite runs 105 consecutive tool rounds in a single answer.
+
+Account changes are explicit and require an idle task registry. Login cancellation leaves the existing session intact. Quota reads, reset consumption, model refresh and activation share a serial executor; reset confirmation also carries the account generation. Refresh updates only the current credential it read. Native checkpoints are scoped by model and account slot; the migrated slot retains the legacy key. Chat messages and local tools remain shared across accounts. No automatic account rotation.

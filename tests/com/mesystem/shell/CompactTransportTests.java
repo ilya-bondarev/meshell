@@ -66,7 +66,16 @@ final class CompactTransportTests {
         try {
             store.save(new JSONObject().put("access_token","offline-access-fixture").put("refresh_token","offline-refresh-fixture")
                 .put("account_id","offline-account-fixture").put("expires",System.currentTimeMillis()/1000+3600));
-            OpenAiClient client=new OpenAiClient(store); int[] usage={0}; StringBuilder text=new StringBuilder();
+            AccountStore accounts=new AccountStore(store); String old=accounts.entries().get(0).key;
+            JSONObject legacy=accounts.load(); check(legacy.getString("access_token").equals("offline-access-fixture"),"single-account migration preserves access");
+            JSONObject other=new JSONObject(legacy.toString()).put("email","second@example.invalid").put("access_token","other-fixture"); accounts.add(other);
+            check(accounts.entries().size()==2 && accounts.load().getString("access_token").equals("other-fixture"),"two logins in a shared workspace have independent slots");
+            boolean stale=false; try { accounts.refresh(legacy,legacy); } catch(IllegalStateException expected) { stale=true; }
+            check(stale && accounts.load().getString("access_token").equals("other-fixture"),"late refresh cannot replace another login");
+            accounts.add(other); check(accounts.entries().size()==2,"same account reconnect does not duplicate");
+            accounts.removeActive(); check(accounts.load()==null && accounts.entries().size()==1,"removal does not automatically rotate credentials");
+            accounts.select(old); check(new AccountStore(store).load().getString("access_token").equals(legacy.getString("access_token")),"explicit account selection persists");
+            OpenAiClient client=new OpenAiClient(accounts); int[] usage={0}; StringBuilder text=new StringBuilder();
             OpenAiClient.Output sink=new OpenAiClient.Output() {
                 public void delta(String value) { text.append(value); }
                 public void completed(String model,int tokens) { usage[0]+=tokens; }
@@ -86,7 +95,7 @@ final class CompactTransportTests {
             replies.add(new Reply("/oauth/token",200,"{\"access_token\":\"offline-renewed-fixture\",\"expires_in\":3600}"));
             replies.add(new Reply("/backend-api/codex/responses/compact",200,response));
             client.compact("model-test",new JSONArray(),"rules",new OpenAiClient.Cancel(),sink);
-            check(requests.size()==before+3 && store.load().getString("access_token").equals("offline-renewed-fixture"),"401 refreshes credentials exactly once");
+            check(requests.size()==before+3 && accounts.load().getString("access_token").equals("offline-renewed-fixture"),"401 refreshes credentials exactly once");
             check(requests.get(requests.size()-1).getRequestProperty("Authorization").equals("Bearer offline-renewed-fixture"),"retry uses refreshed credential");
             before=requests.size(); replies.add(new Reply("/backend-api/codex/responses/compact",429,"{\"error\":{\"code\":\"rate_limit_exceeded\",\"message\":\"quota\"}}"));
             boolean quota=false; try { client.compact("model-test",new JSONArray(),"rules",new OpenAiClient.Cancel(),sink); }
@@ -192,7 +201,18 @@ final class CompactTransportTests {
             replies.add(new Reply("/backend-api/codex/responses",200,"data: "+growingStep+"\n\n"));
             respond(engine,growing,new AgentConfig("offline","model-test","high",64000,true,""));
             check(growing.state.equals("error") && requests.size()==before+2 && !new JSONArray(growing.actions).getJSONObject(0).optString("output").isEmpty(),"context growth after failed compaction stops without trimming or replay and keeps the completed tool result");
-            check(replies.isEmpty(),"all protocol fixtures consumed without any live HTTPS request");
+long marathonThread=db.create(); ChatStore.Message marathon=db.addTurn(marathonThread,"Count offline steps","[]").get(1);
+JSONObject args=new JSONObject().put("message_id",marathon.id).put("action_index",0).put("char_count",1);
+for(int i=0;i<105;i++) {
+    JSONObject call=new JSONObject().put("type","function_call").put("name","read_tool_result").put("arguments",args.toString()).put("call_id","step-"+i);
+    JSONObject event=new JSONObject().put("type","response.completed").put("response",new JSONObject().put("output",new JSONArray().put(call)));
+    replies.add(new Reply("/backend-api/codex/responses",200,"data: "+event+"\n\n"));
+}
+before=requests.size(); replies.add(new Reply("/backend-api/codex/responses",200,sse));
+respond(engine,marathon,new AgentConfig("offline","model-test","low",128000,true,""));
+JSONArray journal=new JSONArray(marathon.actions);
+check(marathon.state.equals("complete") && requests.size()==before+106 && journal.length()==105 && journal.getJSONObject(104).getString("state").equals("done"),"105 consecutive tool rounds complete without a step limit");
+check(replies.isEmpty(),"all protocol fixtures consumed without any live HTTPS request");
         } finally {
             store.clear(); KeyStore keys=KeyStore.getInstance("AndroidKeyStore"); keys.load(null); if(keys.containsAlias(alias)) keys.deleteEntry(alias);
         }

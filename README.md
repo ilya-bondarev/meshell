@@ -7,6 +7,8 @@ Android terminal and ChatGPT agent workspace. Native Java UI, SQLite chat histor
 - Android 10+ (API 29), ARM64.
 - English and Russian: **Settings → Language**.
 - The Codex CLI, git, curl and ssh install themselves on first start; see [Packages](#packages).
+- **Settings → ChatGPT account → ChatGPT accounts** adds and switches encrypted logins. Local chat history is shared, not copied per account. A running task must finish before switching.
+- **Settings → MeShell updates · GitHub** checks the official latest stable release. Downloads are opt-in: the size, SHA-256 from `SHA256SUMS`, package name, version and signing identity must match before the APK appears in `Download/MeShell`. The check never installs software or replaces a local build.
 - Chat uses your own ChatGPT/Codex sign-in. **Settings → Update Codex** fetches the latest `@openai/codex` release number so the model catalogue matches current Codex clients; it never goes below the built-in version.
 - Shell commands run as Android's ADB-shell user (uid 2000), not root. The app alone cannot start that privileged process.
 

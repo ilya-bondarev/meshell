@@ -16,8 +16,13 @@ import org.json.JSONObject;
 final class ChatEngine {
     interface Listener { void changed(); }
     private final ChatStore db;
-    private final SecretStore secrets;
-    private final OpenAiClient client;
+    private final AccountStore secrets;
+    volatile List<AccountStore.Entry> accounts=java.util.Collections.emptyList();
+    volatile long accountGeneration;
+    private volatile String accountKey="";
+    private String checkpointKey(String model) { return accountKey.isEmpty() || accountKey.equals(AccountStore.LEGACY_SLOT)?model:accountKey+"/"+model; }
+    volatile boolean switching;
+    private volatile OpenAiClient client;
     final AgentTools tools;
     private final SharedPreferences prefs;
     private final ExecutorService worker=Executors.newCachedThreadPool();
@@ -85,7 +90,6 @@ final class ChatEngine {
     volatile String taskState=Language.text(R.string.ready);
     volatile boolean limitsLoading;
     private final Context app;
-    private final ExecutorService quotaWorker=Executors.newSingleThreadExecutor();
     private final AtomicBoolean quotaPending=new AtomicBoolean();
     volatile boolean agentEnabled;
     volatile JSONObject limits=new JSONObject(),resetCredits=new JSONObject();
@@ -117,7 +121,7 @@ final class ChatEngine {
 
     ChatEngine(Context context) {
         app=context.getApplicationContext(); Attachments.init(app);
-        db=new ChatStore(context); secrets=new SecretStore(context); client=new OpenAiClient(secrets); tools=new AgentTools(context);
+        db=new ChatStore(context); secrets=new AccountStore(new SecretStore(context)); client=new OpenAiClient(secrets); tools=new AgentTools(context);
         prefs=context.getSharedPreferences("chat-ui",Context.MODE_PRIVATE); client.clientVersion(prefs.getString("codex-client-version",""));
         model=prefs.getString("model",OpenAiClient.DEFAULT_MODEL); effort=prefs.getString("effort","medium");
         contextTokens=prefs.getInt("context-tokens",64000); agentEnabled=prefs.getBoolean("agent-enabled",true);
@@ -125,10 +129,10 @@ final class ChatEngine {
         taskThread=prefs.getLong("task-thread",0); taskTitle=prefs.getString("task-title",""); taskAgent=prefs.getString("task-agent","");
         taskState=prefs.getBoolean("task-active",false)?Language.text(R.string.interrupted_process_stopped_check_the_result_before_continui):prefs.getString("task-state",Language.text(R.string.ready));
         prefs.edit().remove("max-steps").putBoolean("task-active",false).putString("task-state",taskState).apply();
-        try { client.catalog=new JSONArray(prefs.getString("model-catalog","[]")); } catch(Exception ignored) { }
         worker.execute(() -> {
             try {
                 db.migrateUi(prefs,defaults); db.recover(); JSONObject auth=secrets.load(); updateAccount(auth);
+                if(auth!=null && accountKey.equals(prefs.getString("catalog-owner",AccountStore.LEGACY_SLOT))) try { client.catalog=new JSONArray(prefs.getString("model-catalog","[]")); } catch(Exception ignored) { }
                 if(!prefs.getBoolean("agent-profiles-initialized",false)) {
                     if(db.profiles(defaults).isEmpty()) {
                         db.profile("primary",defaults);
@@ -149,9 +153,11 @@ final class ChatEngine {
             } catch(Exception e) { error=message(e); ready=true; changed(); }
         });
     }
-    private void updateAccount(JSONObject auth) {
+    private void updateAccount(JSONObject auth) throws Exception {
+        accounts=secrets.entries();
         authenticated=auth!=null;
-        authLabel=auth==null?Language.text(R.string.not_connected):"ChatGPT · "+auth.optString("plan",Language.text(R.string.subscription));
+        authLabel=Language.text(R.string.not_connected); accountKey="";
+        for(AccountStore.Entry entry:accounts) if(entry.active) { authLabel=entry.label; accountKey=entry.key; }
     }
     void observe(Listener value) { listener=value; changed(); }
     private void changed() {
@@ -233,9 +239,9 @@ final class ChatEngine {
             secondary==null?Double.NaN:secondary.optDouble("used_percent",Double.NaN));
     }
     void refreshLimits() {
-        if(!authenticated || !quotaPending.compareAndSet(false,true)) return;
+        if(loggingIn || !authenticated || !quotaPending.compareAndSet(false,true)) return;
         limitsLoading=true; changed();
-        quotaWorker.execute(() -> { try { readLimits(); } finally { limitsLoading=false; quotaPending.set(false); changed(); } });
+        metadata.execute(() -> { try { readLimits(); } finally { limitsLoading=false; quotaPending.set(false); changed(); } });
     }
     private void readLimits() {
         if(!authenticated) return;
@@ -251,8 +257,9 @@ final class ChatEngine {
     }
     int availableResets() { return resetCredits.optInt("available_count",resetCredits.optInt("availableCount",0)); }
     boolean canResetLimits() { return authenticated && availableResets()>0; }
-    void redeemCredit(String creditId) {
+    void redeemCredit(String creditId,long expected) {
         metadata.execute(() -> {
+            if(expected!=accountGeneration || loggingIn || !authenticated) return;
             try {
                 JSONObject request=new JSONObject().put("redeem_request_id",java.util.UUID.randomUUID().toString());
                 if(creditId!=null && !creditId.isEmpty()) request.put("credit_id",creditId);
@@ -361,17 +368,45 @@ final class ChatEngine {
     int scrollPosition(long id) { return prefs.getInt("scroll-"+id,0); }
     boolean follows(long id) { return prefs.getBoolean("follow-"+id,true); }
     List<ChatStore.Message> versions(long message,long thread) { return db.versions(message,thread); }
+    private synchronized boolean beginAccountChange(boolean device) {
+        if(busy || selfOperation || !ready || loggingIn) { error=Language.text(R.string.account_busy); changed(); return false; }
+        switching=!device; loggingIn=true; error=""; loginCode=""; changed(); return true;
+    }
+    // All quota/model operations and credential selection run on the same serial queue.
+    // Tasks cannot start while this transition is pending, nor can selection interrupt a task.
+    private void accountChanged() throws Exception {
+        OpenAiClient next=new OpenAiClient(secrets); next.clientVersion(client.clientVersion());
+        synchronized(this) { client=next; models.clear(); } modelRefreshFailures=0;
+        prefs.edit().remove("model-catalog").remove("model-catalog-error").remove("model-catalog-updated").apply();
+        limits=new JSONObject(); resetCredits=new JSONObject(); limitsUpdated=0; limitsError="";
+        updateAccount(secrets.load()); accountGeneration++;
+    }
+    private void finishAccountChange(boolean success) {
+        synchronized(this) { loggingIn=false; switching=false; job=null; loginCode=""; changed(); }
+        if(success && authenticated) { refreshLimits(); metadata.execute(() -> { if(authenticated && !loggingIn) refreshModels(new OpenAiClient.Cancel()); }); }
+    }
     synchronized void login() {
-        if(busy || loggingIn) return;
-        loggingIn=true; error=""; loginCode=""; OpenAiClient.Cancel token=new OpenAiClient.Cancel(); job=token; changed();
+        if(!beginAccountChange(true)) return;
+        OpenAiClient.Cancel token=new OpenAiClient.Cancel(); job=token;
         worker.execute(() -> {
             try {
-                OpenAiClient.DeviceCode code=OpenAiClient.deviceCode(token); token.check();
-                loginCode=code.code; changed();
-                JSONObject auth=client.poll(code,token); updateAccount(auth); loginCode="";
-                loggingIn=false; changed(); refreshLimits(); metadata.execute(() -> refreshModels(new OpenAiClient.Cancel()));
-            } catch(Exception e) { if(!token.stopped) error=message(e); }
-            finally { loggingIn=false; loginCode=""; if(job==token) job=null; changed(); }
+                OpenAiClient.DeviceCode code=OpenAiClient.deviceCode(token); token.check(); loginCode=code.code; changed();
+                JSONObject auth=client.poll(code,token);
+                metadata.execute(() -> {
+                    boolean ok=false;
+                    try { token.check(); secrets.add(auth); accountChanged(); ok=true; }
+                    catch(Exception e) { if(!token.stopped) error=message(e); }
+                    finally { finishAccountChange(ok); }
+                });
+            } catch(Exception e) { if(!token.stopped) error=message(e); finishAccountChange(false); }
+        });
+    }
+    void selectAccount(String key) {
+        if(!beginAccountChange(false)) return;
+        metadata.execute(() -> {
+            boolean ok=false;
+            try { if(key==null) secrets.removeActive(); else secrets.select(key); accountChanged(); ok=true; }
+            catch(Exception e) { error=message(e); } finally { finishAccountChange(ok); }
         });
     }
     void cancel() {
@@ -416,10 +451,7 @@ final class ChatEngine {
             current.put(item); db.draft(id,null,current.toString(),null); managementChanged(); return true;
         } catch(Exception e) { Attachments.remove(item); return false; }
     }
-    void logout() {
-        if(busy) { error=Language.text(R.string.stop_all_tasks_before_signing_out); changed(); return; }
-        cancel(); worker.execute(() -> { secrets.clear(); updateAccount(null); limits=new JSONObject(); resetCredits=new JSONObject(); limitsUpdated=0; limitsError=""; error=""; changed(); });
-    }
+    void logout() { selectAccount(null); }
     private int modelRefreshFailures;
     void reloadModels(java.util.function.Consumer<String> callback) {
         metadata.execute(() -> {
@@ -446,7 +478,7 @@ final class ChatEngine {
     }
     private void refreshModels(OpenAiClient.Cancel token) {
         try { List<String> found=client.models(token); synchronized(this) { models.clear(); models.addAll(found); }
-            prefs.edit().putString("model-catalog",client.catalog.toString())
+            prefs.edit().putString("catalog-owner",accountKey).putString("model-catalog",client.catalog.toString())
                 .putLong("model-catalog-updated",System.currentTimeMillis()).putString("model-catalog-error","").apply();
             if(!prefs.getBoolean("sol-migration-complete",false) && found.contains(OpenAiClient.REQUESTED_MODEL) && !busy) {
                 List<String> levels=effortsFor(OpenAiClient.REQUESTED_MODEL);
@@ -458,8 +490,9 @@ final class ChatEngine {
         catch(Exception e) {
             prefs.edit().putString("model-catalog-error",message(e)).apply();
             android.util.Log.i("MeShell","Model catalogue unavailable: "+message(e));
+            final long generation=accountGeneration;
             if(++modelRefreshFailures<=3) main.postDelayed(() -> {
-                if(authenticated) metadata.execute(() -> refreshModels(new OpenAiClient.Cancel()));
+                metadata.execute(() -> { if(authenticated && !loggingIn && generation==accountGeneration) refreshModels(new OpenAiClient.Cancel()); });
             },15000L*modelRefreshFailures);
         }
     }
@@ -507,12 +540,12 @@ final class ChatEngine {
         try { return new JSONObject(prefs.getString("compact-"+thread,"{}")); } catch(Exception e) { return new JSONObject(); }
     }
     String compactStatus(long thread) {
-        JSONObject state=compactState(thread); return !CompactContext.hasState(state)?Language.text(R.string.context_not_compacted):Language.text(R.string.summary_through_message)+state.optLong("through")+" · ~"+state.optInt("tokens")+Language.text(R.string.tokens);
+        JSONObject state=compactState(thread); return !CompactContext.hasState(state) || !CompactContext.compatible(state,checkpointKey(model))?Language.text(R.string.context_not_compacted):Language.text(R.string.summary_through_message)+state.optLong("through")+" · ~"+state.optInt("tokens")+Language.text(R.string.tokens);
     }
     void resetCompact(long thread) { if(running(thread)) return; prefs.edit().remove("compact-"+thread).apply(); managementChanged(); }
     synchronized void compact(long thread,java.util.function.Consumer<String> callback) {
         if(selfOperation || running(thread) || loggingIn || !ready || !canSend() || thread!=currentThread) { callback.accept(Language.text(R.string.wait_for_the_task_to_finish_and_check_your_chatgpt_connectio)); return; }
-        if(CompactContext.cutoff(db.messages(thread))<=CompactContext.after(compactState(thread),config.model)) { callback.accept(Language.text(R.string.no_old_turns_to_compact_the_latest_two_turns_are_kept)); return; }
+        if(CompactContext.cutoff(db.messages(thread))<=CompactContext.after(compactState(thread),checkpointKey(config.model))) { callback.accept(Language.text(R.string.no_old_turns_to_compact_the_latest_two_turns_are_kept)); return; }
         final AgentConfig selected=config; final OpenAiClient.Cancel token=new OpenAiClient.Cancel();
         final ChatStore.Message marker=new ChatStore.Message(-1,thread,"assistant","","streaming","");
         if(!beginTask(marker,selected,token)) { callback.accept(marker.error); return; }
@@ -556,14 +589,14 @@ final class ChatEngine {
     private boolean performCompact(long thread,AgentConfig selected,OpenAiClient.Cancel token) throws Exception {
         List<ChatStore.Message> history=db.messages(thread); long through=CompactContext.cutoff(history);
         JSONObject previous=compactState(thread);
-        if(through<=CompactContext.after(previous,selected.model)) return false;
+        if(through<=CompactContext.after(previous,checkpointKey(selected.model))) return false;
         int budget=Math.min(selected.context,modelInfo(selected.model).optInt("context_window",262144));
-        CompactContext.run(history,previous,through,budget,selected.model,compactBackend(thread,selected,token));
+        CompactContext.run(history,previous,through,budget,checkpointKey(selected.model),compactBackend(thread,selected,token));
         return true;
     }
     private JSONArray compactHistory(long thread,long exclude,int budget,String model) throws Exception {
         JSONObject state=compactState(thread);
-        if(!CompactContext.compatible(state,model) || !CompactContext.hasState(state)) return ContextBudget.history(db.messages(thread),exclude,budget);
+        if(!CompactContext.compatible(state,checkpointKey(model)) || !CompactContext.hasState(state)) return ContextBudget.history(db.messages(thread),exclude,budget);
         JSONArray input=CompactContext.window(state); int cost=ContextBudget.estimate(input);
         if(cost>=budget) throw new IOException("Compacted context exceeds the available budget. Increase context or reset the summary.");
         ContextBudget.append(input,ContextBudget.history(CompactContext.tail(db.messages(thread),state.optLong("through")),exclude,budget-cost));
@@ -586,20 +619,20 @@ final class ChatEngine {
             boolean compactFailed=false;
             while(true) {
                 token.check(); task.step++; task.phase=Language.text(R.string.responding_step)+task.step; changed();
-                JSONArray active=ContextBudget.projectWire(wire,selected.model,activeBudget);
+                JSONArray active=ContextBudget.projectWire(wire,checkpointKey(selected.model),activeBudget);
                 JSONArray whole=compactHistory(answer.thread,answer.id,Integer.MAX_VALUE/2,selected.model);
                 if(autoCompact(answer.thread) && !compactFailed && budget>=CompactContext.MIN_BUDGET &&
                     CompactContext.needsCompaction(ContextBudget.estimate(whole)+ContextBudget.estimate(active),budget-overhead)) {
                     try {
-                        if(CompactContext.cutoff(db.messages(answer.thread))>CompactContext.after(compactState(answer.thread),selected.model)) {
+                        if(CompactContext.cutoff(db.messages(answer.thread))>CompactContext.after(compactState(answer.thread),checkpointKey(selected.model))) {
                             performCompact(answer.thread,selected,token);
                             whole=compactHistory(answer.thread,answer.id,Integer.MAX_VALUE/2,selected.model);
                         }
                         if(CompactContext.needsCompaction(ContextBudget.estimate(whole)+ContextBudget.estimate(active),budget-overhead) &&
                             CompactContext.needsLive(ContextBudget.estimate(active),budget-overhead)) {
                             JSONArray replacement=CompactContext.live(active,budget,selected.model,compactBackend(answer.thread,selected,token));
-                            token.check(); wire.put(ContextBudget.checkpoint(replacement,selected.model));
-                            answer.wire=wire.toString(); db.save(answer); active=ContextBudget.projectWire(wire,selected.model,activeBudget);
+                            token.check(); wire.put(ContextBudget.checkpoint(replacement,checkpointKey(selected.model)));
+                            answer.wire=wire.toString(); db.save(answer); active=ContextBudget.projectWire(wire,checkpointKey(selected.model),activeBudget);
                         }
                         task.phase=Language.text(R.string.responding_step)+task.step; changed();
                     } catch(Exception failure) {

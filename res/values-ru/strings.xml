@@ -743,4 +743,17 @@
     <string name="th_profile">Профиль</string>
     <string name="th_copy">Копия профиля</string>
     <string name="th_linen">Лён</string>
+    <string name="account_busy">Чтобы сменить аккаунт, завершите текущую задачу.</string>
+    <string name="accounts">Аккаунты ChatGPT</string>
+    <string name="account_add">Добавить аккаунт</string>
+    <string name="release_check">Обновления MeShell · GitHub</string>
+    <string name="release_checking">Проверка релизов GitHub…</string>
+    <string name="release_downloading">Загрузка MeShell…</string>
+    <string name="release_download">Скачать APK</string>
+    <string name="release_current">На GitHub нет релиза новее установленной версии.</string>
+    <string name="release_invalid">Не удалось проверить данные релиза или APK. Обновление не сохранено.</string>
+    <string name="release_signer">У релиза другая подпись. Он не подходит для обновления этой сборки.</string>
+    <string name="release_saved">Проверенный APK сохранён</string>
+    <string name="release_downloads">Открыть загрузки</string>
+    <string name="account_switching">Смена аккаунта…</string>
 </resources>

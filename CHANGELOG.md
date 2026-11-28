@@ -1,5 +1,11 @@
 # Changes
 
+## 0.14.0
+
+- Keep multiple ChatGPT logins in a sealed account book; select the active account explicitly without replacing other sessions.
+- Download verified, compatible APK updates from the official GitHub release to Downloads/MeShell. Installation is a separate user action.
+- Reuse the chat list and recycle visible rows instead of rebuilding fifty cards on each visit. Exercise a full 105-step tool chain in the offline transport suite.
+
 ## 0.13.0
 
 - Add a local theme studio with separate named themes, live preview, wallpapers, mascots, surface opacity, corners, colors and motion.

@@ -43,6 +43,8 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
                 Language.select(context,index==0?"en":"ru"); chat.refreshLanguage(); ((android.app.Activity)context).recreate();
             }).show());
         IconView.decorate(language,IconView.LANGUAGE,IconView.CHEVRON,18,Ui.MUTED); language.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL); body.addView(language,Ui.size(context,-1,50)); Ui.gap(body,20);
+        Button release=Ui.button(context,Language.text(R.string.release_check),false,v -> ReleaseDialog.check((android.app.Activity)context));
+        IconView.decorate(release,IconView.REFRESH,IconView.CHEVRON,18,Ui.ACCENT); body.addView(release,Ui.size(context,-1,50)); Ui.gap(body,16);
         body.addView(Ui.section(context,Language.text(R.string.account)));
         LinearLayout accountRow=Ui.row(context); Ui.pad(accountRow,14,12,8,12); Ui.pressable(accountRow,Ui.PANEL,20,Ui.BORDER);
         accountRow.addView(Ui.badge(context,IconView.PERSON,Ui.ACCENT,20),Ui.size(context,40,40));
@@ -163,7 +165,7 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
         return text.toString();
     }
     private void redeem() {
-        JSONArray entries=chat.resetCredits.optJSONArray("credits");
+        long generation=chat.accountGeneration; JSONArray entries=chat.resetCredits.optJSONArray("credits");
         if(entries==null) entries=chat.resetCredits.optJSONArray("items");
         final JSONArray list=entries;
         if(list!=null && list.length()>0) {
@@ -174,14 +176,14 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
                 labels[i]=Language.text(R.string.reset_2)+(i+1)+(expiry.isEmpty()?"":Language.text(R.string.until)+expiry);
             }
             new ThemeDialog(getContext()).setTitle(Language.text(R.string.available_resets)).setItems(labels,(d,index) -> {
-                JSONObject entry=list.optJSONObject(index); confirmReset(entry==null?null:entry.optString("credit_id",entry.optString("id")));
+                JSONObject entry=list.optJSONObject(index); confirmReset(generation,entry==null?null:entry.optString("credit_id",entry.optString("id")));
             }).show();
-        } else confirmReset(null);
+        } else confirmReset(generation,null);
     }
-    private void confirmReset(String id) {
+    private void confirmReset(long generation,String id) {
         new ThemeDialog(getContext()).setTitle(Language.text(R.string.use_one_reset))
             .setMessage(Language.text(R.string.one_quota_reset_will_be_used))
-            .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.use),(d,w) -> chat.redeemCredit(id)).show();
+            .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.use),(d,w) -> chat.redeemCredit(id,generation)).show();
     }
     void imported(String name,String value) { editSecret(name,null,value); }
     private void editSecret(String existing,String existingKind,String imported) {

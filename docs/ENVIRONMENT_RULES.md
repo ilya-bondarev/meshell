@@ -8,3 +8,5 @@
 - `build.sh` owns APK construction and signing. `device/build_phone.sh` delegates to it. The current-source test suite runs before publishing a signed APK; an older classes jar is not test evidence.
 
 After an unknown installation outcome, check `$HOME/update-result.txt` and installed state before taking action. Do not automatically resume or repeat installation. Recovery after power loss or process kill is not guaranteed.
+
+GitHub release discovery and downloading never trigger installation. `AppRelease` accepts only a newer stable release of the official repo, checks the APK against that release's SHA256SUMS, actual package name, signing certificates, version name and increasing version code. Download to private staging, publish a completed APK through MediaStore only after verification, and clean up failed or cancelled copies. This path does not replace phone build artifacts or need the shell broker.

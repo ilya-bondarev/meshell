@@ -77,7 +77,7 @@ final class ManagementTests {
     private static void select(ChatEngine engine,long id) throws Exception { engine.selectThread(id); pumpUntil(() -> engine.ready); }
     private static void closeEngine(ChatEngine engine) throws Exception {
         engine.observe(null);
-        for(String executor:new String[]{"worker","storage","browser","metadata","quotaWorker"}) ((ExecutorService)field(engine,executor)).shutdownNow();
+        for(String executor:new String[]{"worker","storage","browser","metadata"}) ((ExecutorService)field(engine,executor)).shutdownNow();
         ((ChatStore)field(engine,"db")).close();
     }
     private static void migration(Context base,File root,int version,AgentConfig config) throws Exception {

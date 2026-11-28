@@ -40,7 +40,15 @@ public final class FeatureTests {
             checks+=ModuleTests.run(LanguageTests.load(base,args[1],"en"));
             Language.initialize(LanguageTests.load(base,args[1],args.length>2?args[2]:"en"));
             checks+=MarkdownTests.run(c);
-            checks+=AppearanceTests.run(c);
+checks+=AppearanceTests.run(c);
+String rootUrl="https://github.com/"+AppRelease.REPO+"/releases/download/v1.10.0/";
+JSONArray assets=new JSONArray(); for(String n:new String[]{"MeShell.apk","SHA256SUMS"}) assets.put(new JSONObject().put("name",n).put("size",4000).put("browser_download_url",rootUrl+n));
+JSONObject release=new JSONObject().put("tag_name","v1.10.0").put("assets",assets);
+check(AppRelease.parse(release,"1.9.0").version.equals("1.10.0") && AppRelease.parse(release,"1.11.0")==null,"only newer stable app releases are offered");
+assets.getJSONObject(0).put("browser_download_url","https://example.invalid/fake.apk");
+boolean wrong=false; try { AppRelease.parse(release,"1.0.0"); } catch(IOException expected) { wrong=true; } check(wrong,"reject foreign release assets");
+String hash=String.join("",Collections.nCopies(64,"a")); check(AppRelease.checksum(hash+"  MeShell.apk\n").equals(hash),"release SHA manifest");
+wrong=false; try { AppRelease.checksum(hash+"  MeShell.apk\n"+hash+"  MeShell.apk"); } catch(IOException expected) { wrong=true; } check(wrong,"reject ambiguous APK checksums");
             check(MarkdownTables.cells("| ``a|b`` | c \\| d |").equals(Arrays.asList("``a|b``","c | d")),"code and escaped pipes");
             Attachments.init(c);
             File text=new File(root,"sample.txt"); try(FileOutputStream out=new FileOutputStream(text)) { out.write("Привет\nКод: x=1".getBytes(StandardCharsets.UTF_8)); }

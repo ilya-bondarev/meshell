@@ -146,7 +146,7 @@ navigation[i].setSelected(selected);
     private void openModule(String id) { show(5); modules.open(id); }
     private void refresh() {
         if(home==null) return;
-        home.refresh(chat,service!=null && service.connected);
+        if(page==0) home.refresh(chat,service!=null && service.connected);
         if(requestedThread>0 && chat.ready) { long id=requestedThread; requestedThread=0; chat.selectThread(id,() -> show(1)); }
         if(page==1) conversation.refresh(); if(page==6) conversations.refresh(); if(page==3) auth.refresh(); if(page==4) settings.refresh();
     }

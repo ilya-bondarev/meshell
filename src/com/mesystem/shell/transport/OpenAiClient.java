@@ -70,9 +70,9 @@ final class OpenAiClient {
         }
     }
     interface Output { void delta(String text); void completed(String model,int tokens); }
-    private final SecretStore store;
+    private final AccountStore store;
     volatile JSONArray catalog=new JSONArray();
-    OpenAiClient(SecretStore store) { this.store=store; }
+    OpenAiClient(AccountStore store) { this.store=store; }
 
     private static HttpsURLConnection open(String url,String method,byte[] body,String contentType,
                                            JSONObject auth,Cancel cancel) throws Exception {
@@ -171,7 +171,7 @@ final class OpenAiClient {
                     "code",grant.getString("authorization_code"),"code_verifier",grant.getString("code_verifier"),
                     "redirect_uri",AUTH+"/deviceauth/callback");
                 JSONObject tokens=json(AUTH+"/oauth/token","POST",body,"application/x-www-form-urlencoded",null,cancel);
-                JSONObject normalized=normalize(tokens,null); cancel.check(); store.save(normalized); return normalized;
+                JSONObject normalized=normalize(tokens,null); cancel.check(); return normalized;
             }
             for(int i=0;i<code.interval*10;i++) { cancel.check(); Thread.sleep(100); }
         }
@@ -212,7 +212,7 @@ final class OpenAiClient {
         if(refresh.isEmpty()) throw new IOException(Language.text(R.string.sign_in_expired_reconnect_chatgpt));
         JSONObject updated=json(AUTH+"/oauth/token","POST",form("grant_type","refresh_token","client_id",CLIENT_ID,
             "refresh_token",refresh),"application/x-www-form-urlencoded",null,cancel);
-        JSONObject normalized=normalize(updated,current); cancel.check(); store.save(normalized); return normalized;
+        JSONObject normalized=normalize(updated,current); cancel.check(); store.refresh(current,normalized); return normalized;
     }
     List<String> models(Cancel cancel) throws Exception {
         JSONObject result;
