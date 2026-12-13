@@ -8,7 +8,7 @@ Only HTTP(S) links receive URL spans. `[label](destination)` displays the format
 
 During streaming, unmatched single backticks and bold asterisks are provisionally closed for display only. Once an unfinished HTTP(S) Markdown destination is recognizable, only its label is displayed, without a URL span, until the closing parenthesis arrives. Final incomplete syntax stays literal. Final rendering uses the unchanged source. These are the app's supported inline forms, not a full CommonMark implementation (reference links, optional link titles and raw HTML are not parsed).
 
-`MarkdownTests` runs in the existing offline Android suite (`tests/run_phone.sh`, also built and executed by Verify). It checks exact text and span ranges for nested links, literal code, punctuation, unsupported destinations and streaming transitions. Programmatic heading/prose/table touch tests intercept URL actions in a test context: no browser, network, installation or screenshot is needed. The shell-process fixture temporarily bypasses smart-selection configuration reads in that process only; it restores the previous value and never changes phone settings.
+`MarkdownTests.run` checks text and span ranges, nested links, literal code, punctuation, unsupported destinations and streaming transitions in `tests/run_phone.sh --full`. Selectable text needs a registered Android context for smart selection. `WorkspaceChecks` runs `MarkdownTests.views` on the main thread of the disposable offline test APK in `tests/run_device.sh`. Heading, prose and table taps intercept URL actions without a browser or network access. Neither suite changes system settings.
 
 ## Mathematics
 

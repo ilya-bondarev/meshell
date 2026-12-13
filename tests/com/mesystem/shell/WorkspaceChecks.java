@@ -88,6 +88,17 @@ final class WorkspaceChecks {
                 names.performClick();
                 if(notices.enabled(TaskNotices.Option.NAMES) || !page.back() || !page.route().isEmpty() || search.length()==0 || !page.back() || search.length()!=0 || page.back()) throw new AssertionError("Settings Back: panel, query, host");
                 page.open("chat"); if(visible(page,R.string.model)==null || !page.back()) throw new AssertionError("Chat preferences isolated in their own panel");
+                // Android 14 reads system settings even while measuring a detached TextView.
+                try {
+                    for(String locale:new String[]{"en","ru"}) {
+                        android.content.res.Configuration config=new android.content.res.Configuration(activity.getResources().getConfiguration());
+                        config.setLocale(java.util.Locale.forLanguageTag(locale));
+                        android.content.Context localized=activity.createConfigurationContext(config);
+                        Language.initialize(localized.getResources());
+                        MarkdownTests.views(localized);
+                        AppearanceTests.workspace(localized);
+                    }
+                } finally { Language.initialize(activity.getResources()); }
                 inspectTools(activity);
             } finally { themes.apply(original); Themes.load(activity); }
             return null;

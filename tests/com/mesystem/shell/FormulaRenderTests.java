@@ -30,6 +30,17 @@ public final class FormulaRenderTests extends Instrumentation {
             throw new AssertionError("Formula result: "+state+" source: "+source+" page: "+js("JSON.stringify({url:location.href,html:document.documentElement.outerHTML.slice(0,4500),math:typeof MathJax})"));
         if(!expectError && Integer.parseInt(js("document.querySelectorAll('mjx-container svg').length"))<1) throw new AssertionError("No actual SVG output: "+source);
     }
+    private int awaitChatHeight() throws Exception {
+        int expected=Ui.dp(activity,Math.max(36,state().getInt("height")));
+        long deadline=android.os.SystemClock.uptimeMillis()+5000;
+        java.util.concurrent.atomic.AtomicInteger actual=new java.util.concurrent.atomic.AtomicInteger();
+        do {
+            runOnMainSync(() -> actual.set(view.getHeight()));
+            if(actual.get()==expected) return expected;
+            Thread.sleep(50);
+        } while(android.os.SystemClock.uptimeMillis()<deadline);
+        throw new AssertionError("Chat formula height: expected "+expected+"px, measured "+actual.get()+"px");
+    }
     private void verifyPaperScreen() throws Exception {
         // This is the disposable package's app and DB, never the user's MeShell instance.
         MathModule module=((MeShellApp)getTargetContext().getApplicationContext()).modules().mathematics;
@@ -86,10 +97,14 @@ public final class FormulaRenderTests extends Instrumentation {
             render("**A long condition** "+new String(new char[2000]).replace('\0','x')+" \\(x=1\\)",false);
             if(!js("parseFloat(getComputedStyle(document.getElementById('task')).fontSize)").equals("60")) throw new AssertionError("Manual text size was silently shrunk");
             runOnMainSync(() -> { view=new FormulaView(activity,false); android.widget.LinearLayout column=Ui.column(activity); column.addView(view); activity.setContentView(column); });
-            render("**Chat** \\(\\frac{1}{2}\\)",false);
-            Thread.sleep(500);
-            if(view.getLayoutParams().height<60) throw new AssertionError("Chat formula did not measure its content");
-            render("\\[x=1\\]",false);
+            String chat="**Chat** \\(\\frac{1}{2}\\)";
+            render(chat,false);
+            // HTML reports CSS pixels; the native layout uses physical pixels. Verify growth and shrink.
+            int compact=awaitChatHeight();
+            render("\\[x=1\\]\n\n\\[x=2\\]",false);
+            if(awaitChatHeight()<=compact) throw new AssertionError("Chat formula did not grow");
+            render(chat,false);
+            if(awaitChatHeight()!=compact) throw new AssertionError("Chat formula did not shrink back");
             verifyPaperScreen();
             WorkspaceChecks.emptyArchive(this,activity);
             WorkspaceChecks.standardModules(this,activity);

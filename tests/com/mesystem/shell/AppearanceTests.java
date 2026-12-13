@@ -44,7 +44,7 @@ final class AppearanceTests {
         Bitmap target=Bitmap.createBitmap(w,view.getHeight(),Bitmap.Config.ARGB_8888);
         try { view.draw(new Canvas(target)); } finally { target.recycle(); }
     }
-    private static void workspace(Context base) {
+    static void workspace(Context base) {
         Themes.Spec saved=Themes.current;
         try {
             for(Themes.Spec theme:Themes.presets()) for(int width:new int[]{320,640}) {
@@ -60,17 +60,16 @@ final class AppearanceTests {
                 layout(row,width,220);
                 row.bind("Short", "",0,"",false,false,0,Ui.MUTED); layout(row,width,120);
                 if(row.content.isSelected() || row.action.getWidth()<Ui.dp(c,48)) throw new AssertionError("Recycled thread row");
-                // app_process has no system text classifier: use non-selectable content in the actual frames.
                 for(boolean user:new boolean[]{true,false}) {
                     IconView menu=new IconView(c,IconView.MORE,null,null);
                     MessageFrame message=new MessageFrame(c,user,"Codex",menu);
-                    android.widget.TextView body=Ui.text(c,"Проверка сообщения с длинной строкой текста на узком экране",15,Ui.INK);
+                    android.widget.TextView body=MessageFrame.plain(c,"Проверка сообщения с длинной строкой текста на узком экране");
                     message.body.addView(body); layout(message,width,320);
                     if(body.getWidth()<Ui.dp(c,140) || menu.getWidth()!=Ui.dp(c,48) ||
                        user && message.body.getRight()>message.getWidth()-message.getPaddingRight())
                         throw new AssertionError("Message overflow or missing action");
                 }
-                android.widget.TextView entry=new android.widget.TextView(c);
+                android.widget.EditText entry=Composer.editor(c);
                 Composer field=new Composer(entry,new IconView(c,IconView.PLUS,null,null),new IconView(c,IconView.STOP,null,null),() -> {});
                 entry.setText("Draft"); field.ready(true); layout(field,width,120);
                 if(entry.getWidth()<Ui.dp(c,112) || !field.send.isEnabled()) throw new AssertionError("Collapsed input");
@@ -103,7 +102,6 @@ final class AppearanceTests {
             if(template.custom() || !read.custom() || !read.id.equals(own.id) || !read.name.equals("Sample") || read.motion || read.fill(-1)!=0x00ffffff || read.corner(14)!=0 || read.corner(999)!=999 || read.mascot!=2 || !read.photo.equals(own.photo) || read.wall!=3 || template.opacity==0) throw new AssertionError("Independent named theme round trip"); checks+=2;
         }
         if(!orbit) throw new AssertionError("Missing Orbit preset");
-        workspace(c); checks++;
         System.out.println("APPEARANCE_TESTS_OK "+checks); return checks;
     }
 }

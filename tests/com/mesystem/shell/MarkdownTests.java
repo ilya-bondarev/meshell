@@ -39,7 +39,7 @@ final class MarkdownTests {
         check(span(text,URLSpan.class,start,end).getURL().equals(expected),"Markdown destination: "+expected);
     }
     private static void noLinks(Spanned text) { check(text.getSpans(0,text.length(),URLSpan.class).length==0,"no clickable destination: "+text); }
-    static int run(Context c) throws Exception {
+    static int run() {
         checks=0;
         Spanned text=render("A **bold** __strong__ `x=1` ~~old~~ *soft*",false,"A bold strong x=1 old soft");
         StyleSpan[] styles=text.getSpans(0,text.length(),StyleSpan.class);
@@ -90,7 +90,6 @@ final class MarkdownTests {
         text=render("[repo](https://example.org/re",true,"repo"); noLinks(text);
         text=render("**[repo](https://example.org/re",true,"repo"); noLinks(text); span(text,StyleSpan.class,0,4);
         text=render("[repo](https://example.org/re)",true,"repo"); url(text,"https://example.org/re",0,4);
-        views(c);
         System.out.println("MARKDOWN_TESTS_OK "+checks); return checks;
     }
     private static final class LinkContext extends ContextWrapper {
@@ -106,14 +105,8 @@ final class MarkdownTests {
         }
         if(view instanceof ViewGroup) for(int i=0;i<((ViewGroup)view).getChildCount();i++) linkedViews(((ViewGroup)view).getChildAt(i),out);
     }
-    private static void views(Context base) throws Exception {
-        // app_process is not a registered app: keep smart-selection config process-local,
-        // rather than asking the Settings provider or changing the phone's configuration.
-        java.lang.reflect.Field memoized=Class.forName("android.view.textclassifier.TextClassificationConstants").getDeclaredField("sMemoizedValuesInitialized");
-        memoized.setAccessible(true); boolean previous=memoized.getBoolean(null); memoized.setBoolean(null,true);
-        try { viewContracts(base); } finally { memoized.setBoolean(null,previous); }
-    }
-    private static void viewContracts(Context base) {
+    // Selectable text requires the settings provider of a registered application, not app_process.
+    static void views(Context base) {
         LinkContext c=new LinkContext(base); LinearLayout parent=new LinearLayout(c); parent.setOrientation(LinearLayout.VERTICAL);
         Runnable terminal=() -> { throw new AssertionError("Markdown link must not open terminal"); };
         MarkdownView.update(parent,"# **[Heading](https://example.org/h)**\n\n**[Body](https://example.org/b)**\n\n| Repo | Docs |\n| --- | --- |\n| [**meshell**](https://example.org/r) | https://example.org/docs |\n\n```txt\n[raw](https://example.org/code)\n```",terminal,false);

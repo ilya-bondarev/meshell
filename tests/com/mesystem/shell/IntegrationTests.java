@@ -15,7 +15,7 @@ import static com.mesystem.shell.FeatureTests.*;
 public final class IntegrationTests {
     public static void main(String[] args) { FeatureTests.run(args,IntegrationTests::extended); }
     private static void extended(Context c,File root,android.content.res.Resources resources) throws Exception {
-        checks+=MarkdownTests.run(c);
+        checks+=MarkdownTests.run();
         checks+=AppearanceTests.run(c,resources);
         check(MarkdownTables.cells("| ``a|b`` | c \\| d |").equals(Arrays.asList("``a|b``","c | d")),"code and escaped pipes");
         Attachments.init(c);
