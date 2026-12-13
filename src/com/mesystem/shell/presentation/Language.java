@@ -8,8 +8,12 @@ import java.util.Locale;
 final class Language {
     private static volatile Resources resources;
     static Context wrap(Context context) {
-        String code=context.getSharedPreferences("appearance",Context.MODE_PRIVATE).getString("language","en");
         Configuration config=new Configuration(context.getResources().getConfiguration());
+        String code=context.getSharedPreferences("appearance",Context.MODE_PRIVATE).getString("language",null);
+        if(code==null) {
+            code="en"; android.os.LocaleList locales=config.getLocales();
+            for(int i=0;i<locales.size();i++) { String lang=locales.get(i).getLanguage(); if(lang.equals("ru") || lang.equals("en")) { code=lang; break; } }
+        }
         config.setLocale(Locale.forLanguageTag(code));
         return context.createConfigurationContext(config);
     }

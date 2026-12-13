@@ -58,7 +58,7 @@ final class RetryPolicy {
         }
         return false;
     }
-    static boolean preserve(ChatStore.Message m) { return hasActions(m) || (!"complete".equals(m.state) && !m.text.trim().isEmpty()); }
+    static boolean preserve(ChatStore.Message m) { return ContextBudget.directed(m) || hasActions(m) || (!"complete".equals(m.state) && !m.text.trim().isEmpty()); }
     static boolean settled(ChatStore.Message m) { return m.attempt==0 && finishedActions(m); }
     private static boolean finishedActions(ChatStore.Message m) {
         try { JSONArray log=new JSONArray(m.actions); for(int i=0;i<log.length();i++) if(!"done".equals(log.getJSONObject(i).optString("state"))) return false; return true; }

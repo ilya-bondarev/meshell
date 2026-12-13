@@ -229,7 +229,7 @@ final class Packages {
     private static void notify(Context context,String text,boolean active) {
         try {
             PendingIntent open=PendingIntent.getActivity(context,3,new Intent(context,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification.Builder builder=new Notification.Builder(context,"terminal").setSmallIcon(R.drawable.notify)
+            Notification.Builder builder=new Notification.Builder(context,TaskNotices.Channel.TERMINAL.id).setSmallIcon(R.drawable.notify)
                 .setContentTitle(Language.text(active?R.string.installing_codex_and_tools:R.string.packages)).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(open)
                 .setOnlyAlertOnce(true).setOngoing(active).setAutoCancel(!active).setShowWhen(false);

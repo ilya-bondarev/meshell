@@ -55,23 +55,31 @@ final class Ui {
     static TextView bold(Context c,String value,int size,int color) {
         TextView v=text(c,value,size,color); v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); if(size>=18) v.setLetterSpacing(-.025f); return v;
     }
+    static TextView pageTitle(Context c,String value) {
+        TextView v=bold(c,value,c.getResources().getConfiguration().screenWidthDp<360?23:26,INK);
+        v.setAccessibilityHeading(true); v.setMaxLines(2); v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return v;
+    }
     static TextView caption(Context c,String value) {
-        TextView v=text(c,value,12,MUTED); v.setLineSpacing(dp(c,3),1); return v;
+        TextView v=text(c,value,13,MUTED); v.setLineSpacing(dp(c,3),1); return v;
     }
     static TextView section(Context c,String value) {
         TextView v=bold(c,value,17,INK); v.setLetterSpacing(-.015f); pad(v,0,0,0,10); v.setAccessibilityHeading(true); return v;
     }
     static Button button(Context c,String label,boolean primary,View.OnClickListener listener) {
         Button b=new Button(c); b.setText(label); b.setTextSize(15); b.setAllCaps(false);
-        b.setTextColor(primary?BG:INK); b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        pressable(b,primary?ACCENT:PANEL2,12,primary?0:BORDER);
+        buttonStyle(b,primary); b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         b.setLetterSpacing(0);
-        b.setPadding(dp(c,16),0,dp(c,16),0); b.setMinHeight(0); b.setMinimumHeight(0); b.setMinWidth(0); b.setMinimumWidth(0);
+        b.setPadding(dp(c,16),0,dp(c,16),0); b.setMinHeight(dp(c,48)); b.setMinimumHeight(0); b.setMinWidth(0); b.setMinimumWidth(0);
         b.setOnClickListener(listener); return b;
     }
+    static void buttonStyle(Button b,boolean primary) {
+        b.setTextColor(primary?BG:INK); b.setIncludeFontPadding(false);
+        pressable(b,primary?ACCENT:PANEL2,16,0);
+    }
     static void selected(Button b,boolean on) {
-        Context c=b.getContext(); if(Boolean.valueOf(on).equals(b.getTag()) && b.isSelected()==on) return; b.setTag(on); b.setSelected(on); b.setTextColor(on?INK:MUTED);
-        b.setBackground(ripple(c,shape(c,on?PANEL3:0x00000000,10,0),10));
+        Context c=b.getContext(); if(Boolean.valueOf(on).equals(b.getTag()) && b.isSelected()==on) return; b.setTag(on); b.setSelected(on); b.setTextColor(on?ACCENT:MUTED);
+        b.setBackground(ripple(c,shape(c,on?HERO_GLOW:0,13,0),13));
     }
     static TextView chip(Context c,String label,int color,int fill) {
         TextView v=bold(c,label,11,color); v.setGravity(Gravity.CENTER_VERTICAL); v.setSingleLine(true);
@@ -84,22 +92,47 @@ final class Ui {
     }
     /** Two or more segment buttons in one rounded track; callers mark the current one with {@link #selected}. */
     static LinearLayout tabs(Context c,Button... items) {
-        LinearLayout tabs=row(c); tabs.setBackground(shape(c,PANEL,14,BORDER)); pad(tabs,4,4,4,4);
+        LinearLayout tabs=row(c); tabs.setBackground(shape(c,PANEL,17,0)); pad(tabs,4,4,4,4);
         for(Button item:items) {
-            item.setSingleLine(true); item.setEllipsize(android.text.TextUtils.TruncateAt.END); item.setPadding(dp(c,6),0,dp(c,6),0);
+            item.setTextSize(14); item.setSingleLine(true); item.setEllipsize(android.text.TextUtils.TruncateAt.END); item.setPadding(dp(c,6),0,dp(c,6),0);
             tabs.addView(item,new LinearLayout.LayoutParams(0,-1,1));
         }
         return tabs;
     }
     /** Search field with a leading magnifier inside one rounded box. */
     static LinearLayout searchBox(Context c,EditText field) {
-        LinearLayout box=row(c); box.setBackground(shape(c,PANEL,16,BORDER)); pad(box,4,0,8,0);
+        LinearLayout box=row(c); box.setBackground(shape(c,PANEL,18,0)); pad(box,4,0,2,0);
         IconView glass=new IconView(c,IconView.SEARCH,null,null); glass.color(FAINT); glass.glyphSize(18); box.addView(glass,size(c,40,46));
         field.setSingleLine(true); field.setBackground(null); field.setHintTextColor(FAINT); pad(field,0,10,4,10); cursor(field);
-        box.addView(field,new LinearLayout.LayoutParams(0,-2,1)); return box;
+        box.addView(field,new LinearLayout.LayoutParams(0,-2,1));
+        IconView clear=new IconView(c,IconView.CLEAR,Language.text(R.string.ws_clear_search),v -> field.setText(""));
+        clear.color(MUTED); clear.glyphSize(17); box.addView(clear,size(c,48,48));
+        Runnable sync=() -> clear.setVisibility(field.length()==0?View.GONE:View.VISIBLE); sync.run(); onQuery(field,sync);
+        return box;
+    }
+    static void onQuery(EditText field,Runnable change) {
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) { }
+            public void onTextChanged(CharSequence s,int start,int before,int count) { change.run(); }
+            public void afterTextChanged(android.text.Editable e) { }
+        });
+    }
+    /** A whole row is one touch target, including its icon and optional supporting line. */
+    static final class MenuRow extends LinearLayout {
+        final TextView title,detail;
+        MenuRow(Context c,int icon,int color,String label,String hint,Runnable open) {
+            super(c); setGravity(Gravity.CENTER_VERTICAL); pad(this,12,12,8,12); setMinimumHeight(dp(c,64));
+            pressable(this,0,14,0); setOnClickListener(v -> open.run());
+            addView(badge(c,icon,color,19),size(c,36,36));
+            LinearLayout labels=column(c); pad(labels,12,0,4,0);
+            title=bold(c,label,16,INK); labels.addView(title);
+            detail=caption(c,hint); pad(detail,0,4,0,0); labels.addView(detail); detail.setVisibility(hint.isEmpty()?GONE:VISIBLE);
+            addView(labels,new LayoutParams(0,-2,1));
+            IconView arrow=new IconView(c,IconView.CHEVRON,null,null); arrow.color(FAINT); arrow.glyphSize(16); addView(arrow,size(c,24,32));
+        }
     }
     static LinearLayout card(Context c) {
-        LinearLayout card=column(c); card.setBackground(shape(c,PANEL,16,BORDER)); pad(card,16,14,16,16); return card;
+        LinearLayout card=column(c); card.setBackground(shape(c,PANEL,20,0)); pad(card,16,16,16,16); return card;
     }
     static EditText input(Context c,String hint,boolean multiline) {
         EditText e=new EditText(c); e.setTextColor(INK); e.setHintTextColor(FAINT); e.setTextSize(15); e.setHint(hint);
@@ -113,10 +146,10 @@ final class Ui {
 static android.widget.Switch toggle(Context c,String text,boolean checked) {
     android.widget.Switch s=new android.widget.Switch(c); int[][] states={{android.R.attr.state_checked},{}};
     s.setThumbTintList(new ColorStateList(states,new int[]{ACCENT,MUTED})); s.setTrackTintList(new ColorStateList(states,new int[]{wash(ACCENT,110),BORDER}));
-    s.setText(text); s.setTextColor(INK); s.setTextSize(14); s.setChecked(checked); return s;
+    s.setSwitchPadding(dp(c,12)); s.setMinimumHeight(dp(c,48)); s.setText(text); s.setTextColor(INK); s.setTextSize(14); s.setChecked(checked); return s;
 }
-static void divider(LinearLayout parent) {
-        View v=new View(parent.getContext()); v.setBackground(new ColorDrawable(BORDER)); parent.addView(v,new LinearLayout.LayoutParams(-1,1));
+static View divider(LinearLayout parent) {
+        View v=new View(parent.getContext()); v.setBackground(new ColorDrawable(BORDER)); parent.addView(v,new LinearLayout.LayoutParams(-1,1)); return v;
     }
     static LinearLayout column(Context c) { LinearLayout l=new LinearLayout(c); l.setOrientation(LinearLayout.VERTICAL); return l; }
     static LinearLayout row(Context c) { LinearLayout l=new LinearLayout(c); l.setGravity(Gravity.CENTER_VERTICAL); return l; }

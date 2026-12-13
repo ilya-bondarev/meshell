@@ -2,23 +2,32 @@
 
 <p align="center"><img src="docs/fox.gif" width="720" alt="The MeShell fox: it follows your finger, hops when tapped and blinks while planets orbit around it."></p>
 
-Android terminal and ChatGPT agent workspace. Native Java UI, SQLite chat history, an authenticated ADB-shell broker and a small set of built-in modules. No Gradle or third-party runtime libraries are bundled.
+An Android chat app for your ChatGPT account. Open **Chats**, tap **New chat**, and write or attach a photo. Local conversations and drafts stay on the phone; messages you send are processed by your account provider. No Gradle or third-party runtime libraries are bundled.
+
+**Chats → Cloud** (Android 14+, preview) opens Codex Cloud separately. Sign in to the same account and workspace as on your computer, open a cloud thread or tap the pencil to start one. Use Refresh to see changes from another device. Cloud conversations are stored by Codex. This text-only view does not upload local chats, show desktop-only sessions or mirror the regular ChatGPT inbox. Access depends on your account. Sending uses your Codex allowance; leaving the tab does not stop cloud work. [Details and recovery](docs/CHAT_RULES.md#codex-cloud-preview).
 
 - Android 10+ (API 29), ARM64.
-- English and Russian: **Settings → Language**.
-- The Codex CLI, git, curl and ssh install themselves on first start; see [Packages](#packages).
+- English or Russian, initially following the device when supported: **Settings → Language**.
+- **Chats and Modules** are the standard workspace. Try notes and sample math problems without signing in or setting up ADB. The catalogue is available here too; running its shell-based actions requires a separately configured ADB helper. Standard mode does not start a terminal session or give the model tools.
+- For the terminal, module authoring and agents, choose **Chats → Settings → Developer mode → Enable**. Choose **Return to standard mode** in the same place to close the terminal session and hide developer controls. Finish active chat tasks first. Switching does not delete chats, profiles, drafts, modules or their permission settings.
 - **Settings → ChatGPT account → ChatGPT accounts** adds and switches encrypted logins. Local chat history is shared, not copied per account. A running task must finish before switching.
 - **Settings → MeShell updates · GitHub** checks the official latest stable release. Downloads are opt-in: the size, SHA-256 from `SHA256SUMS`, package name, version and signing identity must match before the APK appears in `Download/MeShell`. The check never installs software or replaces a local build.
-- Chat uses your own ChatGPT/Codex sign-in. **Settings → Update Codex** fetches the latest `@openai/codex` release number so the model catalogue matches current Codex clients; it never goes below the built-in version.
+- Chat uses your own ChatGPT/Codex sign-in. In developer mode, **Settings → Update Codex** fetches the latest `@openai/codex` release number so the model catalogue matches current Codex clients; it never goes below the built-in version.
 - Shell commands run as Android's ADB-shell user (uid 2000), not root. The app alone cannot start that privileged process.
+
+## Working in a conversation
+
+- Send text while a local answer is streaming to steer that answer. Hold Send to queue a separate turn. Attachments also queue. A running tool finishes first. An interrupted stream may require another model request; nothing already executed is undone.
+- Codex can name new local conversations after the first answer. This uses one additional request containing the start of your prompt. Turn off **Automatic chat titles** in chat settings to avoid it. You can also request an individual suggestion or rename a chat yourself. Opening the Cloud list never submits chats for title generation. Rename writable cloud chats while idle; use Send while a turn is running to steer it.
+- In developer mode send `/` for shortcuts. `/plan` toggles read-only planning for a tool-enabled chat. `/status` shows the context budget, `/compact` asks before compacting, `/history` opens tool evidence, `/model` opens the model picker, `/config` opens chat settings, `/rename` edits the title, `/resume` opens the inbox, `/agents` manages delegation, `/fork` branches at a completed answer and `/new` starts a fresh chat. Leave the context cap empty for the largest window advertised by the model. Longer contexts can cost more.
 
 ## Install
 
 Download [`MeShell.apk`](https://github.com/ilya-bondarev/meshell/releases/latest/download/MeShell.apk) from the latest [release](https://github.com/ilya-bondarev/meshell/releases), check it against the release's `SHA256SUMS`, and install it. Release APKs share one signing key (its certificate digest is in the release notes), so later releases install as updates. To build your own, see [Build](#build); an APK signed with another key must replace this one rather than update it.
 
-## Start the terminal
+## Start the terminal (optional, developer mode)
 
-After installing the APK, extract its broker and startup script on a computer with `adb`:
+For a developer workspace, enable developer mode in the app first, then extract its broker and startup script on a computer with `adb`:
 
 ```sh
 unzip -p MeShell.apk assets/meshelld > meshelld
@@ -54,12 +63,13 @@ If ChatGPT rejects device sign-in, enable device code authorization for Codex in
 
 | Module | What it does |
 | --- | --- |
-| Notes | Local text notes stored on the phone; send a note to chat. |
+| Mathematics | Practice on paper with a task queue, demos and a tutor chat. |
+| Notes | Searchable local text notes stored on the phone; send a note to chat. |
 | Device | CPU, memory, battery, network traffic and sensor monitor. |
 | Mascot | A floating fox over other apps showing the weekly ChatGPT allowance; drag to move, tap to refresh. Asks for the display-over-apps permission only when you turn it on. |
 | GitHub | Your repositories, issues, pull requests and Actions runs through the official `gh` CLI, which installs on first use. Uses a fine-grained token kept in the vault. |
 
-Custom modules are JSON definitions of shell actions. Get them from **Modules → Catalogue**, create them in **Modules → +**, import a JSON file, or ask the agent to write one.
+Custom modules are JSON definitions of shell actions. Get them from **Modules → Catalogue**, create them in developer mode under **Modules → +**, import a JSON file, or ask the agent to write one.
 
 ### Catalogue
 
@@ -105,7 +115,7 @@ Set `MESHELL_KEY_ALIAS` if your alias differs. The result is `build/MeShell.apk`
 
 ### On-phone build
 
-The supported layout is `/data/local/tmp/meshell/toolusr` (ARM64 tools) and `/data/local/tmp/meshell/home/sdk` (`android.jar`, `d8.jar`, `apksigner.jar`). **Settings → Packages** with build tools fills `toolusr`; the SDK jars in `home/sdk` are copied separately. `device/setup_toolchain.sh` checks the installation. On-phone outputs go to `$HOME/build` and the build executes the Android integration suite before signing. Override the output directory with `MESHELL_BUILD_DIR`.
+The supported layout is `/data/local/tmp/meshell/toolusr` (ARM64 tools) and `/data/local/tmp/meshell/home/sdk` (`android.jar`, `d8.jar`, `apksigner.jar`). **Settings → Packages** with build tools fills `toolusr`; the SDK jars in `home/sdk` are copied separately. `device/setup_toolchain.sh` checks the installation. On-phone outputs go to `$HOME/build` and a regular build runs only the fast offline checks before signing. To run the extended Android integration suite on the phone use `sh tests/run_phone.sh --full ru` (or `en`). Override the output directory with `MESHELL_BUILD_DIR`.
 
 The agent's `build_self` tool expects the sources in `/data/local/tmp/meshell/home/source` and a vault entry `meshell-signing` (kind `signing`, JSON with `keystore` as base64, `password` and optional `alias`).
 

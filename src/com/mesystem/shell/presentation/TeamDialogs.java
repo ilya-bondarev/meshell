@@ -36,7 +36,21 @@ final class TeamDialogs {
         } catch(Exception e) { AgentDialogs.toast(c,e.getMessage()); }
     }
     static void queue(Context c,ChatEngine engine,long thread) {
-        ChoiceSheet sh=new ChoiceSheet(c,text(R.string.ag_queue)); if(!engine.running(thread) && engine.canSend()) sh.row(IconView.PLAY,text(R.string.ag_resume),false,() -> engine.resumeQueue(thread));
-        for(ChatStore.Message item:engine.queued(thread)) sh.row(IconView.TRASH,item.text,false,() -> new ThemeDialog(c).setTitle(text(R.string.ag_remove)).setMessage(item.text).setNegativeButton(text(R.string.cancel),null).setPositiveButton(text(R.string.ag_remove),(d,n) -> engine.dropQueued(thread,item.id)).show()); sh.show();
+        ChoiceSheet sh=new ChoiceSheet(c,text(R.string.ag_queue));
+        AgentTask task=engine.task(thread);
+        if(task==null && engine.canSend()) sh.row(IconView.PLAY,text(R.string.ag_resume),false,() -> engine.resumeQueue(thread));
+        for(ChatStore.Message item:engine.queued(thread)) if(!engine.steering(thread,item.id)) {
+            sh.row(IconView.HISTORY,item.text,false,() -> {
+                android.app.AlertDialog.Builder d=new ThemeDialog(c).setTitle(text(R.string.ag_queue)).setMessage(item.text)
+                    .setNegativeButton(text(R.string.cancel),null)
+                    .setNeutralButton(text(R.string.ag_remove),(dialog,n) -> engine.dropQueued(thread,item.id));
+                if(task!=null && engine.canSteer(thread) && "[]".equals(item.attachments))
+                    d.setPositiveButton(text(R.string.live_send),(dialog,n) -> {
+                        if(!engine.steerQueued(task,item.id)) AgentDialogs.toast(c,text(R.string.live_stale));
+                    });
+                d.show();
+            });
+        }
+        sh.show();
     }
 }

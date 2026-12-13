@@ -50,6 +50,10 @@ final class MarketPage {
     MarketPage(ModulesPage page) { this.page=page; activity=page.activity; hub=page.hub; market=hub.market; }
 
     // Shared pieces for module tiles, cards and dialogs.
+    static View badge(android.content.Context c,JSONObject item,int color,int size) {
+        ModuleArt art=ModuleArt.create(c,item,false);
+        return art!=null?art:Ui.badge(c,glyph(item),color,size);
+    }
     static int glyph(JSONObject module) {
         Object icon=module.opt("icon");
         if(icon instanceof Number) return ((Number)icon).intValue();
@@ -198,8 +202,7 @@ final class MarketPage {
         if(!refreshing) status.setText((filtered?shown.size()+" / ":"")+Language.quantity(R.plurals.module_count,tools.length())+" · "+Language.text(R.string.catalog_updated)+time(market.fetched()));
         if(shown.isEmpty()) empty(Language.text(R.string.nothing_found),Language.text(R.string.request_module),() -> page.browse(Marketplace.requestLink(query)));
         for(int index:shown) { LinearLayout.LayoutParams lp=Ui.size(activity,-1,-2); lp.bottomMargin=Ui.dp(activity,10); results.addView(listing(tools.optJSONObject(index)),lp); }
-        if(!filtered) wanted(results);
-        invite(results);
+        if(page.advanced) { if(!filtered) wanted(results); invite(results); }
     }
     private static String time(long value) {
         Date date=new Date(value); boolean today=System.currentTimeMillis()-value<20*3600*1000L;
@@ -248,7 +251,7 @@ final class MarketPage {
         LinearLayout card=Ui.column(activity); Ui.pad(card,14,14,12,14); Ui.pressable(card,Ui.PANEL,20,Ui.BORDER);
         card.setOnClickListener(v -> page.open(ModulesPage.ITEM+id)); card.setContentDescription(tool.optString("title"));
         LinearLayout top=Ui.row(activity); top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(Ui.badge(activity,glyph(tool),tint(tool),22),Ui.size(activity,46,46));
+        top.addView(badge(activity,tool,tint(tool),22),Ui.size(activity,46,46));
         LinearLayout names=Ui.column(activity); Ui.pad(names,12,0,8,0);
         TextView name=Ui.bold(activity,tool.optString("title"),15,Ui.INK); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); names.addView(name); Ui.gap(names,3);
         String login=tool.optString("github");
@@ -276,8 +279,9 @@ final class MarketPage {
         JSONObject tool; try { tool=market.tool(id); } catch(Exception e) { tool=null; }
         if(tool==null) { body.addView(Ui.caption(activity,Language.text(R.string.not_in_catalog))); return; }
         JSONObject item=tool; page.heading(Language.text(R.string.catalog),category(item.optString("category")));
-        LinearLayout hero=Ui.row(activity); hero.setGravity(Gravity.CENTER_VERTICAL);
-        hero.addView(Ui.badge(activity,glyph(item),tint(item),30),Ui.size(activity,64,64));
+        ModuleArt art=ModuleArt.create(activity,item,true);
+        LinearLayout hero=art==null?Ui.row(activity):art.heading();
+        if(art==null) hero.addView(Ui.badge(activity,glyph(item),tint(item),30),Ui.size(activity,64,64));
         LinearLayout names=Ui.column(activity); Ui.pad(names,14,0,0,0);
         TextView name=Ui.bold(activity,item.optString("title"),20,Ui.INK); name.setMaxLines(2); names.addView(name); Ui.gap(names,5);
         TextView by=Ui.bold(activity,author(item),13,Ui.ACCENT);
@@ -308,7 +312,7 @@ final class MarketPage {
         if(actions!=null && actions.length()>0) {
             section(body,Language.text(R.string.what_it_does));
             for(int i=0;i<actions.length();i++) { JSONObject action=actions.optJSONObject(i);
-                LinearLayout row=Ui.row(activity); IconView play=new IconView(activity,IconView.PLAY,null,null); play.color(Ui.ACCENT); play.glyphSize(14); row.addView(play,Ui.size(activity,24,28));
+                LinearLayout row=Ui.row(activity); IconView play=new IconView(activity,IconView.PLAY,null,null); play.color(art==null?Ui.ACCENT:art.accent()); play.glyphSize(14); row.addView(play,Ui.size(activity,24,28));
                 row.addView(Ui.text(activity,action.optString("label",action.optString("id")),14,Ui.INK),new LinearLayout.LayoutParams(0,-2,1)); body.addView(row); }
             Ui.gap(body,8);
             TextView commands=Ui.bold(activity,Language.text(R.string.show_commands),13,Ui.ACCENT); Ui.pad(commands,0,8,0,8);
@@ -388,9 +392,9 @@ final class MarketPage {
 
     // Flows.
     /** Shows what the module asks for; nothing is downloaded or saved until the user accepts. */
-    void consent(String heading,String detail,int icon,int color,JSONArray permissions,JSONArray packages,String accept,Runnable accepted,String neutral,Runnable other) {
+    void consent(String heading,String detail,View badge,JSONArray permissions,JSONArray packages,String accept,Runnable accepted,String neutral,Runnable other) {
         LinearLayout view=Ui.column(activity); Ui.pad(view,22,20,22,8);
-        LinearLayout top=Ui.row(activity); top.addView(Ui.badge(activity,icon,color,22),Ui.size(activity,46,46));
+        LinearLayout top=Ui.row(activity); top.addView(badge,Ui.size(activity,46,46));
         LinearLayout names=Ui.column(activity); Ui.pad(names,12,0,0,0);
         TextView title=Ui.bold(activity,heading,17,Ui.INK); title.setMaxLines(2); names.addView(title); Ui.gap(names,4);
         names.addView(Ui.text(activity,detail,12,Ui.MUTED)); top.addView(names,new LinearLayout.LayoutParams(0,-2,1)); view.addView(top); Ui.gap(view,18);
@@ -406,7 +410,8 @@ final class MarketPage {
     }
     void install(JSONObject tool,TextView line) {
         String detail=author(tool)+" · "+size(tool.optLong("size"))+(tool.optLong("packages_size")>0?" + "+size(tool.optLong("packages_size")):"");
-        consent(Language.text(Marketplace.update(tool)?R.string.update_module:R.string.install_module)+" «"+tool.optString("title")+"»?",detail,glyph(tool),tint(tool),
+        if(!page.advanced) detail+="\n"+Language.text(R.string.mod_helper);
+        consent(Language.text(Marketplace.update(tool)?R.string.update_module:R.string.install_module)+" «"+tool.optString("title")+"»?",detail,badge(activity,tool,tint(tool),22),
             tool.optJSONArray("permissions"),tool.optJSONArray("packages"),Language.text(Marketplace.update(tool)?R.string.update:R.string.install),() -> {
                 page.job(line,c -> { market.install(tool,market.definition(tool,true,c)); return new JSONObject(); },done -> {
                     page.toast(Language.text(R.string.module_installed)+tool.optString("title")); page.open(tool.optString("id"));

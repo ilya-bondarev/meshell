@@ -3,6 +3,7 @@ package com.mesystem.shell;
 import android.content.res.Resources;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import services.modules.ActionResult;
 
 final class ModuleTests {
     static int run(Resources resources) throws Exception {
@@ -23,7 +24,8 @@ final class ModuleTests {
         if(!rejected) throw new AssertionError("duplicate action identity");
         if(!GitHubModule.command("issues",new JSONObject().put("repo","octo-org/hello.world")).equals("gh issue list -R 'octo-org/hello.world' --limit 30"))
             throw new AssertionError("GitHub repository command");
-        for(String repo:new String[]{"","owner","owner/name;rm -rf ~","../x/y","a/b/c"}) {
+        if(!GitHubModule.command("repo",new JSONObject().put("repo","https://github.com/owner/name/")).equals(GitHubModule.command("repo",new JSONObject().put("repo","owner/name")))) throw new AssertionError("pasted repository URL must retain validated target");
+        for(String repo:new String[]{"https://example.com/a/b","https://github.com/owner/name/issues","","owner","owner/name;rm -rf ~","../x/y","a/b/c"}) {
             rejected=false; try { GitHubModule.command("repo",new JSONObject().put("repo",repo)); } catch(IllegalArgumentException error) { rejected=true; }
             if(!rejected) throw new AssertionError("GitHub repository accepted: "+repo);
         }
@@ -39,8 +41,9 @@ final class ModuleTests {
             rejected=false; try { definitions.validate(new JSONObject(fetch.toString()).put("permissions",invalid)); } catch(IllegalArgumentException error) { rejected=true; }
             if(!rejected) throw new AssertionError("permission vocabulary and uniqueness: "+invalid);
         }
-        if(services.quota.QuotaRules.weeklyRemaining(18000,90,604800,35)!=65 || !Double.isNaN(services.quota.QuotaRules.weeklyRemaining(18000,10,0,0)))
-            throw new AssertionError("weekly allowance window");
-        System.out.println("MODULE_TESTS_OK 9"); return 9;
+        ActionResult die=ActionResult.parse("dice","die","⚁  2");
+        if(die==null || die.face!=2 || ActionResult.parse("dice","die","⚀  2")!=null)
+            throw new AssertionError("draw only the reported face; fall back on a mismatched result");
+        System.out.println("MODULE_TESTS_OK 10"); return 10;
     }
 }

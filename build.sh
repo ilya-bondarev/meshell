@@ -24,7 +24,7 @@ cp -R "$SOURCE/assets/." "$BUILD/assets-root/assets/"
 cp "$BUILD/app/resources.apk" "$BUILD/unsigned.apk"
 jar uf "$BUILD/unsigned.apk" -C "$BUILD/app/dex" classes.dex -C "$BUILD/assets-root" assets
 "$ZIPALIGN" -f -p 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
-sh "$SOURCE/tests/run_phone.sh"
+sh "$SOURCE/tests/run_phone.sh" --build
 if [ "$KEY" = --unsigned ]; then
     printf 'UNSIGNED_APK %s\n' "$BUILD/aligned.apk"
     exit 0

@@ -202,7 +202,6 @@
     <string name="profile_saved" formatted="false">"Profile saved"</string>
     <string name="compact_old_messages_history_is_kept_uses_chatgpt_quota" formatted="false">"Compact old messages? History is kept. Uses ChatGPT quota."</string>
     <string name="compact" formatted="false">"Compact"</string>
-    <string name="on_at_80_of_budget_uses_chatgpt_quota" formatted="false">"on at ~80% of budget; uses ChatGPT quota"</string>
     <string name="chat_context" formatted="false">"Chat context"</string>
     <string name="reset_summary" formatted="false">"Reset summary"</string>
     <string name="next_request_uses_original_history" formatted="false">"Next request uses original history"</string>
@@ -360,7 +359,7 @@
     <string name="write_a_note" formatted="false">"Write a note…"</string>
     <string name="saved_on_this_phone" formatted="false">"Saved on this phone"</string>
     <string name="saving" formatted="false">"Saving…"</string>
-    <string name="send_note_to_chat" formatted="false">"Send note to chat"</string>
+    <string name="send_note_to_chat" formatted="false">"Insert note into chat draft"</string>
     <string name="delete_note" formatted="false">"Delete note"</string>
     <string name="delete_note_2" formatted="false">"Delete note?"</string>
     <string name="refresh" formatted="false">"Refresh"</string>
@@ -446,7 +445,6 @@
     <string name="delete_3" formatted="false">"Delete "</string>
     <string name="vault_error" formatted="false">"Vault error: "</string>
     <string name="finish_or_stop_tasks_before_building_installing" formatted="false">"Finish or stop tasks before building/installing."</string>
-    <string name="model_context_limit" formatted="false">"Model context limit: "</string>
     <string name="model_context_limit_unavailable" formatted="false">"Model context limit unavailable"</string>
     <string name="context_2" formatted="false">"Context: ~"</string>
     <string name="input" formatted="false">" · input: "</string>
@@ -691,7 +689,7 @@
     <string name="math_tutor_note">Tell the tutor your current progress. Ask for a task set, then open On paper. Send text or a photo of your solution to the same chat for checking. Opening the chat does not send a request.</string>
     <string name="math_empty">No tasks yet. Ask the tutor to prepare a set, or open the rendering demo.</string>
     <string name="math_queue">Current task:</string>
-    <string name="math_show_demo">Formula rendering demo</string>
+    <string name="math_show_demo">Try sample problems</string>
     <string name="math_demo">Rendering demo · not a level assessment</string>
     <string name="math_replace_demo">Replace the current tasks with the demo?</string>
     <string name="math_next">Next</string>
@@ -701,7 +699,7 @@
     <string name="math_demo_fractions">Simplify:\n\\[\\frac{3}{4}+\\frac{5}{6}\\]\nFind the value: \\(\\sqrt{81}+2^3\\).</string>
     <string name="math_demo_system">Solve the system:\n\\[\\begin{cases}2x+y=7\\\\x-y=2\\end{cases}\\]</string>
     <string name="math_demo_advanced">Advanced notation demo:\n\\[\\int_0^1 x^2\\,dx,\\qquad\\sum_{k=1}^{n}k,\\qquad\\begin{pmatrix}1&amp;2\\\\3&amp;4\\end{pmatrix}\\]</string>
-    <string name="math_tutor_instructions">You are a careful mathematics tutor in MeShell. Respond in the user language. Ask about current progress and goals before choosing a level; do not infer mastery from the rendering demo. Compose well-posed tasks, solve and verify them privately before assigning them. State uncertainty and limitations honestly. Ask for clarification if a solution photo is unreadable. Check reasoning step by step, not just the final number. Offer hints before spoilers; show a solution only when requested. Use standard TeX delimited by \\( ... \\) inline and \\[ ... \\] for display, without code fences. Prefer ams, mathtools, matrices, cases, fractions, roots, sums, integrals. The renderer is offline MathJax 3.2.2, not a complete LaTeX document processor; do not use external packages, images, HTML or TikZ. For paper tasks call module_list, then module_run with module mathematics, action set_tasks and arguments tasks (array of objects with optional title and required statement). set_tasks replaces the whole queue and resets its position; use only when requested and do not replace a practice set while checking a solution. Statements contain the complete task and TeX, never answers, hints or solutions. Keep tasks concise for a landscape phone. Read the current set with action list before checking a task; positions are zero-based. Do not advance the paper cursor unless asked. Explain that the set is in Modules → Mathematics → On paper. Checking is an AI assessment, not a formal proof guarantee. Sending requests uses the configured ChatGPT account and quota. Never change app source, shell settings or credentials to teach mathematics.</string>
+    <string name="math_tutor_instructions">You are a careful mathematics tutor in MeShell. Respond in the user language. Ask about current progress and goals before choosing a level; do not infer mastery from the rendering demo. Compose well-posed tasks, solve and verify them privately before assigning them. State uncertainty and limitations honestly. Ask for clarification if a solution photo is unreadable. Check reasoning step by step, not just the final number. Offer hints before spoilers; show a solution only when requested. Use standard TeX delimited by \\( ... \\) inline and \\[ ... \\] for display, without code fences. Prefer ams, mathtools, matrices, cases, fractions, roots, sums, integrals. The renderer is offline MathJax 3.2.2, not a complete LaTeX document processor; do not use external packages, images, HTML or TikZ. When module tools are unavailable, give problems and feedback directly in chat. Never claim you saved a paper set in that case. For paper tasks call module_list, then module_run with module mathematics, action set_tasks and arguments tasks (array of objects with optional title and required statement). set_tasks replaces the whole queue and resets its position; use only when requested and do not replace a practice set while checking a solution. Statements contain the complete task and TeX, never answers, hints or solutions. Keep tasks concise for a landscape phone. Read the current set with action list before checking a task; positions are zero-based. Do not advance the paper cursor unless asked. Explain that the set is in Modules → Mathematics → On paper. Checking is an AI assessment, not a formal proof guarantee. Sending requests uses the configured ChatGPT account and quota. Never change app source, shell settings or credentials to teach mathematics.</string>
     <string name="assistant_label">Assistant</string>
     <string name="module_options">Options for %1$s</string>
     <string name="action_log_count">Action log · %1$d</string>
@@ -801,4 +799,276 @@
     <string name="rs_speed_login">Speed · sign in to check Fast availability</string>
     <string name="rs_speed_unknown">Speed · no catalogue data for this model</string>
     <string name="rs_speed_no">Speed · the catalogue does not offer Fast for this model</string>
+    <string name="ws_title">Developer mode</string>
+    <string name="ws_exit">Return to standard mode</string>
+    <string name="ws_on_note">Show the terminal, module authoring and agent settings. Chats with tools enabled will be able to act on this phone.</string>
+    <string name="ws_off_note">Keep Chats and Modules, close the terminal session and turn off agent tools. Your data and module permissions stay as they are.</string>
+    <string name="ws_busy">Wait until the current tasks finish before changing modes.</string>
+    <string name="ws_disabled">This module is off. Enable it to use its actions.</string>
+    <string name="ws_no_output">Done. No text to display.</string>
+    <string name="ws_live">Live readings</string>
+    <string name="ws_find_note">Search your notes</string>
+    <string name="ws_full">View full result</string>
+    <string name="ws_to_draft">Add to draft</string>
+    <string name="ws_clear_search">Clear search</string>
+    <string name="ws_replying">"Chats replying: "</string>
+    <string name="ws_stop_note">Stopping keeps the replies received so far.</string>
+    <string name="mod_try">Try without signing in</string>
+    <string name="mod_others">More modules</string>
+    <string name="mod_try_math">Open a sample problem and work it out on paper.</string>
+    <string name="mod_try_notes">Save a thought on your phone or bring it into a chat.</string>
+    <string name="mod_helper">These actions need the MeShell helper, set up through ADB. Notes and sample math problems work without it.</string>
+    <string name="mod_tutor_note">Want a hint? Discuss a problem or attach a photo of your work in a chat.</string>
+    <string name="mod_tutor_button">Discuss in chat</string>
+    <string name="mod_try_device">Tilt your phone to see the sensor graph, or check battery and memory.</string>
+    <string name="cloud_tab">Cloud</string>
+    <string name="cloud_name">Codex Cloud</string>
+    <string name="cloud_intro">Cloud chats for this Codex account. Local chats and phone files stay on this device.</string>
+    <string name="cloud_empty">No cloud chats yet. Start one with the compose button above.</string>
+    <string name="cloud_new_note">Send the first message to start a Codex chat in the cloud. It uses your account limits. MeShell shows text only.</string>
+    <string name="cloud_no_text">No text messages on this page.</string>
+    <string name="cloud_other">Some content is not shown. Open this chat in Codex to see it.</string>
+    <string name="cloud_read_only">This chat is read-only.</string>
+    <string name="cloud_you">You</string>
+    <string name="cloud_earlier">Earlier messages</string>
+    <string name="cloud_first">First page</string>
+    <string name="cloud_unavailable">Codex Cloud is not available for this account or workspace.</string>
+    <string name="cloud_platform">Cloud chats require Android 14 or later with HTTP/2 stream support.</string>
+    <string name="cloud_error">Could not reach Codex Cloud. Check your connection and refresh.</string>
+    <string name="cloud_missing">Chat not found or no longer available.</string>
+    <string name="cloud_limit">Codex Cloud limit reached. Try again later.</string>
+    <string name="cloud_format">Unexpected response from Codex Cloud. Check for an app update.</string>
+    <string name="cloud_large">This page is too large to load here.</string>
+    <string name="cloud_rpc">Codex Cloud could not complete the request.</string>
+    <string name="cloud_unknown">Sending not confirmed. Refresh to check the chat before retrying.</string>
+    <string name="cloud_check">Message not found on the latest page. Check the chat before retrying.</string>
+    <string name="cloud_retry_confirm">Was the message missing? Retry sends the same text with the same message ID. Do not retry if it already appeared.</string>
+    <string name="cloud_admitted">Message accepted. Waiting for the chat to update…</string>
+    <string name="cloud_wait">Message accepted. Refresh for the latest reply.</string>
+    <string name="cloud_discard">Discard this unsent message?</string>
+    <string name="cloud_expand">Show more text</string>
+    <string name="th_orbit">Orbit</string>
+    <string name="th_arcs">Orbit rings</string>
+    <string name="set_search">Search settings</string>
+    <string name="set_profile">Account and chats</string>
+    <string name="set_general">Interface</string>
+    <string name="set_app">Application</string>
+    <string name="set_chat">Current chat</string>
+    <string name="set_advanced">Developer tools</string>
+    <string name="set_mode">Workspace mode</string>
+    <string name="set_standard">Standard</string>
+    <string name="set_tools">Codex and packages</string>
+    <string name="set_build">Device and build</string>
+    <string name="set_build_hint">USB, source code, APK, restart</string>
+    <string name="set_secret_hint">Keys, import, generator</string>
+    <string name="set_updates">App updates</string>
+    <string name="set_android">App info in Android</string>
+    <string name="set_android_hint">Permissions, battery, storage</string>
+    <string name="set_chat_hint">Model, effort, context, tools</string>
+    <string name="set_tools_hint">Client version and Termux tools</string>
+    <string name="set_notices">Notifications</string>
+    <string name="nt_active">Work in progress</string>
+    <string name="nt_terminal">Terminal and packages</string>
+    <string name="nt_done">Completed replies</string>
+    <string name="nt_error">Errors and interruptions</string>
+    <string name="nt_stop">Stopped by you</string>
+    <string name="nt_channels">Android channels</string>
+    <string name="nt_channel_hint">Tap a channel to set sound, vibration or lock screen visibility in Android.</string>
+    <string name="nt_service_note">While a task is running, Android requires a service notification. These switches only control the result after it ends.</string>
+    <string name="nt_allowed">Allowed by Android</string>
+    <string name="nt_blocked">Blocked by Android</string>
+    <string name="nt_partial">Some channels are off</string>
+    <string name="nt_none">Result alerts off</string>
+    <string name="nt_silent">Silent</string>
+    <string name="nt_sound">With sound</string>
+    <string name="nt_off">Channel off</string>
+    <string name="nt_system">Android notification settings</string>
+    <string name="nt_enable">Allow notifications</string>
+    <string name="nt_missing">Open Android settings → Apps → MeShell.</string>
+    <string name="nt_permission_hint">To see task progress and results, allow MeShell to send notifications. Your choices below will be saved.</string>
+    <string name="nt_results">When to notify</string>
+    <string name="nt_prefs">Display and privacy</string>
+    <string name="nt_away">Skip the chat I am reading</string>
+    <string name="nt_away_note">Replies in other chats and in the background still follow your choices.</string>
+    <string name="nt_names">Show chat titles</string>
+    <string name="nt_names_note">Message text, commands and error details stay inside MeShell.</string>
+    <string name="nt_test">Check delivery</string>
+    <string name="nt_test_hint">Test notification · Ready replies</string>
+    <string name="nt_stop_hint">Uses the completed replies channel</string>
+    <string name="nt_terminal_text">Terminal session is active</string>
+    <string name="nt_reply">Your reply is ready</string>
+    <string name="nt_progress">Preparing a reply</string>
+    <string name="nt_failure">Reply interrupted · Open chat for details</string>
+    <string name="nt_parallel">Active chats: %1$d</string>
+    <string name="nt_manage">Open running chats</string>
+    <string name="tool_history">Tool history</string>
+    <string name="tool_current">Calls in this reply</string>
+    <string name="tool_calls">Tool calls: %1$d</string>
+    <string name="tool_problems">Issues: %1$d</string>
+    <string name="tool_active">Running</string>
+    <string name="tool_unknown">Outcome unknown</string>
+    <string name="tool_missing">Unreadable record</string>
+    <string name="tool_args">Arguments</string>
+    <string name="tool_result">Result</string>
+    <string name="tool_search">Tool, command or path</string>
+    <string name="tool_all">All</string>
+    <string name="tool_issues">Issues</string>
+    <string name="tool_no_result">Waiting for a result…</string>
+    <string name="tool_truncated">The tool returned a shortened result.</string>
+    <string name="tool_exit">Exit code: %1$d</string>
+    <string name="tool_timeout">Timed out</string>
+    <string name="tool_ms">%1$d ms</string>
+    <string name="tool_s">%1$s s</string>
+    <string name="tool_older">Previous part</string>
+    <string name="tool_newer">Next part</string>
+    <string name="tool_run">Shell command</string>
+    <string name="tool_read">Read file</string>
+    <string name="tool_write">Write file</string>
+    <string name="tool_edit">Edit file</string>
+    <string name="tool_dir">Folder contents</string>
+    <string name="tool_evidence">Saved result</string>
+    <string name="tool_env">Environment</string>
+    <string name="tool_screen">Screenshot</string>
+    <string name="tool_ui">Screen elements</string>
+    <string name="tool_module">Module action</string>
+    <string name="nt_test_sent">Test sent to the Completed replies channel</string>
+    <string name="nt_fix_test">Enable channel for the test</string>
+    <string name="nt_compact">Context compacted</string>
+    <string name="tool_empty">No tool calls in this chat yet.</string>
+    <string name="tool_copy_part">Copy this part</string>
+    <string name="tool_raw">Raw</string>
+    <string name="tool_number">Message #%1$d · Call %2$d</string>
+    <!-- Module action cards -->
+    <string name="ar_temperature">Temperature</string>
+    <string name="ar_voltage">Voltage</string>
+    <string name="ar_health">Health</string>
+    <string name="ar_power">Power</string>
+    <string name="ar_technology">Technology</string>
+    <string name="ar_charging">charging</string>
+    <string name="ar_discharging">discharging</string>
+    <string name="ar_not_charging">not-charging</string>
+    <string name="ar_full">full</string>
+    <string name="ar_unknown">unknown</string>
+    <string name="ar_good">good</string>
+    <string name="ar_overheat">overheat</string>
+    <string name="ar_dead">dead</string>
+    <string name="ar_over_voltage">over-voltage</string>
+    <string name="ar_failure">failure</string>
+    <string name="ar_cold">cold</string>
+    <string name="ar_battery_source">battery</string>
+    <string name="ar_ac">AC</string>
+    <string name="ar_wireless">Wireless</string>
+    <string name="ar_installed">Installed</string>
+    <string name="ar_system">System</string>
+    <string name="ar_disabled">Disabled</string>
+    <string name="ar_freed">Freed</string>
+    <string name="ar_heads">Heads</string>
+    <string name="ar_tails">Tails</string>
+    <string name="ar_it_is_certain">It is certain</string>
+    <string name="ar_without_a_doubt">Without a doubt</string>
+    <string name="ar_yes_definitely">Yes, definitely</string>
+    <string name="ar_most_likely">Most likely</string>
+    <string name="ar_outlook_good">Outlook good</string>
+    <string name="ar_signs_point_to_yes">Signs point to yes</string>
+    <string name="ar_ask_again_later">Ask again later</string>
+    <string name="ar_cannot_predict_now">Cannot predict now</string>
+    <string name="ar_concentrate_and_ask_again">Concentrate and ask again</string>
+    <string name="ar_better_not_tell_you_now">Better not tell you now</string>
+    <string name="ar_do_not_count_on_it">Do not count on it</string>
+    <string name="ar_my_reply_is_no">My reply is no</string>
+    <string name="ar_very_doubtful">Very doubtful</string>
+    <string name="ar_outlook_not_so_good">Outlook not so good</string>
+    <string name="ar_dark">Dark</string>
+    <string name="ar_light">Light</string>
+    <string name="ar_automatic">Automatic</string>
+    <string name="ar_custom">Custom</string>
+    <string name="ar_os">OS</string>
+    <string name="ar_host">Host</string>
+    <string name="ar_kernel">Kernel</string>
+    <string name="ar_uptime">Uptime</string>
+    <string name="ar_display">Display</string>
+    <string name="ar_swap">Swap</string>
+    <string name="ar_disk">Disk</string>
+    <string name="ar_battery">Battery</string>
+    <string name="ar_average">Average</string>
+    <string name="ar_loss">Loss</string>
+    <string name="ar_saved">Saved</string>
+    <string name="ar_folder">Folder</string>
+    <string name="ar_patch">Patch</string>
+    <string name="ar_load">Load</string>
+    <string name="ar_free">Free</string>
+    <string name="ar_total">Total</string>
+    <string name="ar_used">Used</string>
+    <string name="ar_weather">Weather</string>
+    <string name="ar_feels">Feels</string>
+    <string name="ar_wind">Wind</string>
+    <string name="ar_humidity">Humidity</string>
+    <string name="ar_precipitation">Precipitation</string>
+    <string name="ar_pressure">Pressure</string>
+    <string name="ar_uv_index">UV index</string>
+    <string name="ar_sunrise">Sunrise</string>
+    <string name="ar_sunset">Sunset</string>
+    <string name="ar_secret">Show password</string>
+    <string name="ar_length">Characters: %1$s</string>
+    <string name="ar_moon">Lunar age · %1$s days</string>
+    <string name="ar_data">Original output</string>
+    <string name="ar_work">Running…</string>
+    <string name="ar_rows">Showing %1$d of %2$d</string>
+    <string name="ar_empty">No matching data</string>
+    <string name="ar_scale">Relative to the largest value</string>
+    <string name="ar_unit_tb">TB</string>
+    <string name="ar_unit_gb">GB</string>
+    <string name="ar_unit_mb">MB</string>
+    <string name="ar_unit_kb">KB</string>
+    <string name="ar_unit_byte">B</string>
+    <string name="ar_unit_v">V</string>
+    <string name="ar_unit_mah">mAh</string>
+    <string name="ar_unit_s">s</string>
+    <string name="ar_unit_ms">ms</string>
+    <string name="ar_unit_h">h</string>
+    <string name="ar_unit_mbps">Mbit/s</string>
+    <string name="ar_unit_kmh">km/h</string>
+    <string name="ar_unit_mm">mm</string>
+    <string name="ar_unit_hpa">hPa</string>
+    <string name="ar_counter">Remaining charge</string>
+    <string name="ar_cycles">Cycles</string>
+    <string name="ar_day">d</string>
+    <string name="ar_min">min</string>
+    <string name="ctx_auto">Maximum for this model</string>
+    <string name="ctx_info">Model: %1$,d · usable: %2$,d</string>
+    <string name="ctx_help">Leave blank to follow the model maximum. Long conversations can use more quota.</string>
+    <string name="live_steering">Applying your update…</string>
+    <string name="live_send">Steer this task</string>
+    <string name="live_hint">Steer now · hold send to queue</string>
+    <string name="live_note">Your update</string>
+    <string name="chat_suggest">Suggest a title with Codex</string>
+    <string name="title_loading">Requesting a title from Codex…</string>
+    <string name="title_failed">No title returned. The chat is unchanged.</string>
+    <string name="auto_title">Automatic chat titles</string>
+    <string name="title_cost">After the first reply, Codex uses a separate, short request with the start of your prompt. Uses quota. Manual titles always win.</string>
+    <string name="inbox_pinned">Pinned</string>
+    <string name="inbox_today">Today</string>
+    <string name="inbox_yesterday">Yesterday</string>
+    <string name="inbox_week">Previous 7 days</string>
+    <string name="inbox_older">Earlier</string>
+    <string name="ctx_auto_notice">Automatic compaction uses ChatGPT quota near the model threshold.</string>
+    <string name="turn_plan">Task plan</string>
+    <string name="turn_question">Question</string>
+    <string name="turn_decide">Waiting for your answer</string>
+    <string name="turn_skip">Skip without deciding</string>
+    <string name="turn_read_only">Plan only · read files without making changes</string>
+    <string name="turn_plan_mode">Plan only</string>
+    <string name="turn_safe">Plan only: no shell or changes. Stays on for this chat until disabled.</string>
+    <string name="turn_execute">Regular agent mode restored for the next task.</string>
+    <string name="turn_unavailable">Switch modes between tasks with agent tools enabled.</string>
+    <string name="turn_custom">Write your own answer</string>
+    <string name="turn_stale">This question is no longer active.</string>
+    <string name="turn_shortcuts">Attach a file or type / for agent commands.</string>
+    <string name="turn_usage">Estimated last input: %1$,d tokens</string>
+    <string name="turn_recover">Return to draft</string>
+    <string name="turn_recover_note">The turn finished without confirming this message. It may already have arrived. Check the history before sending again. Nothing will be sent now.</string>
+    <string name="live_stale">The task or queue has changed. Nothing was sent.</string>
+    <string name="fork_info">Copy this conversation through the latest answer into a separate chat? Drafts and queued messages stay here. No requests or tools will run.</string>
+    <string name="fork_unavailable">Finish the current task or select a chat with a completed answer.</string>
+    <string name="cloud_rename">Rename in Codex Cloud</string>
 </resources>

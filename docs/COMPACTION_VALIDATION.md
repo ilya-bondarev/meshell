@@ -18,6 +18,6 @@ The standalone request uses `model`, `input`, `instructions` and reads `output`;
 
 Offline fixtures do not measure semantic recall, live latency, endpoint availability or billing. Compaction is lossy. The saved journal and read-only evidence access are recovery mechanisms, not a guarantee of lossless model memory.
 
-The latest two turns remain outside history compaction, but must still fit the final request. Oversized inputs fail explicitly when the permitted projection cannot fit. Capture limits and already-truncated old journals cannot be repaired by rereading them. Saved-result text retrieval does not restore screenshot pixels.
+The current turn stays outside history compaction. The preceding turn is protected unless automatic recovery needs it to fit the final request. Multi-part summaries and replacement of a valid but too large native output can require additional model calls. Oversized inputs fail explicitly when the permitted projection cannot fit. Capture limits and already-truncated old journals cannot be repaired by rereading them. Saved-result text retrieval does not restore screenshot pixels.
 
 Request deadlines disconnect stalled connections; they are not hard real-time guarantees for an entire multi-batch task. Interruption before a durable commit may lose the in-flight batch and never triggers automatic replay.

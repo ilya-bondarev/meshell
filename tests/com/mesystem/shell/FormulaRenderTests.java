@@ -91,7 +91,10 @@ public final class FormulaRenderTests extends Instrumentation {
             if(view.getLayoutParams().height<60) throw new AssertionError("Chat formula did not measure its content");
             render("\\[x=1\\]",false);
             verifyPaperScreen();
-            result.putString("stream","FORMULA_RENDER_TESTS_OK "+(samples.length+13)+"; offline SVG, visible errors, recovery, HTML/code inert, large text, chat height, paper fullscreen and navigation\n");
+            WorkspaceChecks.emptyArchive(this,activity);
+            WorkspaceChecks.standardModules(this,activity);
+            WorkspaceChecks.workspace(this,activity);
+            result.putString("stream","FORMULA_RENDER_TESTS_OK "+(samples.length+13)+"; offline SVG, visible errors, recovery, HTML/code inert, large text, chat height, paper fullscreen, navigation, standard modules; Orbit, settings, notifications and tool inspector\n");
 
             runOnMainSync(() -> activity.finish()); finish(Activity.RESULT_OK,result);
         } catch(Throwable error) {

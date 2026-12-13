@@ -26,8 +26,12 @@ final class ChoiceSheet {
         bind(item,label,action); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1); if(tiles.getChildCount()>0) lp.leftMargin=Ui.dp(c,7); tiles.addView(item,lp);
     }
     void row(int icon,String label,boolean selected,Runnable action) {
-        Button b=Ui.button(c,label,false,v -> {}); b.setSelected(selected); b.setTextColor(selected?Ui.ACCENT:Ui.INK); b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        IconView.decorate(b,icon,selected?IconView.CHECK:IconView.CHEVRON,19,selected?Ui.ACCENT:Ui.MUTED); b.setMinimumHeight(Ui.dp(c,50)); bind(b,label,action); Ui.gap(body,5); body.addView(b,Ui.size(c,-1,-2));
+        line(icon,label,selected,false,action);
+    }
+    void danger(int icon,String label,Runnable action) { line(icon,label,false,true,action); }
+    private void line(int icon,String label,boolean selected,boolean danger,Runnable action) {
+        Button b=Ui.button(c,label,false,v -> {}); b.setSelected(selected); b.setTextColor(danger?Ui.DANGER:selected?Ui.ACCENT:Ui.INK); Ui.pressable(b,selected?Ui.ACCENT_SOFT:0,12,0); b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        IconView.decorate(b,icon,selected?IconView.CHECK:0,19,danger?Ui.DANGER:selected?Ui.ACCENT:Ui.MUTED); b.setMinimumHeight(Ui.dp(c,50)); bind(b,label,action); body.addView(b,Ui.size(c,-1,-2));
     }
     void show() {
         if(c instanceof Activity) { View focus=((Activity)c).getCurrentFocus(); if(focus!=null) c.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(focus.getWindowToken(),0); }

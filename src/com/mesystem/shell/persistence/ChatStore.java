@@ -238,8 +238,25 @@ final class ChatStore extends SQLiteOpenHelper {
             database.setTransactionSuccessful(); List<Message> pair=new ArrayList<>(); pair.add(user); pair.add(answer); return pair;
         } finally { database.endTransaction(); }
     }
-    void enqueue(long thread,String text,String files) {
-        SQLiteDatabase db=getWritableDatabase(); db.beginTransaction(); try { ContentValues v=new ContentValues(); v.put("thread",thread); v.put("body",text); v.put("files",files); db.insertOrThrow("outbox",null,v); draft(thread,"","[]",""); db.setTransactionSuccessful(); } finally { db.endTransaction(); }
+    long enqueue(long thread,String text,String files) {
+        SQLiteDatabase db=getWritableDatabase(); db.beginTransaction(); try { ContentValues v=new ContentValues(); v.put("thread",thread); v.put("body",text); v.put("files",files); long id=db.insertOrThrow("outbox",null,v); draft(thread,"","[]",""); db.setTransactionSuccessful(); return id; } finally { db.endTransaction(); }
+    }
+    String queuedText(long thread,long id) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT body FROM outbox WHERE thread=? AND id=? AND files='[]'",new String[]{""+thread,""+id})) {
+            return c.moveToFirst()?c.getString(0):null;
+        }
+    }
+    void commitDirections(Message answer,String wire,java.util.Set<Long> ids) {
+        SQLiteDatabase sql=getWritableDatabase(); sql.beginTransaction();
+        try {
+            for(long id:ids) if(sql.delete("outbox","thread=? AND id=? AND files='[]'",new String[]{""+answer.thread,""+id})!=1)
+                throw new IllegalStateException("Missing direction");
+            ContentValues values=new ContentValues(); values.put("wire",wire); values.put("text",answer.text);
+            if(sql.update("messages",values,"thread=? AND id=? AND state='streaming'",new String[]{""+answer.thread,""+answer.id})!=1)
+                throw new IllegalStateException("Inactive response");
+            sql.setTransactionSuccessful();
+        } finally { sql.endTransaction(); }
+        answer.wire=wire;
     }
     List<Message> queued(long thread) {
         List<Message> out=new ArrayList<>(); try(Cursor c=getReadableDatabase().rawQuery("SELECT id,substr(body,1,140),files FROM outbox WHERE thread=? ORDER BY id",new String[]{""+thread})) { while(c.moveToNext()) { Message m=new Message(c.getLong(0),thread,"user",c.getString(1),"queued",""); m.attachments=c.getString(2); out.add(m); } } return out;
@@ -259,9 +276,11 @@ final class ChatStore extends SQLiteOpenHelper {
             db.execSQL("UPDATE threads SET settings=?,profile=? WHERE id=?",new Object[]{src.settings,src.profile,dst}); rename(dst,Language.text(R.string.ag_branch)+" · "+shortText(src.title,64));
             boolean found=false; for(Message m:messages(source)) {
                 if(m.id>pivot) break; String files=Attachments.duplicate(m.attachments,copies);
-                if(m.id==pivot) { if(!m.role.equals("user")) break; draft(dst,m.text,files,null); found=true; break; }
+                if(m.id==pivot && m.role.equals("user")) { draft(dst,m.text,files,null); found=true; break; }
+                if(m.id==pivot && (!m.role.equals("assistant") || !m.state.equals("complete"))) break;
                 Message n=add(dst,m.role,m.text,m.state); n.actions=m.actions; n.attachments=files; n.error=m.error; n.attempt=m.attempt; n.wire=m.wire; save(n);
                 db.execSQL("INSERT INTO message_versions(message,text,state,error,saved) SELECT ?,text,state,error,saved FROM message_versions WHERE message=? ORDER BY id",new Object[]{n.id,m.id});
+                if(m.id==pivot) { found=true; break; }
             }
             if(!found) throw new IllegalArgumentException("Message not in this chat"); db.setTransactionSuccessful(); return dst;
         } catch(Exception failure) { for(java.io.File copy:copies) copy.delete(); throw failure; } finally { db.endTransaction(); }
@@ -310,10 +329,25 @@ final class ChatStore extends SQLiteOpenHelper {
         ContentValues v=new ContentValues(); v.put("settings",config.encode()); v.put("profile",profile==null?"":profile);
         getWritableDatabase().update("threads",v,"id=?",new String[]{Long.toString(id)});
     }
-    void rename(long id,String name) {
+    // renamed: 0 = provisional, 1 = chosen by the user, 2 = generated. No schema migration.
+    String titleSeed(long thread,long firstAnswer) {
+        // Zero is an explicit request for a suggestion based on the latest prompt.
+        String sql="SELECT substr(m.text,1,1800) FROM threads t JOIN messages m ON t.id=m.thread WHERE t.id=? AND m.role='user' "+
+            (firstAnswer==0?"ORDER BY m.id DESC":"AND t.renamed=0 AND (SELECT MIN(id) FROM messages WHERE thread=t.id AND role='assistant')="+firstAnswer+" ORDER BY m.id")+" LIMIT 1";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{""+thread})) { return c.moveToFirst()?c.getString(0).trim():""; }
+    }
+    boolean generatedTitle(long id,String title) {
+        if(title.trim().isEmpty()) return false;
+        ContentValues v=new ContentValues(); v.put("title",title); v.put("renamed",2);
+        return getWritableDatabase().update("threads",v,"id=? AND renamed=0",new String[]{""+id})==1;
+    }
+    static String checkedTitle(String name) {
         name=name.trim(); if(name.isEmpty()) throw new IllegalArgumentException(Language.text(R.string.title_cannot_be_empty));
         if(name.codePointCount(0,name.length())>100) throw new IllegalArgumentException(Language.text(R.string.title_up_to_100_characters));
-        ContentValues v=new ContentValues(); v.put("title",name); v.put("renamed",1); getWritableDatabase().update("threads",v,"id=?",new String[]{Long.toString(id)});
+        return name;
+    }
+    void rename(long id,String name) {
+        ContentValues v=new ContentValues(); v.put("title",checkedTitle(name)); v.put("renamed",1); getWritableDatabase().update("threads",v,"id=?",new String[]{Long.toString(id)});
     }
     void flag(long id,String field,boolean value) {
         if(!field.equals("pinned") && !field.equals("archived")) throw new IllegalArgumentException("flag");

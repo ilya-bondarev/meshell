@@ -21,7 +21,7 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-final class SettingsPage extends ScrollView {
+final class SettingsPage extends LinearLayout {
     private final ChatEngine chat;
     private final TextView accountState,modelInfo,usage,limits,secretStatus,scope,packagesState;
     private long configuredThread=-1;
@@ -31,100 +31,187 @@ final class SettingsPage extends ScrollView {
     private final Switch fast;
     private final Button model,reset,codex;
     private int secretRevision=-1;
+    private final TextView heading,empty;
+    private final EditText search;
+    private final ScrollView scroll;
+    private final LinearLayout menu;
+    private final List<Category> categories=new java.util.ArrayList<>();
+    private final java.util.Map<String,LinearLayout> panels=new java.util.LinkedHashMap<>();
+    private final java.util.Map<String,Integer> titles=new java.util.HashMap<>();
+    private final NotificationPanel notifications;
+    private final Ui.MenuRow noticesRow;
+    private int menuTop;
+    private String route="";
+    private static String t(int id) { return Language.text(id); }
     SettingsPage(Context context,ChatEngine chat,Runnable account,Runnable back,Runnable importFile,Runnable themes) {
-        super(context); this.chat=chat; setFillViewport(true); setVerticalScrollBarEnabled(false);
-        LinearLayout body=Ui.bounded(context); Ui.pad(body,16,8,16,24); addView(body,Ui.centred(-2));
-        LinearLayout header=Ui.row(context);
-        header.addView(new IconView(context,IconView.BACK,Language.text(R.string.back),v -> back.run()),Ui.size(context,48,48));
-        header.addView(Ui.bold(context,Language.text(R.string.settings),24,Ui.INK)); body.addView(header); Ui.gap(body,14);
+        super(context); this.chat=chat; setOrientation(VERTICAL); setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        LinearLayout header=Ui.row(context); Ui.pad(header,8,6,16,6);
+        header.addView(new IconView(context,IconView.BACK,t(R.string.back),v -> { if(!back()) back.run(); }),Ui.size(context,48,48));
+        heading=Ui.pageTitle(context,t(R.string.settings)); header.addView(heading,new LayoutParams(0,-2,1)); addView(header);
+        scroll=new ScrollView(context); scroll.setVerticalScrollBarEnabled(false); scroll.setFillViewport(true);
+        addView(scroll,new LayoutParams(-1,0,1));
+        LinearLayout body=Ui.bounded(context); Ui.pad(body,16,4,16,24); scroll.addView(body,Ui.centred(-2));
+        menu=Ui.column(context); body.addView(menu);
+        search=Ui.input(context,t(R.string.set_search),false); search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        menu.addView(Ui.searchBox(context,search));
+        Category profile=category(R.string.set_profile);
+        accountState=row(profile,IconView.PERSON,Ui.ACCENT,R.string.chatgpt_account,t(R.string.not_connected),account).detail;
+        accountState.setMaxLines(1); accountState.setEllipsize(TextUtils.TruncateAt.END);
+        section(body,profile,"chat",IconView.CHAT,Ui.LAVENDER,R.string.set_chat,chat.advanced()?t(R.string.set_chat_hint):t(R.string.model),R.string.ag_fast,R.string.auto_title,R.string.ctx_auto);
+        section(body,profile,"limits",IconView.CHART,Ui.GOOD,R.string.subscription_limits,"",R.string.reset_limit,R.string.chatgpt_limits);
+        Category general=category(R.string.set_general);
+        row(general,IconView.PALETTE,Ui.LAVENDER,R.string.th_title,Themes.current.label(),themes,R.string.th_orbit,R.string.th_preview);
+        noticesRow=section(body,general,"notices",IconView.BELL,Ui.ACCENT,R.string.set_notices,t(R.string.nt_allowed),R.string.nt_channel_hint,R.string.nt_results,R.string.nt_names,R.string.nt_active,R.string.nt_done,R.string.nt_error,R.string.nt_test,R.string.nt_away);
+        notifications=new NotificationPanel(context,panels.get("notices"),this::refreshNotices);
+        row(general,IconView.LANGUAGE,Ui.MUTED,R.string.language,Language.locale().getDisplayLanguage(Language.locale()),() -> {
+            ChoiceSheet sheet=new ChoiceSheet(context,t(R.string.language));
+            String[] labels=context.getResources().getStringArray(R.array.languages),codes={"en","ru"};
+            for(int i=0;i<labels.length;i++) { String code=codes[i]; sheet.row(IconView.LANGUAGE,labels[i],code.equals(Language.locale().getLanguage()),() -> {
+                Language.select(context,code); chat.refreshLanguage(); ((android.app.Activity)context).recreate(); }); } sheet.show();
+        });
+        if(chat.advanced()) {
+            Category developer=category(R.string.set_advanced);
+            section(body,developer,"secrets",IconView.KEY,Ui.LAVENDER,R.string.secrets_and_connections,t(R.string.set_secret_hint),R.string.add_secret,R.string.import_key_file);
+            section(body,developer,"tools",IconView.PACKAGE,Ui.ACCENT,R.string.set_tools,t(R.string.set_tools_hint),R.string.install_packages);
+            section(body,developer,"build",IconView.TERMINAL,Ui.WARN,R.string.set_build,t(R.string.set_build_hint),R.string.rs_title,R.string.build_meshell_on_phone,R.string.install_built_meshell);
+        }
+        Category app=category(R.string.set_app);
+        row(app,IconView.TUNE,Ui.ACCENT,R.string.set_mode,t(chat.advanced()?R.string.ws_title:R.string.set_standard),() -> new ThemeDialog(context)
+            .setTitle(t(chat.advanced()?R.string.ws_exit:R.string.ws_title)).setMessage(t(chat.advanced()?R.string.ws_off_note:R.string.ws_on_note))
+            .setNegativeButton(t(R.string.cancel),null).setPositiveButton(t(chat.advanced()?R.string.ws_exit:R.string.enable),(d,w) -> ((MainActivity)context).switchWorkspace(!chat.advanced())).show(),R.string.ws_title,R.string.ws_exit);
+        row(app,IconView.REFRESH,Ui.GOOD,R.string.set_updates,"GitHub",() -> ReleaseDialog.check((android.app.Activity)context),R.string.release_check);
+        row(app,IconView.PHONE,Ui.MUTED,R.string.set_android,t(R.string.set_android_hint),() -> {
+            try { context.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+context.getPackageName()))); }
+            catch(Exception e) { toast(t(R.string.open_meshell_battery_settings_manually)); }
+        },R.string.background);
+        empty=Ui.caption(context,t(R.string.no_results)); Ui.pad(empty,4,20,4,0); empty.setVisibility(GONE); menu.addView(empty);
+        Ui.onQuery(search,this::filter);
+        if(chat.advanced()) {
+            codex=Ui.button(context,"",false,v -> {
+                v.setEnabled(false); toast(Language.text(R.string.checking_codex));
+                chat.updateCodex(result -> { v.setEnabled(true); toast(result); refresh(); });
+            }); LinearLayout packages=panels.get("tools"); packages.addView(codex,Ui.size(context,-1,48)); Ui.gap(packages,20);
 
-Button studio=Ui.button(context,Language.text(R.string.th_title),false,v -> themes.run()); studio.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL);
-IconView.decorate(studio,IconView.PALETTE,IconView.CHEVRON,19,Ui.ACCENT); body.addView(studio,Ui.size(context,-1,52)); Ui.gap(body,8);
-Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Language.locale().getDisplayLanguage(Language.locale()),false,v ->
-            new ThemeDialog(context).setTitle(Language.text(R.string.language)).setItems(context.getResources().getStringArray(R.array.languages),(d,index) -> {
-                Language.select(context,index==0?"en":"ru"); chat.refreshLanguage(); ((android.app.Activity)context).recreate();
-            }).show());
-        IconView.decorate(language,IconView.LANGUAGE,IconView.CHEVRON,18,Ui.MUTED); language.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL); body.addView(language,Ui.size(context,-1,50)); Ui.gap(body,20);
-        Button release=Ui.button(context,Language.text(R.string.release_check),false,v -> ReleaseDialog.check((android.app.Activity)context));
-        IconView.decorate(release,IconView.REFRESH,IconView.CHEVRON,18,Ui.ACCENT); body.addView(release,Ui.size(context,-1,50)); Ui.gap(body,16);
-        body.addView(Ui.section(context,Language.text(R.string.account)));
-        LinearLayout accountRow=Ui.row(context); Ui.pad(accountRow,14,12,8,12); Ui.pressable(accountRow,Ui.PANEL,20,Ui.BORDER);
-        accountRow.addView(Ui.badge(context,IconView.PERSON,Ui.ACCENT,20),Ui.size(context,40,40));
-        LinearLayout names=Ui.column(context); Ui.pad(names,12,0,0,0); names.addView(Ui.bold(context,Language.text(R.string.chatgpt_account),15,Ui.INK)); Ui.gap(names,4);
-        accountState=Ui.text(context,"",12,Ui.MUTED); accountState.setSingleLine(true); accountState.setEllipsize(TextUtils.TruncateAt.END); names.addView(accountState);
-        accountRow.addView(names,new LinearLayout.LayoutParams(0,-2,1));
-        IconView next=new IconView(context,IconView.CHEVRON,null,null); next.color(Ui.FAINT); next.glyphSize(18); accountRow.addView(next,Ui.size(context,32,40));
-        accountRow.setOnClickListener(v -> account.run()); accountRow.setContentDescription(Language.text(R.string.chatgpt_account)); body.addView(accountRow); Ui.gap(body,8);
-        codex=Ui.button(context,"",false,v -> {
-            v.setEnabled(false); toast(Language.text(R.string.checking_codex));
-            chat.updateCodex(result -> { v.setEnabled(true); toast(result); refresh(); });
-        }); body.addView(codex,Ui.size(context,-1,46)); Ui.gap(body,22);
-
-        body.addView(Ui.section(context,Language.text(R.string.packages)));
-        LinearLayout tools=group(body);
-        packagesState=Ui.text(context,Language.text(R.string.packages_checking),12,Ui.MUTED); packagesState.setLineSpacing(Ui.dp(context,3),1); tools.addView(packagesState); Ui.gap(tools,12);
-        tools.addView(Ui.button(context,Language.text(R.string.install_packages),false,v -> choosePackages()),Ui.size(context,-1,46)); Ui.gap(body,22);
-        loadPackages();
-
-        body.addView(Ui.section(context,Language.text(R.string.this_chat_2)));
-        LinearLayout thread=group(body);
-        scope=Ui.bold(context,"",14,Ui.ACCENT); scope.setMaxLines(2); scope.setEllipsize(TextUtils.TruncateAt.END); thread.addView(scope); Ui.gap(thread,12); thread.addView(label(Language.text(R.string.model_and_effort)));
+            packages.addView(Ui.section(context,t(R.string.packages)));
+            LinearLayout tools=group(packages);
+            packagesState=Ui.text(context,Language.text(R.string.packages_checking),12,Ui.MUTED); packagesState.setLineSpacing(Ui.dp(context,3),1); tools.addView(packagesState); Ui.gap(tools,12);
+            tools.addView(Ui.button(context,Language.text(R.string.install_packages),false,v -> choosePackages()),Ui.size(context,-1,-2));
+        } else { packagesState=null; codex=null; }
+        LinearLayout thread=group(panels.get("chat"));
+        scope=Ui.bold(context,"",14,Ui.ACCENT); scope.setMaxLines(2); scope.setEllipsize(TextUtils.TruncateAt.END); thread.addView(scope); Ui.gap(thread,12); thread.addView(label(Language.text(chat.advanced()?R.string.model_and_effort:R.string.model)));
         model=Ui.button(context,"",false,v -> chooseModel()); thread.addView(model,Ui.size(context,-1,48)); Ui.gap(thread,6);
         fast=Ui.toggle(context,Language.text(R.string.ag_fast),false); fast.setMinimumHeight(Ui.dp(context,48)); thread.addView(fast,Ui.size(context,-1,-2));
         fast.setOnClickListener(v -> { AgentConfig current=chat.configuration(); if(chat.ready && OpenAiClient.fast(chat.modelInfo(current.model))) chat.setConfiguration(chat.threadId(),current.speed(fast.isChecked()),chat.profileId); });
-        modelInfo=Ui.caption(context,""); thread.addView(modelInfo); Ui.gap(thread,16);
-        thread.addView(label(Language.text(R.string.input_context_budget_estimated_tokens)));
-        contextSize=Ui.input(context,"",false); contextSize.setInputType(InputType.TYPE_CLASS_NUMBER); contextSize.setText(Integer.toString(chat.contextTokens));
-        thread.addView(contextSize,Ui.size(context,-1,48)); Ui.gap(thread,10);
-        agent=new CheckBox(context); agent.setText(Language.text(R.string.agent_tools)); agent.setTextColor(Ui.INK); agent.setTextSize(14);
-        agent.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT)); agent.setChecked(chat.agentEnabled); thread.addView(agent); Ui.gap(thread,10);
-        thread.addView(Ui.button(context,Language.text(R.string.save_chat_settings),true,v -> {
-            try { chat.configure(Integer.parseInt(contextSize.getText().toString()),agent.isChecked());
-                contextSize.setText(Integer.toString(chat.contextTokens)); toast(Language.text(R.string.settings_saved)); }
-            catch(Exception e) { toast(Language.text(R.string.enter_a_context_number)); }
+        if(chat.advanced()) {
+            modelInfo=Ui.caption(context,""); thread.addView(modelInfo); Ui.gap(thread,16);
+            thread.addView(label(Language.text(R.string.input_context_budget_estimated_tokens)));
+            contextSize=Ui.input(context,Language.text(R.string.ctx_auto),false); contextSize.setInputType(InputType.TYPE_CLASS_NUMBER); contextSize.setText(chat.configuration().budgetText());
+            thread.addView(contextSize,Ui.size(context,-1,48)); Ui.gap(thread,10);
+            agent=new CheckBox(context); agent.setText(Language.text(R.string.agent_tools)); agent.setTextColor(Ui.INK); agent.setTextSize(14);
+            agent.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT)); agent.setChecked(chat.agentEnabled); thread.addView(agent); Ui.gap(thread,10);
+            thread.addView(Ui.button(context,Language.text(R.string.save_chat_settings),true,v -> {
+                try { chat.configure(contextSize.getText().toString(),agent.isChecked());
+                    contextSize.setText(chat.configuration().budgetText()); toast(Language.text(R.string.settings_saved)); }
+                catch(Exception e) { toast(e instanceof NumberFormatException?Language.text(R.string.enter_a_context_number):e.getMessage()); }
         }),Ui.size(context,-1,48)); Ui.gap(thread,12);
-        usage=Ui.caption(context,""); thread.addView(usage); Ui.gap(body,22);
+        usage=Ui.caption(context,""); thread.addView(usage);
 
-        body.addView(Ui.section(context,Language.text(R.string.background)));
-        LinearLayout background=group(body);
-        background.addView(Ui.button(context,Language.text(R.string.android_app_settings),false,v -> {
-            try { context.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+context.getPackageName()))); }
-            catch(Exception e) { toast(Language.text(R.string.open_meshell_battery_settings_manually)); }
-        }),Ui.size(context,-1,48)); Ui.gap(body,22);
-
-        body.addView(Ui.section(context,Language.text(R.string.subscription_limits)));
-        LinearLayout quota=group(body);
+        } else { modelInfo=null; contextSize=null; agent=null; usage=null; }
+        Ui.gap(thread,12);
+        Switch titles=Ui.toggle(context,Language.text(R.string.auto_title),chat.autoTitle());
+        titles.setOnCheckedChangeListener((v,on) -> chat.autoTitle(on)); thread.addView(titles,Ui.size(context,-1,-2));
+        thread.addView(Ui.caption(context,Language.text(R.string.title_cost)));
+        LinearLayout quota=group(panels.get("limits"));
         limits=Ui.text(context,"",13,Ui.INK); limits.setLineSpacing(Ui.dp(context,4),1); limits.setTextIsSelectable(true); quota.addView(limits); Ui.gap(quota,14);
         LinearLayout actions=Ui.row(context);
         actions.addView(Ui.button(context,Language.text(R.string.refresh),false,v -> chat.refreshLimits()),new LinearLayout.LayoutParams(0,Ui.dp(context,46),1));
         reset=Ui.button(context,Language.text(R.string.reset_limit),false,v -> redeem()); reset.setTextSize(14); reset.setSingleLine(true);
         reset.setEllipsize(android.text.TextUtils.TruncateAt.END); reset.setPadding(Ui.dp(context,10),0,Ui.dp(context,10),0);
         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,Ui.dp(context,46),1); rp.leftMargin=Ui.dp(context,8); actions.addView(reset,rp);
-        quota.addView(actions); Ui.gap(body,22);
+        quota.addView(actions);
 
-        body.addView(Ui.section(context,Language.text(R.string.secrets_and_connections)));
-        LinearLayout secrets=group(body);
-        secretStatus=Ui.text(context,"",12,Ui.DANGER); secrets.addView(secretStatus);
-        secretRows=Ui.column(context); secrets.addView(secretRows); Ui.gap(secrets,12);
-        secrets.addView(Ui.button(context,Language.text(R.string.add_secret),false,v -> editSecret(null,null,null)),Ui.size(context,-1,46)); Ui.gap(secrets,8);
-        secrets.addView(Ui.button(context,Language.text(R.string.import_key_file),false,v -> importFile.run()),Ui.size(context,-1,46)); Ui.gap(secrets,8);
-        secrets.addView(Ui.button(context,Language.text(R.string.generate_random_secret),false,v -> {
-            EditText name=entry(Language.text(R.string.secret_name),false);
-            new ThemeDialog(context).setTitle(Language.text(R.string.new_random_secret)).setView(padded(name)).setNegativeButton(Language.text(R.string.cancel),null)
-                .setPositiveButton(Language.text(R.string.create),(d,w) -> { try { chat.tools.vault.generate(name.getText().toString().trim(),32); refreshSecrets(); toast(Language.text(R.string.secret_created)); }
-                    catch(Exception e) { toast(e.getMessage()); } }).show();
-        }),Ui.size(context,-1,46)); Ui.gap(body,22);
+        if(chat.advanced()) {
+            LinearLayout secrets=group(panels.get("secrets"));
+            secretStatus=Ui.text(context,"",12,Ui.DANGER); secrets.addView(secretStatus);
+            secretRows=Ui.column(context); secrets.addView(secretRows); Ui.gap(secrets,12);
+            secrets.addView(Ui.button(context,Language.text(R.string.add_secret),false,v -> editSecret(null,null,null)),Ui.size(context,-1,-2)); Ui.gap(secrets,8);
+            secrets.addView(Ui.button(context,Language.text(R.string.import_key_file),false,v -> importFile.run()),Ui.size(context,-1,-2)); Ui.gap(secrets,8);
+            secrets.addView(Ui.button(context,Language.text(R.string.generate_random_secret),false,v -> {
+                EditText name=entry(Language.text(R.string.secret_name),false);
+                new ThemeDialog(context).setTitle(Language.text(R.string.new_random_secret)).setView(padded(name)).setNegativeButton(Language.text(R.string.cancel),null)
+                    .setPositiveButton(Language.text(R.string.create),(d,w) -> { try { chat.tools.vault.generate(name.getText().toString().trim(),32); refreshSecrets(); toast(Language.text(R.string.secret_created)); }
+                        catch(Exception e) { toast(e.getMessage()); } }).show();
+        }),Ui.size(context,-1,-2));
 
-        body.addView(Ui.section(context,Language.text(R.string.device_and_source)));
-        LinearLayout device=group(body);
+        LinearLayout device=group(panels.get("build"));
         TextView paths=Ui.text(context,Language.text(R.string.source)+ShellBroker.SOURCE+Language.text(R.string.compilers)+ShellBroker.TOOLS+Language.text(R.string.build)+ShellBroker.HOME+"/build/MeShell.apk",11,Ui.MUTED);
         paths.setTypeface(android.graphics.Typeface.MONOSPACE); paths.setLineSpacing(Ui.dp(context,3),1); paths.setTextIsSelectable(true); device.addView(paths); Ui.gap(device,14);
-        device.addView(Ui.button(context,Language.text(R.string.check_environment_and_usb),false,v -> local("environment_info")),Ui.size(context,-1,46)); Ui.gap(device,8);
-        device.addView(Ui.button(context,Language.text(R.string.build_meshell_on_phone),false,v -> local("build_self")),Ui.size(context,-1,46)); Ui.gap(device,8);
-        device.addView(Ui.button(context,Language.text(R.string.install_built_meshell),false,v -> local("install_self")),Ui.size(context,-1,46));
+        device.addView(Ui.button(context,Language.text(R.string.check_environment_and_usb),false,v -> local("environment_info")),Ui.size(context,-1,-2)); Ui.gap(device,8);
+        device.addView(Ui.button(context,Language.text(R.string.build_meshell_on_phone),false,v -> local("build_self")),Ui.size(context,-1,-2)); Ui.gap(device,8);
+        device.addView(Ui.button(context,Language.text(R.string.install_built_meshell),false,v -> local("install_self")),Ui.size(context,-1,-2));
         Ui.gap(device,8); device.addView(Ui.button(context,Language.text(R.string.rs_title),false,v -> restartDialog()),Ui.size(context,-1,50));
+        } else { secretRows=null; secretStatus=null; }
         refresh();
     }
+    private final class Category {
+        final LinearLayout block,card;
+        final String title;
+        final java.util.Map<Ui.MenuRow,String> keys=new java.util.LinkedHashMap<>();
+        Category(int resource) {
+            Context c=getContext(); block=Ui.column(c); Ui.pad(block,0,18,0,0); menu.addView(block);
+            title=t(resource).toLowerCase(Language.locale());
+            TextView label=Ui.bold(c,t(resource),13,Ui.MUTED); Ui.pad(label,6,0,0,8); label.setAccessibilityHeading(true); block.addView(label);
+            card=Ui.card(c);
+            Ui.pad(card,3,3,3,3); block.addView(card);
+        }
+        boolean filter(String query) {
+            boolean all=title.contains(query),matches=false;
+            for(Ui.MenuRow item:keys.keySet()) {
+                boolean found=all || keys.get(item).contains(query) || item.detail.getText().toString().toLowerCase(Language.locale()).contains(query);
+                item.setVisibility(found?VISIBLE:GONE); matches|=found;
+            }
+            block.setVisibility(matches?VISIBLE:GONE); return matches;
+        }
+    }
+    private Category category(int title) { Category group=new Category(title); categories.add(group); return group; }
+    private Ui.MenuRow row(Category group,int icon,int color,int title,String subtitle,Runnable open,int... words) {
+        Ui.MenuRow view=new Ui.MenuRow(getContext(),icon,color,t(title),subtitle,open); group.card.addView(view);
+        StringBuilder keys=new StringBuilder(t(title));
+        for(int word:words) keys.append(' ').append(t(word));
+        group.keys.put(view,keys.toString().toLowerCase(Language.locale())); return view;
+    }
+    private Ui.MenuRow section(LinearLayout body,Category group,String key,int icon,int color,int title,String subtitle,int... words) {
+        LinearLayout panel=Ui.column(getContext()); panels.put(key,panel); titles.put(key,title); panel.setVisibility(GONE); body.addView(panel);
+        return row(group,icon,color,title,subtitle,() -> open(key),words);
+    }
+    private void filter() {
+        String query=search.getText().toString().toLowerCase(Language.locale()).trim(); boolean any=false;
+        for(Category category:categories) any|=category.filter(query);
+        empty.setVisibility(any?GONE:VISIBLE);
+    }
+    String route() { return route; }
+    void open(String key) {
+        if(!key.isEmpty() && !panels.containsKey(key)) return;
+        if(route.equals(key)) return;
+        if(route.isEmpty()) menuTop=scroll.getScrollY();
+        android.view.View focus=findFocus();
+        if(focus!=null) {
+            getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(focus.getWindowToken(),0); focus.clearFocus();
+        }
+        route=key; heading.setText(t(key.isEmpty()?R.string.settings:titles.get(key)));
+        menu.setVisibility(key.isEmpty()?VISIBLE:GONE);
+        for(String name:panels.keySet()) panels.get(name).setVisibility(name.equals(key)?VISIBLE:GONE);
+        if(key.equals("tools")) loadPackages();
+        if(key.equals("notices")) notifications.open();
+        refresh(); refreshNotices(); Ui.reveal(key.isEmpty()?menu:panels.get(key));
+        scroll.post(() -> { if(key.equals(route)) scroll.scrollTo(0,key.isEmpty()?menuTop:0); });
+    }
+    boolean back() {
+        if(!route.isEmpty()) { open(""); return true; }
+        if(search.length()>0) { search.setText(""); return true; }
+        return false;
+    }
+    void refreshNotices() { noticesRow.detail.setText(t(notifications.refresh(route.equals("notices")))); }
     private LinearLayout group(LinearLayout body) { LinearLayout card=Ui.card(getContext()); body.addView(card); return card; }
     private TextView label(String text) { TextView v=Ui.bold(getContext(),text,12,Ui.MUTED); Ui.pad(v,2,0,0,8); return v; }
     private LinearLayout padded(android.view.View view) { LinearLayout box=Ui.column(getContext()); Ui.pad(box,22,10,22,4); box.addView(view); return box; }
@@ -135,16 +222,15 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
     }
     private void toast(String value) { Toast.makeText(getContext(),value,Toast.LENGTH_LONG).show(); }
     private void chooseModel() {
-        List<String> models=chat.modelChoices();
-        new ThemeDialog(getContext()).setTitle(Language.text(R.string.model)).setItems(models.toArray(new String[0]),(d,index) -> {
-            String selected=models.get(index); List<String> levels=chat.effortsFor(selected); levels.add(0,Language.text(R.string.ag_auto));
-            new ThemeDialog(getContext()).setTitle(Language.text(R.string.reasoning_effort)+" · "+selected).setItems(levels.toArray(new String[0]),(x,y) -> {
-                chat.selectModel(selected,y==0?"auto":levels.get(y)); refresh();
-            }).show();
-        }).setNeutralButton(Language.text(R.string.refresh_list),(d,w) -> {
-            toast(Language.text(R.string.loading_model_catalog));
-            chat.reloadModels(failure -> { if(!failure.isEmpty()) toast(failure); chooseModel(); });
-        }).show();
+        ChoiceSheet sheet=new ChoiceSheet(getContext(),Language.text(R.string.model));
+        for(String selected:chat.modelChoices()) sheet.row(IconView.CHAT,selected,selected.equals(chat.model),() -> {
+            if(!chat.advanced()) { if(!selected.equals(chat.model)) chat.selectModel(selected,"auto"); refresh(); return; }
+            ChoiceSheet effort=new ChoiceSheet(getContext(),Language.text(R.string.reasoning_effort)+" · "+selected);
+            List<String> levels=chat.effortsFor(selected); levels.add(0,"auto");
+            for(String level:levels) effort.row(IconView.TUNE,"auto".equals(level)?Language.text(R.string.ag_auto):level,selected.equals(chat.model) && level.equals(chat.effort),() -> { chat.selectModel(selected,level); refresh(); }); effort.show();
+        });
+        sheet.row(IconView.REFRESH,Language.text(R.string.refresh_list),false,() -> { toast(Language.text(R.string.loading_model_catalog)); chat.reloadModels(failure -> {
+            if(((android.app.Activity)getContext()).isDestroyed()) return; if(!failure.isEmpty()) toast(failure); else chooseModel(); }); }); sheet.show();
     }
     private String window(String label,JSONObject window) {
         if(window==null) return "";
@@ -310,20 +396,24 @@ Button language=Ui.button(context,Language.text(R.string.language)+"  ·  "+Lang
         },"meshell-local-tool").start();
     }
     void refresh() {
-        if(chat.ready && configuredThread!=chat.threadId()) {
-            configuredThread=chat.threadId(); contextSize.setText(Integer.toString(chat.contextTokens)); agent.setChecked(chat.agentEnabled);
+        if(contextSize!=null && chat.ready && configuredThread!=chat.threadId()) {
+            configuredThread=chat.threadId(); contextSize.setText(chat.configuration().budgetText()); agent.setChecked(chat.agentEnabled);
         }
         accountState.setText(chat.authenticated?chat.authLabel:Language.text(R.string.not_connected));
-        codex.setText(String.format(Language.locale(),Language.text(R.string.update_codex),chat.codexVersion()));
-        scope.setText(chat.threadTitle+" · "+chat.configuration().name);
-        model.setText(chat.model+" / "+(chat.effortsFor(chat.model).contains(chat.effort)?chat.effort:Language.text(R.string.ag_auto))+"  ⌄");
+        if(codex!=null) codex.setText(String.format(Language.locale(),Language.text(R.string.update_codex),chat.codexVersion()));
+        scope.setText(chat.threadTitle+(codex!=null?" · "+chat.configuration().name:""));
+        model.setText(chat.model+(codex==null?"":" / "+(chat.effortsFor(chat.model).contains(chat.effort)?chat.effort:Language.text(R.string.ag_auto)))+"  ⌄");
         AgentDialogs.showSpeed(fast,chat,chat.model,chat.configuration().fast);
-        int max=chat.modelInfo(chat.model).optInt("context_window"); modelInfo.setText(max>0?Language.text(R.string.model_context_limit)+max+Language.text(R.string.tokens):Language.text(R.string.model_context_limit_unavailable));
-        usage.setText(Language.text(R.string.context_2)+chat.contextEstimate+Language.text(R.string.input)+chat.lastInputTokens);
+        if(modelInfo!=null) {
+            ContextBudget.Window w=chat.window(chat.configuration());
+            modelInfo.setText(AgentDialogs.windowInfo(w)+"\n"+Language.text(R.string.ctx_help));
+            usage.setVisibility(chat.taskThread==chat.threadId() && chat.contextEstimate>0?VISIBLE:GONE);
+            usage.setText(Language.text(R.string.context_2)+chat.contextEstimate+Language.text(R.string.input)+chat.lastInputTokens);
+        }
         limits.setText(quota(chat.limits)+Language.text(R.string.available_resets_2)+chat.availableResets()+
             (chat.limitsUpdated>0?Language.text(R.string.updated)+new SimpleDateFormat("HH:mm:ss",Language.locale()).format(new Date(chat.limitsUpdated)):"")+
             (chat.limitsError.isEmpty()?"":"\n"+chat.limitsError));
         reset.setEnabled(chat.canResetLimits()); reset.setAlpha(reset.isEnabled()?1:.45f);
-        if(secretRevision!=chat.tools.vault.revision) refreshSecrets();
+        if(route.equals("secrets") && secretRows!=null && secretRevision!=chat.tools.vault.revision) refreshSecrets();
     }
 }

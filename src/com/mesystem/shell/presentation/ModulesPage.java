@@ -34,17 +34,18 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class ModulesPage extends LinearLayout {
-    interface Work { JSONObject run(OpenAiClient.Cancel cancel) throws Exception; }
+    interface Work<T> { T run(OpenAiClient.Cancel cancel) throws Exception; }
     /** Routes besides module IDs: the catalogue, one catalogue entry and the publishing rules. */
     static final String STORE="@store",ITEM="@store:",RULES="@rules";
     final Activity activity;
+    final boolean advanced;
     final ModuleHub hub;
     final Consumer<String> toChat;
     private final Runnable pickModule;
     private final Consumer<JSONObject> saveModule;
     private final FrameLayout stage;
     private final TextView title,subtitle;
-    private final IconView back,add,reload;
+    private final IconView back,add,reload,options;
     private final Button mine,catalog;
     private final LinearLayout tabs;
     private final MarketPage market;
@@ -57,17 +58,19 @@ final class ModulesPage extends LinearLayout {
     private Runnable leave;
     private long screenEpoch;
 
-    ModulesPage(Activity activity,ModuleHub hub,Runnable pickModule,Consumer<String> toChat,Consumer<JSONObject> saveModule) {
-        super(activity); this.activity=activity; this.hub=hub; this.pickModule=pickModule; this.toChat=toChat; this.saveModule=saveModule;
+    ModulesPage(Activity activity,ModuleHub hub,boolean advanced,Runnable pickModule,Consumer<String> toChat,Consumer<JSONObject> saveModule) {
+        super(activity); this.advanced=advanced; this.activity=activity; this.hub=hub; this.pickModule=pickModule; this.toChat=toChat; this.saveModule=saveModule;
         setOrientation(VERTICAL); market=new MarketPage(this);
         LinearLayout heading=Ui.row(activity); Ui.pad(heading,8,10,8,6);
         back=new IconView(activity,IconView.BACK,Language.text(R.string.module_list),v -> back()); heading.addView(back,Ui.size(activity,48,48));
-        LinearLayout labels=Ui.column(activity); Ui.pad(labels,12,0,0,0); title=Ui.bold(activity,Language.text(R.string.modules),24,Ui.INK); title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END); labels.addView(title); Ui.gap(labels,5);
+        LinearLayout labels=Ui.column(activity); Ui.pad(labels,12,0,0,0); title=Ui.pageTitle(activity,Language.text(R.string.modules)); title.setSingleLine(true);
+        labels.addView(title); Ui.gap(labels,5);
         subtitle=Ui.text(activity,"",12,Ui.MUTED); subtitle.setSingleLine(true); subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         labels.addView(subtitle); heading.addView(labels,new LayoutParams(0,-2,1));
         reload=new IconView(activity,IconView.REFRESH,Language.text(R.string.refresh_catalog),v -> market.refresh()); heading.addView(reload,Ui.size(activity,48,48));
-        add=new IconView(activity,IconView.PLUS,Language.text(R.string.add_module),v -> addModule()); heading.addView(add,Ui.size(activity,48,48)); addView(heading);
+        add=new IconView(activity,IconView.PLUS,Language.text(R.string.add_module),v -> addModule()); heading.addView(add,Ui.size(activity,48,48));
+        options=new IconView(activity,IconView.MORE,null,v -> { JSONObject item=module(current); if(item!=null) manage(item); });
+        heading.addView(options,Ui.size(activity,48,48)); addView(heading);
         mine=Ui.button(activity,Language.text(R.string.my_modules),true,v -> open("")); catalog=Ui.button(activity,Language.text(R.string.catalog),false,v -> open(STORE));
         tabs=Ui.tabs(activity,mine,catalog); LayoutParams tl=Ui.size(activity,-1,46); tl.setMargins(Ui.dp(activity,16),0,Ui.dp(activity,16),Ui.dp(activity,6)); addView(tabs,tl);
         stage=new FrameLayout(activity); addView(stage,new LayoutParams(-1,0,1)); open("");
@@ -76,14 +79,17 @@ final class ModulesPage extends LinearLayout {
         boolean resumed=value && !active; active=value; if(monitor!=null) monitor.active(value); if(!value && leave!=null) leave.run();
         if(resumed && (current.equals("mascot") || current.equals(MathModule.ID))) show(current);
     }
+    void dispose() { active(false); screenEpoch++; io.shutdown(); }
     String route() { return current; }
     boolean back() {
+        if(leave!=null && current.equals("notes")) { show(current); return true; }
         if(current.isEmpty()) return false;
         show(!history.isEmpty()?history.pop():current.startsWith(ITEM) || current.equals(RULES)?STORE:""); return true;
     }
     private static boolean top(String id) { return id.isEmpty() || id.equals(STORE); }
     void open(String id) {
         // Reopening a screen that is already behind this one returns to it, so module ↔ catalogue page links do not loop.
+        if(!advanced && RULES.equals(id)) id=STORE;
         if(top(id)) history.clear();
         else if(history.contains(id)) { while(!history.isEmpty() && !history.pop().equals(id)) { } }
         else if(!id.equals(current)) history.push(current);
@@ -94,20 +100,25 @@ final class ModulesPage extends LinearLayout {
         if(monitor!=null) { monitor.active(false); monitor=null; }
         current=id; screenEpoch++; stage.removeAllViews();
         boolean root=top(id);
-        back.setVisibility(root?GONE:VISIBLE); add.setVisibility(root?VISIBLE:GONE); reload.setVisibility(id.equals(STORE)?VISIBLE:GONE);
+        options.setVisibility(GONE);
+        back.setVisibility(root?GONE:VISIBLE); add.setVisibility(root && advanced?VISIBLE:GONE); reload.setVisibility(id.equals(STORE)?VISIBLE:GONE);
         tabs.setVisibility(root?VISIBLE:GONE); Ui.selected(mine,id.isEmpty()); Ui.selected(catalog,id.equals(STORE));
         ((View)title.getParent()).setPadding(Ui.dp(activity,root?12:4),0,0,0);
         if(id.isEmpty()) { heading(Language.text(R.string.modules),""); installed(); return; }
         if(id.equals(STORE)) { heading(Language.text(R.string.modules),Language.text(R.string.catalog_subtitle)); market.store(body()); return; }
         if(id.startsWith(ITEM)) { heading(Language.text(R.string.catalog),""); market.detail(body(),id.substring(ITEM.length())); return; }
         if(id.equals(RULES)) { heading(Language.text(R.string.rules_title),Language.text(R.string.catalog)); market.rules(body()); return; }
-        if(!hub.enabled(id)) { hub.enabled(id,true); }
         JSONObject module=module(id);
+        if(!advanced && module!=null) { options.setVisibility(VISIBLE); options.setContentDescription(activity.getString(R.string.module_options,module.optString("title"))); }
         heading(module==null?id:module.optString("title"),module==null?Language.text(R.string.meshell):byline(module));
+        if(module==null || !hub.enabled(id)) {
+            LinearLayout box=body(); status(box,Language.text(module==null?R.string.module_not_found:R.string.ws_disabled));
+            if(module!=null) action(box,Language.text(R.string.enable),true,() -> { hub.enabled(id,true); show(id); }); return;
+        }
         switch(id) {
             case MathModule.ID: MathPage.show(this,body()); break;
             case "notes": notes(); break;
-            case "device": monitor=new MonitorPage(activity,hub); stage.addView(monitor); monitor.active(active); break;
+            case "device": monitor=new MonitorPage(activity,hub,advanced); stage.addView(monitor); monitor.active(active); break;
             case "mascot": mascot(); break;
             case "github": github(); break;
             default: extension(id,module); break;
@@ -136,14 +147,14 @@ final class ModulesPage extends LinearLayout {
         Button b=Ui.button(activity,label,primary,v -> run.run()); parent.addView(b,Ui.size(activity,-1,50)); Ui.gap(parent,10); return b;
     }
     private LinearLayout card(LinearLayout parent,String heading,String note,int icon,Runnable run) {
-        return card(parent,heading,note,icon,Ui.ACCENT,run,null);
+        return card(parent,heading,note,Ui.badge(activity,icon,Ui.ACCENT,21),run,null);
     }
-    private LinearLayout card(LinearLayout parent,String heading,String note,int icon,int tone,Runnable run,Runnable options) {
+    private LinearLayout card(LinearLayout parent,String heading,String note,View badge,Runnable run,Runnable options) {
         LinearLayout card=Ui.row(activity); Ui.pad(card,14,12,options==null?12:6,12);
 
-        if(run!=null) { Ui.pressable(card,Ui.PANEL,15,Ui.BORDER); card.setOnClickListener(v -> run.run()); card.setContentDescription(heading); }
-        else card.setBackground(Ui.shape(activity,Ui.PANEL,15,Ui.BORDER));
-        card.addView(Ui.badge(activity,icon,tone,21),Ui.size(activity,40,40));
+        if(run!=null) { Ui.pressable(card,Ui.PANEL,18,0); card.setOnClickListener(v -> run.run()); card.setContentDescription(heading); }
+        else card.setBackground(Ui.shape(activity,Ui.PANEL,18,0));
+        card.addView(badge,Ui.size(activity,40,40));
         LinearLayout texts=Ui.column(activity); Ui.pad(texts,12,2,0,0);
         TextView name=Ui.bold(activity,heading,15,Ui.INK); name.setMaxLines(2); name.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(name); Ui.gap(texts,5);
         TextView text=Ui.text(activity,note,12,Ui.MUTED); text.setMaxLines(options==null?4:2); text.setLineSpacing(Ui.dp(activity,2),1); text.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(text);
@@ -160,33 +171,51 @@ final class ModulesPage extends LinearLayout {
         try { JSONArray tools=hub.market.tools(); for(int i=0;i<tools.length();i++) listed.put(tools.getJSONObject(i).getString("id"),tools.getJSONObject(i)); } catch(Exception ignored) { }
         try {
             JSONArray modules=hub.list(); subtitle(Language.quantity(R.plurals.module_count,modules.length()));
+            boolean hasShortcuts=false,hasOthers=false;
+            if(!advanced) for(int i=0;i<modules.length();i++) {
+                JSONObject module=modules.getJSONObject(i); int hint=sampleHint(module); if(hint==0) continue;
+                if(!hasShortcuts) { body.addView(Ui.section(activity,Language.text(R.string.mod_try))); hasShortcuts=true; }
+                int tone=module.optString("id").equals("notes")?Ui.LAVENDER:module.optString("id").equals("device")?Ui.GOOD:Ui.ACCENT;
+                installedTile(body,module,Language.text(hint),Ui.badge(activity,MarketPage.glyph(module),tone,21));
+            }
             for(int i=0;i<modules.length();i++) {
                 JSONObject module=modules.getJSONObject(i); String id=module.getString("id"); JSONObject tool=listed.get(id);
+                if(hasShortcuts && sampleHint(module)!=0) continue;
+                if(hasShortcuts && !hasOthers) { body.addView(Ui.section(activity,Language.text(R.string.mod_others))); hasOthers=true; }
                 boolean enabled=module.optBoolean("enabled"),update=tool!=null && Marketplace.update(tool),waiting=module.optJSONArray("missing")!=null && module.optJSONArray("missing").length()>0;
                 String description=module.optString("description");
                 String note=!enabled?Language.text(R.string.disabled):update?Language.text(R.string.update_available):waiting?Language.text(R.string.needs_approval):description.isEmpty()?byline(module):description;
                 int tone=!enabled?Ui.MUTED:waiting?Ui.WARN:module.has("category")?MarketPage.tint(module):id.equals("device")?Ui.GOOD:id.equals("notes") || id.equals("github")?Ui.LAVENDER:Ui.ACCENT;
-                LinearLayout tile=card(body,module.optString("title"),note,MarketPage.glyph(module),tone,() -> open(id),() -> manage(module));
-                tile.setContentDescription(module.optString("title")+". "+note); tile.setOnLongClickListener(v -> { manage(module); return true; });
+                View badge=enabled && !waiting?MarketPage.badge(activity,module,tone,21):Ui.badge(activity,MarketPage.glyph(module),tone,21);
+                installedTile(body,module,note,badge);
             }
         } catch(Exception e) { status(body,e.getMessage()); }
         Ui.gap(body,6);
         card(body,Language.text(R.string.catalog),listed.isEmpty()?Language.text(R.string.catalog_invite):Language.quantity(R.plurals.module_count,listed.size())+" · "+Language.text(R.string.catalog_invite),IconView.STORE,() -> open(STORE));
     }
+    private int sampleHint(JSONObject module) {
+        if(!module.optBoolean("enabled")) return 0;
+        switch(module.optString("id")) { case MathModule.ID: return R.string.mod_try_math; case "notes": return R.string.mod_try_notes; case "device": return R.string.mod_try_device; default: return 0; }
+    }
+    private void installedTile(LinearLayout body,JSONObject module,String note,View badge) {
+        String name=module.optString("title"),id=module.optString("id");
+        LinearLayout tile=card(body,name,note,badge,() -> open(id),advanced?() -> manage(module):null);
+        tile.setContentDescription(name+". "+note); tile.setOnLongClickListener(v -> { manage(module); return true; });
+    }
     private void manage(JSONObject module) {
         String id=module.optString("id"); boolean enabled=hub.enabled(id),custom=!hub.builtin(id);
-        List<String> labels=new ArrayList<>(); List<Runnable> runs=new ArrayList<>();
-        labels.add(enabled?Language.text(R.string.disable):Language.text(R.string.enable)); runs.add(() -> { hub.enabled(id,!enabled); show(current); });
-        labels.add(Language.text(R.string.clear_module_data)); runs.add(() -> new ThemeDialog(activity).setTitle(Language.text(R.string.clear_data_for)+module.optString("title")+"»?")
-            .setMessage(Language.text(R.string.local_module_data_will_be_deleted))
-            .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.clear),(x,y) -> { try { hub.clear(id); show(current); } catch(Exception e) { toast(e.getMessage()); } }).show());
-        if(custom) {
-            if("catalog".equals(module.optString("source"))) { labels.add(Language.text(R.string.catalog_page)); runs.add(() -> open(ITEM+id)); }
-            else { labels.add(Language.text(R.string.publish_to_catalog)); runs.add(() -> market.publish(id)); }
-            labels.add(Language.text(R.string.export_module)); runs.add(() -> exportModule(id));
-            labels.add(Language.text(R.string.remove_custom_module)); runs.add(() -> { hub.remove(id); show(current); });
+        ChoiceSheet sh=new ChoiceSheet(activity,module.optString("title"));
+        sh.row(IconView.POWER,Language.text(enabled?R.string.disable:R.string.enable),false,() -> { hub.enabled(id,!enabled); show(current); });
+        if(custom && advanced) {
+            boolean listed="catalog".equals(module.optString("source"));
+            sh.row(IconView.STORE,Language.text(listed?R.string.catalog_page:R.string.publish_to_catalog),false,() -> { if(listed) open(ITEM+id); else market.publish(id); });
+            sh.row(IconView.SAVE,Language.text(R.string.export_module),false,() -> exportModule(id));
         }
-        new ThemeDialog(activity).setTitle(module.optString("title")).setItems(labels.toArray(new String[0]),(d,n) -> runs.get(n).run()).show();
+        if(advanced) sh.danger(IconView.TRASH,Language.text(R.string.clear_module_data),() -> new ThemeDialog(activity).setTitle(Language.text(R.string.clear_data_for)+module.optString("title")+"»?")
+            .setMessage(Language.text(R.string.local_module_data_will_be_deleted)).setNegativeButton(Language.text(R.string.cancel),null)
+            .setPositiveButton(Language.text(R.string.clear),(d,w) -> { try { hub.clear(id); show(current); } catch(Exception e) { toast(e.getMessage()); } }).show());
+        if(custom) sh.danger(IconView.TRASH,Language.text(R.string.remove_custom_module),() -> new ThemeDialog(activity).setTitle(Language.text(R.string.remove_custom_module)).setMessage(module.optString("title"))
+            .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.delete_2),(d,w) -> { hub.remove(id); show(current); }).show()); sh.show();
     }
     /** Every way to get a module, from the catalogue first to raw JSON last. */
     private void addModule() {
@@ -224,7 +253,7 @@ final class ModulesPage extends LinearLayout {
     }
     /** File and pasted imports show the same permission consent as catalogue installs, with the full JSON one tap away. */
     private void confirmModule(JSONObject value) throws Exception {
-        market.consent(Language.text(R.string.import_replace_module),value.optString("title")+" · "+Language.text(R.string.your_module),IconView.TERMINAL,Ui.ACCENT,hub.permissions(value),value.optJSONArray("packages"),
+        market.consent(Language.text(R.string.import_replace_module),value.optString("title")+" · "+Language.text(R.string.your_module),Ui.badge(activity,IconView.TERMINAL,Ui.ACCENT,22),hub.permissions(value),value.optJSONArray("packages"),
             Language.text(R.string.add),() -> { try { hub.install(value,true); open(""); toast(Language.text(R.string.module_added)); } catch(Exception e) { toast(e.getMessage()); } },
             Language.text(R.string.show_json),() -> { try { new ThemeDialog(activity).setTitle(value.optString("title")).setView(modulePreview(value))
                 .setNegativeButton(Language.text(R.string.cancel),null).setPositiveButton(Language.text(R.string.back),(d,w) -> { try { confirmModule(value); } catch(Exception e) { toast(e.getMessage()); } }).show(); } catch(Exception e) { toast(e.getMessage()); } });
@@ -239,11 +268,18 @@ final class ModulesPage extends LinearLayout {
     private EditText edit(String hint,boolean multiline) {
         return Ui.input(activity,hint,multiline);
     }
-    void job(TextView status,Work work,Consumer<JSONObject> done) {
-        long epoch=screenEpoch; OpenAiClient.Cancel cancel=new OpenAiClient.Cancel(); status.setText(Language.text(R.string.loading));
+    void job(TextView status,Work<JSONObject> work,Consumer<JSONObject> done) {
+        status.setText(Language.text(R.string.loading));
+        job(work,result -> { status.setText(""); done.accept(result); },status::setText);
+    }
+    private <T> void job(Work<T> work,Consumer<T> done,Consumer<String> failed) {
+        long epoch=screenEpoch; OpenAiClient.Cancel cancel=new OpenAiClient.Cancel();
         io.execute(() -> {
-            try { JSONObject result=work.run(cancel); main.post(() -> { if(epoch==screenEpoch) { status.setText(""); done.accept(result); } }); }
-            catch(Exception e) { main.post(() -> { if(epoch==screenEpoch) status.setText(e.getMessage()); }); }
+            Runnable report;
+            try { T value=work.run(cancel); report=() -> done.accept(value); }
+            catch(Exception e) { report=() -> failed.accept(e.getMessage()); }
+            Runnable deliver=report;
+            main.post(() -> { if(epoch==screenEpoch && !activity.isDestroyed()) deliver.run(); });
         });
     }
     private void details(String title,String value) {
@@ -251,7 +287,7 @@ final class ModulesPage extends LinearLayout {
         TextView text=Ui.text(activity,value,12,Ui.INK); text.setTypeface(android.graphics.Typeface.MONOSPACE); text.setLineSpacing(Ui.dp(activity,2),1); Ui.pad(text,22,12,22,20); text.setTextIsSelectable(true);
         android.widget.HorizontalScrollView wide=new android.widget.HorizontalScrollView(activity); wide.addView(text);
         ScrollView scroll=new ScrollView(activity); scroll.addView(wide);
-        new ThemeDialog(activity).setTitle(title).setView(scroll).setPositiveButton(Language.text(R.string.close),null).setNeutralButton(Language.text(R.string.send_to_chat),(d,w) -> toChat.accept(value)).show();
+        new ThemeDialog(activity).setTitle(title).setView(scroll).setPositiveButton(Language.text(R.string.close),null).setNegativeButton(Language.text(R.string.copy_text),(d,w) -> activity.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(title,value))).setNeutralButton(Language.text(R.string.ws_to_draft),(d,w) -> toChat.accept(value)).show();
     }
     void toast(String text) { Toast.makeText(activity,text,Toast.LENGTH_LONG).show(); }
     void browse(String url) {
@@ -262,11 +298,20 @@ final class ModulesPage extends LinearLayout {
         LinearLayout body=body(); action(body,Language.text(R.string.new_note),true,() -> noteEditor(0,"",""));
         try { JSONArray notes=hub.notes();
             if(notes.length()==0) status(body,Language.text(R.string.no_notes));
-            for(int i=0;i<notes.length();i++) { JSONObject n=notes.getJSONObject(i); card(body,n.optString("title"),n.optString("body"),IconView.NOTES,() -> noteEditor(n.optLong("id"),n.optString("title"),n.optString("body"))); }
+            if(notes.length()>0) {
+                EditText search=edit(Language.text(R.string.ws_find_note),false); body.addView(Ui.searchBox(activity,search),Ui.size(activity,-1,48)); Ui.gap(body,10);
+                LinearLayout rows=Ui.column(activity); body.addView(rows); List<String> haystack=new ArrayList<>();
+                for(int i=0;i<notes.length();i++) { JSONObject n=notes.getJSONObject(i); String title=n.optString("title"),text=n.optString("body"); haystack.add((title+"\n"+text).toLowerCase(java.util.Locale.ROOT));
+                    card(rows,title,text,IconView.NOTES,() -> noteEditor(n.optLong("id"),title,text)); }
+                TextView empty=status(body,Language.text(R.string.no_results)); empty.setVisibility(GONE);
+                search.addTextChangedListener(new TextWatcher() { public void beforeTextChanged(CharSequence s,int a,int c,int n) {} public void afterTextChanged(Editable e) {}
+                    public void onTextChanged(CharSequence s,int a,int b,int c) { String q=s.toString().trim().toLowerCase(java.util.Locale.ROOT); int matches=0;
+                        for(int i=0;i<haystack.size();i++) { boolean show=haystack.get(i).contains(q); rows.getChildAt(i).setVisibility(show?VISIBLE:GONE); if(show) matches++; } empty.setVisibility(matches==0?VISIBLE:GONE); } });
+            }
         } catch(Exception e) { status(body,e.getMessage()); }
     }
     private void noteEditor(long initialId,String initialTitle,String initialBody) {
-        if(leave!=null) leave.run(); stage.removeAllViews(); screenEpoch++;
+        if(leave!=null) leave.run(); stage.removeAllViews(); screenEpoch++; options.setVisibility(GONE);
         LinearLayout body=Ui.column(activity); Ui.pad(body,16,8,16,14); stage.addView(body);
         EditText name=edit(Language.text(R.string.title),false); name.setText(initialTitle); body.addView(name,Ui.size(activity,-1,52)); Ui.gap(body,10);
         EditText text=edit(Language.text(R.string.write_a_note),true); text.setText(initialBody); text.setGravity(Gravity.TOP); text.setTextSize(17); text.setLineSpacing(Ui.dp(activity,5),1);
@@ -312,6 +357,7 @@ final class ModulesPage extends LinearLayout {
         });
         action(body,Language.text(R.string.github_repositories),false,() -> githubRun(status,"repos",null,Language.text(R.string.github_repositories)));
         EditText repo=edit("owner/repo",false); repo.setText(hub.prefs.getString("github-repo","")); body.addView(repo,Ui.size(activity,-1,52)); Ui.gap(body,10);
+        repo.setHint("owner/repo · https://github.com/…");
         int[] labels={R.string.github_repository,R.string.github_issues,R.string.github_pull_requests,R.string.github_runs};
         String[] names={"repo","issues","prs","runs"};
         for(int i=0;i<names.length;i++) { String name=names[i],label=Language.text(labels[i]);
@@ -330,14 +376,28 @@ final class ModulesPage extends LinearLayout {
             try { hub.github.connect(token.getText().toString()); dialog.dismiss(); open("github"); } catch(Exception e) { toast(e.getMessage()); }
         })); dialog.show();
     }
+    private void mark(Button run,int symbol,ModuleArt art,boolean primary) {
+        run.setSelected(primary);
+        IconView.decorate(run,symbol,primary?IconView.PLAY:0,19,primary?Ui.BG:art.accent());
+    }
     /** A custom module: pending approvals first, then its actions, its permissions and how it reached this phone. */
     private void extension(String id,JSONObject module) {
-        LinearLayout body=body(); TextView status=status(body,"");
-        if(module==null) { status.setText(Language.text(R.string.module_not_found)); return; }
-        if(!module.optString("description").isEmpty()) status(body,module.optString("description"));
+        LinearLayout body=body();
+        ModuleArt art=ModuleArt.create(activity,module,true);
+        String description=module.optString("description");
+        if(art!=null) {
+            LinearLayout hero=art.heading();
+            TextView about=Ui.text(activity,description.isEmpty()?module.optString("title"):description,14,Ui.INK);
+            Ui.pad(about,14,0,0,0); about.setLineSpacing(Ui.dp(activity,3),1);
+            hero.addView(about,new LayoutParams(0,-2,1)); body.addView(hero,Ui.size(activity,-1,-2));
+        }
+        TextView status=status(body,"");
+        if(art!=null) status.setVisibility(GONE);
+        if(art==null && !description.isEmpty()) status(body,description);
+        if(!advanced) status(body,Language.text(R.string.mod_helper));
         JSONArray missing=module.optJSONArray("missing"); boolean waiting=missing!=null && missing.length()>0;
         if(waiting) {
-            LinearLayout box=Ui.column(activity); box.setBackground(Ui.shape(activity,0x24f7d07a,20,0)); Ui.pad(box,16,14,16,14);
+            LinearLayout box=Ui.column(activity); box.setBackground(Ui.shape(activity,Ui.wash(Ui.WARN,36),20,0)); Ui.pad(box,16,14,16,14);
             box.addView(Ui.bold(activity,Language.text(R.string.needs_approval),15,Ui.WARN)); Ui.gap(box,10);
             market.permissionRows(box,missing,module.optJSONArray("packages"));
             box.addView(Ui.button(activity,Language.text(R.string.allow),true,v -> { try { hub.grant(id); show(id); } catch(Exception e) { toast(e.getMessage()); } }),Ui.size(activity,-1,46));
@@ -345,18 +405,43 @@ final class ModulesPage extends LinearLayout {
         }
         try {
             JSONObject tool=hub.market.tool(id);
-            if(tool!=null && Marketplace.update(tool)) { action(body,Language.text(R.string.update_to)+tool.optString("version"),true,() -> market.install(tool,status)); }
+            if(tool!=null && Marketplace.update(tool)) { status.setVisibility(VISIBLE); action(body,Language.text(R.string.update_to)+tool.optString("version"),true,() -> market.install(tool,status)); }
         } catch(Exception ignored) { }
+        ActionCard output=new ActionCard(activity,art);
+        List<Button> buttons=new ArrayList<>();
+        List<Integer> symbols=new ArrayList<>();
         JSONArray actions=module.optJSONArray("actions");
-        for(int n=0;actions!=null && n<actions.length();n++) { JSONObject action=actions.optJSONObject(n); String name=action.optString("id");
-            Button run=action(body,action.optString("label",name),false,() -> job(status,c -> hub.execute(id,name,new JSONObject(),c),result -> details(action.optString("label",name),result.optString("output",result.toString()))));
-            run.setEnabled(!waiting); }
+        for(int n=0;actions!=null && n<actions.length();n++) { JSONObject action=actions.optJSONObject(n); String name=action.optString("id"),label=action.optString("label",name);
+            Button run=Ui.button(activity,label,n==0,null); run.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            int symbol=art==null?IconView.PLAY:ActionScene.symbol(id,name); symbols.add(symbol);
+            if(art!=null) {
+                run.setSingleLine(false); Ui.pad(run,16,12,16,12);
+                mark(run,symbol,art,n==0);
+            } else IconView.decorate(run,symbol,0,18,n==0?Ui.BG:Ui.ACCENT);
+            run.setEnabled(!waiting); body.addView(run,Ui.size(activity,-1,-2)); run.setMinimumHeight(Ui.dp(activity,48)); Ui.gap(body,6);
+            buttons.add(run); run.setOnClickListener(v -> {
+                for(int i=0;i<buttons.size();i++) {
+                    Button b=buttons.get(i); b.setEnabled(false);
+                    if(art!=null && b.isSelected()!=(b==run)) {
+                        Ui.buttonStyle(b,b==run); mark(b,symbols.get(i),art,b==run);
+                    }
+                }
+                output.start(label,symbol);
+                Consumer<ActionCard.Reply> finish=reply -> {
+                    for(Button b:buttons) b.setEnabled(true);
+                    output.finish(label,reply,() -> details(label,reply.value));
+                };
+                job(c -> new ActionCard.Reply(art!=null,id,name,hub.execute(id,name,new JSONObject(),c)),
+                    finish,error -> finish.accept(new ActionCard.Reply(id,name,error)));
+            });
+        }
+        body.addView(output.view,Ui.size(activity,-1,-2));
         Ui.gap(body,8); body.addView(Ui.section(activity,Language.text(R.string.permissions)));
         market.permissionRows(body,module.optJSONArray("permissions"),module.optJSONArray("packages"));
         if("catalog".equals(module.optString("source"))) {
             action(body,Language.text(R.string.rate_module),false,() -> { try { JSONObject tool=hub.market.tool(id); if(tool==null) open(ITEM+id); else market.rate(tool); } catch(Exception e) { toast(e.getMessage()); } });
             action(body,Language.text(R.string.catalog_page),false,() -> open(ITEM+id));
         }
-        else action(body,Language.text(R.string.publish_to_catalog),false,() -> market.publish(id));
+        else if(advanced) action(body,Language.text(R.string.publish_to_catalog),false,() -> market.publish(id));
     }
 }

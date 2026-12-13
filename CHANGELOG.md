@@ -1,5 +1,31 @@
 # Changes
 
+## 0.18.0
+
+- Share a theme-aware dock, grouped thread list, composer and message layout across the workspace. Keep the dock out of the way of the keyboard on Android 11+.
+- Resolve missing cloud titles, support explicit cloud renaming and offer optional Codex-generated titles for local chats.
+- Steer a local or cloud turn while it runs. Keep the local queue available separately and preserve interrupted work without automatic replay.
+- Use the model's maximum advertised context by default. Add read-only planning, user decisions, child status and cancellation, slash commands and non-destructive conversation branches.
+
+## 0.17.3
+
+- Give the 40 actions of 11 catalogue modules their own controls and animated result cards. Show the reported dice face, battery level, comparable sizes and system readings. Keep original output available and mask generated passwords until requested.
+- Reuse the fresh app build for fast on-phone checks. Keep extended offline integration tests in Verify and behind `--full`.
+
+## 0.17.2
+
+- Give 11 catalogue modules individual vector badges and matching action headers. Keep lists still and play a short animation on opening a module only when both the theme and Android allow motion. No extra downloads or permissions.
+
+## 0.17.1
+
+- Keep Chats and Modules side by side in the standard workspace. Feature offline math examples and notes; keep authoring, terminal and agent tools in developer mode.
+
+## 0.17.0
+
+- Open directly to Chats, create a conversation in one tap and keep terminal, modules, agents and model tools behind a reversible Developer mode setting. Respect device language unless explicitly selected.
+- Simplify conversation rows, empty states, chat and profile action sheets; preserve access to search, archive, drafts, attachments and model choice. Return safely from an empty archive or search instead of selecting a missing row. Account Back returns to the screen that opened it.
+- Keep disabled modules off on open, confirm removal, and show custom action results inline with full output, copy and insert into a draft. Add note search, pausable device updates, direct paper/tutor actions, GitHub repository URL input and a remembered mascot position.
+
 ## 0.16.0
 
 - Restart directly into a selected chat, optionally rebuild and install first, and opt in to one continuation with a verified, settled action journal. Other active chats block the restart.

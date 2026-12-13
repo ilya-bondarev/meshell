@@ -1,8 +1,6 @@
 package com.mesystem.shell;
 
-import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
@@ -10,10 +8,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -46,14 +42,10 @@ public final class MainActivity extends Activity {
     private ModulesPage modules;
     private FrameLayout stage;
     private View terminalPage;
-    private final LinearLayout[] navigation=new LinearLayout[4];
-    private final TextView[] navLabels=new TextView[4];
-    private final View[] navPills=new View[4];
-    private final IconView[] navIcons=new IconView[4];
-
-    private static final int[] NAV_TARGETS={0,6,5,2};
-    private int page;
-    private boolean bound,control;
+    private WorkspaceDock dock;
+    private int page,accountReturn;
+    private boolean bound,control,advanced,resumed,requestedTasks;
+    private int settingsReturn;
     private Button ctrlKey;
     private final ServiceConnection binding=new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name,IBinder binder) {
@@ -66,71 +58,65 @@ public final class MainActivity extends Activity {
     };
     @Override public void onCreate(Bundle saved) {
         if(Themes.current.day()) setTheme(R.style.MeShellDay); super.onCreate(saved);
-        getWindow().setStatusBarColor(Ui.BG); getWindow().setNavigationBarColor(Themes.current.panel);
+        getWindow().setStatusBarColor(Ui.BG); getWindow().setNavigationBarColor(Ui.BG);
         chat=((MeShellApp)getApplication()).chat();
         LinearLayout root=Ui.column(this); root.setBackground(new ThemeBackdrop(this,Themes.current)); root.setFocusableInTouchMode(true); root.requestFocus();
         stage=new FrameLayout(this); root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
-        terminalPage=buildTerminal();
-        home=new HomePage(this,chat,() -> show(chat.authenticated?1:3),() -> chat.newThread(null,() -> show(1)),
+        advanced=chat.advanced();
+        if(advanced) terminalPage=buildTerminal();
+        if(advanced) home=new HomePage(this,chat,() -> show(chat.authenticated?1:3),() -> chat.newThread(null,() -> show(1)),
             () -> show(3),() -> show(4),() -> show(2),this::openModule);
-        conversation=new ChatPage(this,chat,() -> show(2),() -> show(3),this::attachMenu,() -> show(6),() -> chat.openTask(() -> show(1)));
+        conversation=new ChatPage(this,chat,advanced?() -> show(2):null,() -> show(3),this::attachMenu,() -> show(6));
         conversations=new ConversationsPage(this,chat,() -> show(1),() -> show(4));
+        if(saved!=null && saved.getBoolean("cloud-tab")) conversations.openCloud();
         pendingModuleExport=saved==null?"":saved.getString("module-export","");
         pendingAttachmentThread=saved==null?0:saved.getLong("attachment-thread",0);
         restartNonce=saved==null?getIntent().getStringExtra("restart-ticket"):saved.getString("restart-ticket");
-        requestedThread=saved==null?getIntent().getLongExtra("open-thread",0):0;
-        auth=new AuthPage(this,chat,() -> show(1),() -> show(0));
-        settings=new SettingsPage(this,chat,() -> show(3),() -> show(0),() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+        requestedThread=saved==null?getIntent().getLongExtra("open-thread",0):saved.getLong("open-thread",0);
+        requestedTasks=saved==null?getIntent().getBooleanExtra("open-tasks",false):saved.getBoolean("open-tasks");
+        settingsReturn=saved!=null?saved.getInt("settings-return",0):0;
+        accountReturn=saved==null?0:saved.getInt("account-return",0);
+        auth=new AuthPage(this,chat,() -> show(1),() -> show(accountReturn));
+        settings=new SettingsPage(this,chat,() -> show(3),() -> show(settingsReturn),() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),41),() -> startActivityForResult(new Intent(this,ThemeStudio.class),45));
-        stage.addView(home); stage.addView(conversation); stage.addView(conversations); stage.addView(terminalPage); stage.addView(auth); stage.addView(settings);
-        Ui.divider(root);
-        LinearLayout nav=Ui.row(this); Ui.pad(nav,6,5,6,6); nav.setBackgroundColor(Ui.PANEL);
-        String[] labels={Language.text(R.string.home),Language.text(R.string.chats),Language.text(R.string.modules),Language.text(R.string.terminal)}; int[] icons={IconView.HOME,IconView.CHAT,IconView.GRID,IconView.TERMINAL};
-        for(int i=0;i<4;i++) {
-            final int target=NAV_TARGETS[i]; navigation[i]=Ui.column(this); navigation[i].setGravity(Gravity.CENTER);
-            navigation[i].setOnClickListener(v -> show(target)); navigation[i].setContentDescription(labels[i]);
-            navigation[i].setBackground(Ui.ripple(this,Ui.shape(this,0x00000000,16,0),16));
-            FrameLayout pill=new FrameLayout(this); navPills[i]=pill;
-            navIcons[i]=new IconView(this,icons[i],null,null); navIcons[i].glyphSize(21);
-            pill.addView(navIcons[i],new FrameLayout.LayoutParams(-1,-1)); navigation[i].addView(pill,Ui.size(this,50,27));
-            Ui.gap(navigation[i],3); navLabels[i]=Ui.bold(this,labels[i],11,Ui.MUTED); navLabels[i].setGravity(Gravity.CENTER); navLabels[i].setSingleLine(true);
-            navLabels[i].setEllipsize(android.text.TextUtils.TruncateAt.END); navLabels[i].setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            navigation[i].addView(navLabels[i]);
-
-            navigation[i].setMinimumHeight(Ui.dp(this,50)); nav.addView(navigation[i],new LinearLayout.LayoutParams(0,-2,1));
-        }
-        root.addView(nav); setContentView(root);
+        if(saved!=null) settings.open(saved.getString("settings-route",""));
+        if(advanced) stage.addView(home); stage.addView(conversation); stage.addView(conversations); if(advanced) stage.addView(terminalPage); stage.addView(auth); stage.addView(settings);
+        dock=new WorkspaceDock(this,advanced,this::show);
+        LinearLayout.LayoutParams position=new LinearLayout.LayoutParams(-1,-2);
+        int side=Ui.dp(this,Math.max(12,(getResources().getConfiguration().screenWidthDp-Ui.MAX_CONTENT)/2));
+        position.setMargins(side,Ui.dp(this,4),side,Ui.dp(this,10)); root.addView(dock,position);
+        root.setOnApplyWindowInsetsListener((v,insets) -> { dock.insets(insets); return v.onApplyWindowInsets(insets); });
+        setContentView(root); page=-1;
         show(saved!=null?saved.getInt("page",0):getIntent().getBooleanExtra("open-chat",false)?1:0);
+        if(page==5 && saved!=null && !saved.getString("module-route","").isEmpty()) modules.open(saved.getString("module-route"));
         chat.observe(this::refresh);
-        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1);
+        if(!advanced) return;
         Intent intent=new Intent(this,ShellService.class); startForegroundService(intent);
         bound=bindService(intent,binding,Context.BIND_AUTO_CREATE);
     }
+    void switchWorkspace(boolean on) {
+        if(!chat.setAdvanced(on)) { toast(Language.text(R.string.ws_busy)); return; }
+        conversation.saveDraftNow(); if(!on) stopService(new Intent(this,ShellService.class)); recreate();
+    }
     private void show(int target) {
+        if(!advanced && (target==0 || target==2)) target=6;
         View focused=getCurrentFocus();
         if(focused!=null) { getSystemService(InputMethodManager.class).hideSoftInputFromWindow(focused.getWindowToken(),0); focused.clearFocus(); }
+        if(target==3 && page!=3 && page>=0) accountReturn=page;
+        if(target==4 && page!=4) {
+            if(page!=3 && page>=0) { settingsReturn=page; settings.open(""); }
+            settings.refreshNotices();
+        }
         if(target==5) ensureModules();
         conversation.active(target==1); conversations.active(target==6); boolean moved=page!=target; page=target;
-        home.setVisibility(page==0?View.VISIBLE:View.GONE);
+        if(home!=null) home.setVisibility(page==0?View.VISIBLE:View.GONE);
         conversation.setVisibility(page==1?View.VISIBLE:View.GONE);
         conversations.setVisibility(page==6?View.VISIBLE:View.GONE);
-        terminalPage.setVisibility(page==2?View.VISIBLE:View.GONE);
+        if(terminalPage!=null) terminalPage.setVisibility(page==2?View.VISIBLE:View.GONE);
         auth.setVisibility(page==3?View.VISIBLE:View.GONE);
         settings.setVisibility(page==4?View.VISIBLE:View.GONE);
         if(modules!=null) { modules.setVisibility(page==5?View.VISIBLE:View.GONE); modules.active(page==5); }
-        for(int i=0;i<4;i++) {
-            if(navigation[i]==null) continue;
-            boolean selected=page==NAV_TARGETS[i] || (i==1 && page==1) || (i==0 && (page==3 || page==4));
-            navLabels[i].setTextColor(selected?Ui.ACCENT:Ui.MUTED);
-            navIcons[i].color(selected?Ui.ACCENT:Ui.MUTED);
-            navPills[i].setBackground(Ui.shape(this,selected?Ui.ACCENT_SOFT:0x00000000,999,0));
-if(moved && selected && !navigation[i].isSelected() && Ui.motion()) {
-    View pill=navPills[i]; pill.animate().cancel(); pill.setScaleX(.78f); pill.setScaleY(.91f);
-    pill.animate().scaleX(1).scaleY(1).setDuration(240).setInterpolator(new android.view.animation.OvershootInterpolator(.65f)).start();
-}
-navigation[i].setSelected(selected);
-        }
+        dock.select(page);
         if(moved) { View shown=current(); if(shown!=null) Ui.reveal(shown); }
         refresh();
     }
@@ -140,14 +126,18 @@ navigation[i].setSelected(selected);
     }
     private void ensureModules() {
         if(modules!=null) return;
-        modules=new ModulesPage(this,((MeShellApp)getApplication()).modules(),
+        modules=new ModulesPage(this,((MeShellApp)getApplication()).modules(),advanced,
             () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE),42),
-            text -> { show(1); conversation.insertText(text); },this::saveModule);
+            text -> { if(!chat.ready) { toast(Language.text(R.string.loading)); return; } show(1); if(!text.isEmpty()) conversation.insertText(text); },this::saveModule);
         stage.addView(modules);
     }
     private void openModule(String id) { show(5); modules.open(id); }
     private void refresh() {
-        if(home==null) return;
+        if(conversations==null || settings==null) return;
+        chat.reading(resumed && page==1 && chat.ready?chat.threadId():0);
+        if(requestedTasks && resumed && chat.ready) {
+            requestedTasks=false; AgentDialogs.tasks(this,chat,() -> show(1));
+        }
         if(page==0) home.refresh(chat,service!=null && service.connected);
         if(restartNonce!=null && chat.ready) { String nonce=restartNonce; restartNonce=null; chat.returnFromRestart(nonce,note -> { if(!isDestroyed()) { show(1); if(!note.isEmpty()) toast(note); } }); }
         if(requestedThread>0 && chat.ready) { long id=requestedThread; requestedThread=0; chat.selectThread(id,() -> show(1)); }
@@ -216,7 +206,7 @@ navigation[i].setSelected(selected);
         ChoiceSheet sheet=new ChoiceSheet(this,Language.text(R.string.add_attachment));
         sheet.tile(IconView.IMAGE,getString(R.string.th_photo),Ui.LAVENDER,() -> pickAttachment("image/*"));
         sheet.tile(IconView.FOLDER,getString(R.string.th_file),Ui.ACCENT,() -> pickAttachment("*/*"));
-        sheet.tile(IconView.TERMINAL,getString(R.string.terminal),Ui.GOOD,this::attachTerminal); sheet.show();
+        if(advanced) sheet.tile(IconView.TERMINAL,getString(R.string.terminal),Ui.GOOD,this::attachTerminal); sheet.show();
     }
     private void pickAttachment(String type) {
         conversation.saveDraftNow(); pendingAttachmentThread=chat.threadId(); startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),40);
@@ -227,6 +217,7 @@ navigation[i].setSelected(selected);
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(!advanced && (request==41 || request==42 || request==44)) return;
         if(request==45) { if(result==RESULT_OK) { Themes.load(this); recreate(); } return; }
         if(request==44) {
             String text=pendingModuleExport; pendingModuleExport="";
@@ -297,14 +288,21 @@ navigation[i].setSelected(selected);
             .setMessage("ADB shell · uid 2000\n"+ShellBroker.SOURCE)
             .setPositiveButton(Language.text(R.string.ok),null).show();
     }
-    @Override public void onBackPressed() { if(page==5 && modules!=null && modules.back()) return; if(page==1) show(6); else if(page!=0) show(0); else super.onBackPressed(); }
-    @Override protected void onResume() { super.onResume(); if(chat!=null) chat.refreshLimits(); if(terminal!=null) terminal.refreshed(); if(modules!=null) modules.active(page==5); if(conversation!=null) conversation.active(page==1); if(conversations!=null) conversations.active(page==6); refresh(); }
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); restartNonce=intent.getStringExtra("restart-ticket"); requestedThread=intent.getLongExtra("open-thread",0); if(intent.getBooleanExtra("open-chat",false)) show(1); refresh(); }
-    @Override protected void onPause() { if(modules!=null) modules.active(false); if(conversation!=null) conversation.active(false); if(conversations!=null) conversations.active(false); super.onPause(); }
-    @Override protected void onSaveInstanceState(Bundle state) { state.putInt("page",page); state.putString("restart-ticket",restartNonce); state.putLong("attachment-thread",pendingAttachmentThread); state.putString("module-export",pendingModuleExport); conversation.saveDraftNow(); super.onSaveInstanceState(state); }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants) {
+        super.onRequestPermissionsResult(request,permissions,grants);
+        if(request==1 && settings!=null) settings.refreshNotices();
+    }
+    @Override public void onBackPressed() { if(page==4) { if(!settings.back()) show(settingsReturn); return; } if(page==3) { show(accountReturn); return; } if(page==5 && modules!=null && modules.back()) return; if(page==6 && conversations.back()) return; if(!advanced && page==6) { super.onBackPressed(); return; } if(page==1) show(6); else if(page!=0) show(0); else super.onBackPressed(); }
+    @Override protected void onResume() { super.onResume(); resumed=true; if(page==4) settings.refreshNotices(); if(chat!=null) chat.refreshLimits(); if(terminal!=null) terminal.refreshed(); if(modules!=null) modules.active(page==5); if(conversation!=null) conversation.active(page==1); if(conversations!=null) conversations.active(page==6); refresh(); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); requestedTasks=intent.getBooleanExtra("open-tasks",false); restartNonce=intent.getStringExtra("restart-ticket"); requestedThread=intent.getLongExtra("open-thread",0); if(intent.getBooleanExtra("open-chat",false)) show(1); refresh(); }
+    @Override protected void onPause() { resumed=false; if(chat!=null) chat.reading(0); if(modules!=null) modules.active(false); if(conversation!=null) conversation.active(false); if(conversations!=null) conversations.active(false); super.onPause(); }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("settings-route",settings.route()); state.putInt("settings-return",settingsReturn);
+        state.putLong("open-thread",requestedThread); state.putBoolean("open-tasks",requestedTasks);
+        state.putInt("page",page); state.putBoolean("cloud-tab",conversations.isCloud()); if(page==5 && modules!=null) state.putString("module-route",modules.route()); state.putInt("account-return",accountReturn); state.putString("restart-ticket",restartNonce); state.putLong("attachment-thread",pendingAttachmentThread); state.putString("module-export",pendingModuleExport); conversation.saveDraftNow(); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {
         if(chat!=null) chat.observe(null); if(service!=null) service.observe(null);
-        if(modules!=null) modules.active(false);
+        if(modules!=null) modules.dispose();
         if(bound) unbindService(binding); super.onDestroy();
     }
 }

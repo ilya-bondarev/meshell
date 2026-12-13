@@ -1,8 +1,6 @@
 package com.mesystem.shell;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
@@ -39,13 +37,12 @@ public final class ShellService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        NotificationManager manager=getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel("terminal",Language.text(R.string.terminal),NotificationManager.IMPORTANCE_LOW));
+        new TaskNotices(this).ensure(TaskNotices.Channel.TERMINAL);
         Intent open=new Intent(this,MainActivity.class);
         PendingIntent pending=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification notification=new Notification.Builder(this,"terminal")
+        Notification notification=new Notification.Builder(this,TaskNotices.Channel.TERMINAL.id)
             .setSmallIcon(com.mesystem.shell.R.drawable.notify).setContentTitle("MeShell")
-            .setContentText(Language.text(R.string.terminal_agent_tasks_have_separate_notifications))
+            .setContentText(Language.text(R.string.nt_terminal_text))
             .setContentIntent(pending).setOngoing(true).setShowWhen(false).build();
         if(Build.VERSION.SDK_INT>=34) startForeground(1,notification,0x40000000);
         else startForeground(1,notification);

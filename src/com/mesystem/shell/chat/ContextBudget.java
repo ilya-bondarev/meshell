@@ -7,6 +7,29 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class ContextBudget {
+    /** Codex catalogue separates the default from the optional larger window. Zero follows the model. */
+    static final class Window {
+        final int max, usable, trigger;
+        final boolean known;
+        Window(JSONObject info,int cap) {
+            int advertised=info.optInt("max_context_window");
+            if(advertised<4096) advertised=info.optInt("context_window");
+            known=advertised>=4096;
+            max=known?advertised:272000;
+            int percent=info.optInt("effective_context_window_percent",95);
+            if(percent<1 || percent>100) percent=95;
+            int selected=cap<=0?max:Math.min(max,cap);
+            usable=Math.min(selected,(int)((long)max*percent/100));
+            int limit=info.optInt("auto_compact_token_limit");
+            trigger=Math.min(limit>0?limit:Integer.MAX_VALUE,(int)(selected*9L/10));
+        }
+        int parse(String text) {
+            if(text.trim().isEmpty()) return 0;
+            int n=Integer.parseInt(text.trim());
+            if(n<4096 || n>max) throw new IllegalArgumentException(Language.text(R.string.context_4096)+max+Language.text(R.string.tokens));
+            return n;
+        }
+    }
     static int estimate(Object value) throws Exception {
         if(value instanceof String) {
             String s=(String)value;
@@ -20,9 +43,45 @@ final class ContextBudget {
         }
         return 1;
     }
+    // Same UTF-8 byte allowance as estimate(), without splitting surrogate pairs.
+    static int fragmentEnd(String body,int start,int tokens) {
+        int bytes=tokens*3,i=start;
+        while(i<body.length()) {
+            int cp=body.codePointAt(i);
+            bytes-=cp<128?1:cp<2048?2:cp<65536?3:4;
+            if(bytes<0) break;
+            i+=Character.charCount(cp);
+        }
+        return i;
+    }
     static JSONObject message(String role,String text) throws Exception {
         return new JSONObject().put("role",role).put("content",new JSONArray().put(new JSONObject()
             .put("type",role.equals("user")?"input_text":"output_text").put("text",text)));
+    }
+    // Stored only in the local journal. The service sees a genuine user message, never local offsets.
+    private static final String DIRECTION="_steer";
+    static JSONObject direction(String text,int offset) throws Exception {
+        return new JSONObject().put(DIRECTION,text).put("offset",offset);
+    }
+    static boolean directed(ChatStore.Message m) { return m.wire!=null && m.wire.contains("\""+DIRECTION+"\":"); }
+    interface Piece { void show(boolean user,String text); }
+    static void transcript(ChatStore.Message m,Piece out) {
+        int from=prefix(m,out);
+        if(from<m.text.length()) out.show(false,m.text.substring(from));
+    }
+    // The unfinished Markdown after the last direction remains one updatable segment.
+    static int prefix(ChatStore.Message m,Piece out) {
+        int from=0;
+        if(directed(m)) try {
+            JSONArray journal=new JSONArray(m.wire);
+            for(int i=0;i<journal.length();i++) {
+                JSONObject item=journal.optJSONObject(i); if(item==null || !item.has(DIRECTION)) continue;
+                int end=Math.max(from,Math.min(m.text.length(),item.optInt("offset")));
+                if(end>from) out.show(false,m.text.substring(from,end));
+                out.show(true,item.optString(DIRECTION)); from=end;
+            }
+        } catch(org.json.JSONException damaged) { /* Original answer is still readable. */ }
+        return from;
     }
     static JSONArray history(List<ChatStore.Message> messages,long exclude,int budget) throws Exception {
         if(budget<=0) throw new IllegalArgumentException("No room for conversation history. Compact the active chain or increase context.");
@@ -32,6 +91,14 @@ final class ContextBudget {
             // A durable compact prefix may end at a user message. Retain its assistant suffix too.
             if(turn==null || "user".equals(message.role)) { turn=new JSONArray(); turns.add(turn); }
             String text=message.text;
+            if(directed(message)) {
+                JSONArray parts=new JSONArray();
+                transcript(message,(user,part) -> {
+                    try { parts.put(message(user?"user":"assistant",part)); }
+                    catch(Exception e) { throw new IllegalStateException(e); }
+                });
+                append(turn,parts); text="";
+            }
             if(!"[]".equals(message.actions)) text+="\n[Executed tools; message_id="+message.id+"]"+ActionLog.context(message.actions);
             if(turn!=null && (!text.isEmpty() || !message.attachments.equals("[]"))) {
                 JSONObject entry=message(message.role,text);
@@ -93,10 +160,18 @@ final class ContextBudget {
     static JSONObject checkpoint(JSONArray window,String model) throws Exception {
         return new JSONObject().put(CHECKPOINT,window).put(CHECKPOINT_MODEL,model);
     }
+    static int canonicalLength(JSONArray journal,String model) throws Exception {
+        for(int i=journal.length()-1;i>=0;i--) {
+            JSONObject item=journal.getJSONObject(i);
+            if(item.has(CHECKPOINT) && model.equals(item.optString(CHECKPOINT_MODEL))) return item.getJSONArray(CHECKPOINT).length();
+        }
+        return 0;
+    }
     static JSONArray projectWire(JSONArray journal,String model,int budget) throws Exception {
         JSONArray wire=new JSONArray(),result=new JSONArray(); int canonical=0;
         for(int i=0;i<journal.length();i++) {
             JSONObject item=journal.getJSONObject(i);
+            if(item.has(DIRECTION)) { wire.put(message("user",item.getString(DIRECTION))); continue; }
             if(!item.has(CHECKPOINT)) { wire.put(item); continue; }
             // Rebuild from original evidence on model switches; opaque state is model-bound.
             if(model.equals(item.optString(CHECKPOINT_MODEL))) {

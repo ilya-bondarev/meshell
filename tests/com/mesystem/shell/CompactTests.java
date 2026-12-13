@@ -36,7 +36,7 @@ final class CompactTests {
             if(stopOnReturn) stopped=true;
             return new JSONArray(output.toString());
         }
-        public String summarize(JSONArray input) { textCalls++; return summary; }
+        public String summarize(JSONArray input) { if(!unsupported) inputs.add(input); textCalls++; return summary; }
         public String redact(String value) { return value.replace("fixture-sensitive-value","[masked]"); }
         public void check() throws Exception { if(stopped) throw new IOException("stopped"); }
         public void progress(int part,long through) { }
@@ -52,9 +52,35 @@ final class CompactTests {
         }
         return wire;
     }
+    private static void journals() throws Exception {
+        JSONObject args=new JSONObject().put("command","echo   Проба").put("cwd","/project");
+        JSONObject result=new JSONObject().put("output","hello").put("exit_code",17).put("timed_out",true).put("truncated",true);
+        JSONObject record=new JSONObject().put("name","run_shell").put("arguments",args.toString()).put("output",result.toString()).put("started",71).put("elapsed_ms",404).put("state","done");
+        JSONArray calls=new JSONArray().put(record).put(new JSONObject().put("name","read_file").put("state","running"))
+            .put(new JSONObject().put("name","legacy").put("state","done").put("output","old plain text"))
+            .put(new JSONObject().put("name","x").put("state","interrupted")).put(new JSONObject().put("name","y").put("state","stopped")).put(JSONObject.NULL);
+        ActionLog.Journal journal=new ActionLog.Journal(61,calls.toString(),true);
+        check(journal.calls.size()==6 && journal.issues==4 && journal.message==61,"active and successful calls are not issues");
+        ActionLog.Entry shell=journal.calls.get(0);
+        check(shell.status==ActionLog.Status.ERROR && shell.index==0 && shell.elapsed==404 && shell.started==71,"nonzero tool exit wins over legacy done flag");
+        check(shell.matches("ПРОБА") && shell.matches("PROJECT") && shell.matches("Run_shell") && !shell.matches("hello") && shell.hint.equals("echo Проба"),"search by tool, command and directory, not arbitrary results");
+        ActionLog.Detail detail=shell.detail();
+        check(detail.arguments.contains("Проба") && detail.raw.equals(result.toString()) && detail.result.equals("hello") && detail.timedOut && detail.truncated && detail.exit==17,"display projection keeps exact recorded output separately");
+        check(journal.calls.get(1).status==ActionLog.Status.ACTIVE && new ActionLog.Journal(61,calls.toString(),false).calls.get(1).status==ActionLog.Status.UNKNOWN,"orphaned running call is never shown as active");
+        check(journal.calls.get(2).status==ActionLog.Status.DONE && journal.calls.get(2).detail().result.equals("old plain text"),"migrated plain text remains readable");
+        check(journal.calls.get(3).status==ActionLog.Status.UNKNOWN && journal.calls.get(4).status==ActionLog.Status.STOPPED && journal.calls.get(5).status==ActionLog.Status.DAMAGED,"interrupt, explicit stop and damage are distinct");
+        check(new ActionLog.Journal(2,"[]",false).calls.isEmpty() && new ActionLog.Journal(2,null,false).issues==1 && new ActionLog.Journal(2,"broken",false).calls.get(0).detail().raw.equals("broken"),"corrupt journal is inspectable, not silently empty");
+        record.put("output","not JSON");
+        check(new ActionLog.Journal(2,calls.toString(),false).calls.get(0).status==ActionLog.Status.DAMAGED,"malformed modern result cannot claim success");
+        check(ActionLog.failed(new JSONObject().put("timed_out",true)) && ActionLog.failed(new JSONObject().put("exit_code",1)) && !ActionLog.failed(new JSONObject().put("exit_code",0)),"live and saved failure classification agree");
+        String data=repeat("a",ContextBudget.RESULT_PAGE_CHARS-1)+"😀"+"tail";
+        List<String> pages=ActionLog.Detail.pages(data);
+        check(pages.size()==2 && pages.get(1).startsWith("😀") && data.equals(pages.get(0)+pages.get(1)) && ActionLog.Detail.pages("").size()==1,"inspection pages round trip without splitting a Unicode pair");
+    }
     static int run() throws Exception {
         checks=0;
         List<ChatStore.Message> messages=history(8,20);
+        journals();
         check(CompactContext.cutoff(messages)==4,"keep last two whole turns");
         check(CompactContext.cutoff(history(3,20))==0,"short history no compaction");
         Fake nativeBackend=new Fake();
@@ -104,7 +130,37 @@ final class CompactTests {
         check(resumed.saved.optLong("through")==18 && !resumed.inputs.get(0).toString().contains(" id="+savedThrough+" state="),"resume skips checkpointed prefix");
         for(JSONArray input:resumed.inputs) check(ContextBudget.estimate(input)<=CompactContext.inputLimit(8192),"every batch fits token budget");
         List<ChatStore.Message> huge=history(4,20000);
-        fails(() -> CompactContext.run(huge,new JSONObject(),2,8192,"model-a",new Fake()),"oversized source message is not silently cut");
+        Fake split=new Fake(); huge.get(0).text=repeat("😀Текст",5000);
+        CompactContext.run(huge,new JSONObject(),2,8192,"model-a",split);
+        check(split.saves==2 && split.saved.optLong("through")==2 && split.textCalls>2,"oversized messages checkpoint only after their final fragment");
+        StringBuilder rebuilt=new StringBuilder();
+        for(JSONArray batch:split.inputs) {
+            check(ContextBudget.estimate(batch)<=CompactContext.inputLimit(8192),"fragment fits");
+            String fragment=batch.getJSONObject(batch.length()-1).getJSONArray("content").getJSONObject(0).getString("text");
+            if(fragment.startsWith("[Fragment of user")) rebuilt.append(fragment.substring(fragment.indexOf('\n')+1));
+        }
+        check(rebuilt.toString().endsWith(huge.get(0).text),"fragment boundaries preserve complete Unicode source");
+        Fake partial=new Fake() {
+            public String summarize(JSONArray input) { return textCalls++==0?summary:""; }
+        };
+        fails(() -> CompactContext.run(huge,new JSONObject(),2,8192,"model-a",partial),"failure in middle of fragmented source");
+        check(partial.saves==0,"partial message never advances checkpoint");
+        Fake bulky=new Fake(); bulky.output.put(ContextBudget.message("user",repeat("x",30000)));
+        CompactContext.run(messages,new JSONObject(),4,8192,"model-a",bulky);
+        check(bulky.textCalls==1 && bulky.saved.has("summary") && !bulky.saved.has("window"),"valid oversized native result replaced with bounded summary");
+        Fake multi=new Fake(); JSONArray big=calls(20,repeat("q",3000));
+        CompactContext.live(big,8192,"model-a",multi);
+        int covered=0;
+        for(JSONArray batch:multi.inputs) {
+            ContextBudget.validatePairs(batch);
+            check(ContextBudget.estimate(batch)<=CompactContext.inputLimit(8192),"live batch fits");
+            for(int j=0;j<batch.length();j++) if("function_call".equals(batch.getJSONObject(j).optString("type"))) covered++;
+        }
+        check(covered==20 && multi.textCalls>1,"oversized active journal covers all call groups");
+        Fake rebuild=new Fake(); JSONObject old=new JSONObject(state.toString());
+        old.getJSONArray("window").put(ContextBudget.message("user",repeat("z",30000)));
+        CompactContext.run(messages,old,4,8192,"model-a",rebuild);
+        check(rebuild.textCalls==1 && rebuild.saved.optLong("through")==4 && !rebuild.inputs.get(0).toString().contains("opaque-checkpoint"),"rebuild crowded window from source even without a new prefix");
         String unicode=repeat("😀 начало конец ",500);
         String excerpt=ContextBudget.excerpt(unicode,1536);
         check(excerpt.length()<=1536 && excerpt.contains("original in local tool journal"),"bounded explicit head-tail excerpt");

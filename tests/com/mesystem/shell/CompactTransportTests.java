@@ -18,6 +18,7 @@ final class CompactTransportTests {
     private static final List<Connection> requests=new ArrayList<>();
     private static final class Reply {
         final String path,body; final int status;
+        final CountDownLatch waiting=new CountDownLatch(1);
         Reply(String path,int status,String body) { this.path=path; this.status=status; this.body=body; }
     }
     private static final class Connection extends HttpsURLConnection {
@@ -32,7 +33,19 @@ final class CompactTransportTests {
         public Certificate[] getServerCertificates() { return null; }
         public OutputStream getOutputStream() throws IOException { if(reply.status==-1) throw new UnknownHostException(); return sent; }
         public int getResponseCode() { return reply.status; }
-        public InputStream getInputStream() { return new ByteArrayInputStream(reply.body.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+        public InputStream getInputStream() {
+            byte[] data=reply.body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if(!reply.body.endsWith(": hold")) return new ByteArrayInputStream(data);
+            return new ByteArrayInputStream(data) {
+                @Override public synchronized int read(byte[] b,int start,int len) {
+                    if(available()>0) return super.read(b,start,len);
+                    reply.waiting.countDown();
+                    try { if(!disconnected.await(5,TimeUnit.SECONDS)) throw new AssertionError("stream was not redirected"); }
+                    catch(InterruptedException e) { throw new AssertionError(e); }
+                    return -1;
+                }
+            };
+        }
         public InputStream getErrorStream() { return getInputStream(); }
         JSONObject body() throws Exception { return new JSONObject(new String(sent.toByteArray(),java.nio.charset.StandardCharsets.UTF_8)); }
     }
@@ -51,6 +64,66 @@ final class CompactTransportTests {
         executing.set(new AgentTask(answer,config,new OpenAiClient.Cancel(),"offline fixture"));
         java.lang.reflect.Method respond=ChatEngine.class.getDeclaredMethod("respond",ChatStore.Message.class,AgentConfig.class,OpenAiClient.Cancel.class); respond.setAccessible(true);
         try { respond.invoke(engine,answer,config,executing.get().token); } finally { executing.remove(); }
+    }
+    private static String call(String id,String name,String args) throws Exception {
+        JSONObject call=new JSONObject().put("type","function_call").put("name",name).put("call_id",id).put("arguments",args);
+        return "data: "+new JSONObject().put("type","response.completed").put("response",new JSONObject().put("output",new JSONArray().put(call)))+"\n\n";
+    }
+    private static void interaction(ChatEngine engine,ChatStore db,OpenAiClient client,AgentConfig config,String path,String answer) throws Exception {
+        JSONObject info=new JSONObject().put("context_window",272000).put("max_context_window",872000);
+        ContextBudget.Window window=new ContextBudget.Window(info,0);
+        check(window.max==872000 && window.usable==828400 && window.trigger==784800 && window.parse("")==0,"catalogue maximum and effective allowance");
+        check(new ContextBudget.Window(info,64000).usable==64000 && AgentConfig.legacy(64000,false)==0 && AgentConfig.legacy(64000,true)==64000,"manual caps survive migration");
+        engine.autoTitle(false);
+        long thread=db.create(); db.settings(thread,config.options(0,true),""); engine.selectThread(thread); ManagementTests.pumpUntil(() -> engine.ready);
+        check(engine.planning(thread,true),"allow read-only mode between tasks");
+        int before=requests.size();
+        String plan="{plan:[{step:'Inspect',status:'completed'},{step:'Describe',status:'in_progress'}]}";
+        replies.add(new Reply(path,200,call("step",TurnTools.PLAN,new JSONObject(plan).toString())));
+        Reply partial=new Reply(path,200,"data: {\"type\":\"response.output_text.delta\",\"delta\":\"First part\"}\n\n: hold");
+        replies.add(partial); replies.add(new Reply(path,200,answer)); replies.add(new Reply(path,200,answer));
+        check(engine.send("First request"),"admit live fixture"); ManagementTests.pumpUntil(() -> partial.waiting.getCount()==0);
+        synchronized(engine) {
+            check(engine.send("Later",new JSONArray(),true) && engine.send("Direction A") && engine.send("Direction B"+repeat(".",180)+"END",new JSONArray(),true),"queue and steer a stalled SSE together");
+            long queued=db.queued(thread).get(2).id;
+            check(engine.steerQueued(engine.task(thread),queued) && !engine.steerQueued(engine.task(thread),queued),"promote a queued direction only once");
+            check(db.queued(thread).size()==3 && !engine.planning(thread,false),"all inputs durable until worker commit, mode locked");
+        }
+        ManagementTests.pumpUntil(() -> !engine.busy);
+        List<ChatStore.Message> history=db.messages(thread); ChatStore.Message live=history.get(1);
+        JSONArray definitions=requests.get(before).body().getJSONArray("tools");
+        check(TeamTools.contains(definitions,TurnTools.PLAN) && TeamTools.contains(definitions,"read_file") && !TeamTools.contains(definitions,"run_shell") && !TeamTools.contains(definitions,"agent_spawn"),"Plan mode is a capability limit");
+        check(history.size()==4 && history.get(2).text.equals("Later") && db.queued(thread).isEmpty() && requests.size()==before+4,"only deferred input creates a second turn: messages="+history.size()+", requests="+(requests.size()-before)+", queue="+db.queued(thread).size());
+        String request=requests.get(before+2).body().getJSONArray("input").toString();
+        check(!request.contains("_steer") && !request.contains("Later") && request.contains("First part") && request.indexOf("Direction A")>request.indexOf("First part") && request.indexOf("Direction B")>request.indexOf("Direction A") && request.contains("...END"),"partial text and ordered user steering, no internal markers");
+        ActionLog.Journal journal=new ActionLog.Journal(live.id,live.actions,false);
+        check(journal.calls.size()==1 && journal.plan.done==1 && journal.plan.active==1 && live.text.equals("First part\n\nworking checkpoint"),"one plan call, preserved partial and final answer without replay");
+        String future=ContextBudget.history(history,0,50000).toString();
+        check(future.contains("Direction A") && future.indexOf("Direction B")<future.indexOf("working checkpoint") && !future.contains("_steer") && RetryPolicy.preserve(live),"future turns preserve directions as user input");
+        String ask=new JSONObject("{questions:[{id:'mode',header:'Style',question:'Choose',options:[{label:'Short'},{label:'Long'}]}]}").toString();
+        replies.add(new Reply(path,200,call("choice",TurnTools.ASK,ask))); replies.add(new Reply(path,200,answer));
+        engine.send("Clarify"); ManagementTests.pumpUntil(() -> engine.task(thread)!=null && engine.task(thread).question!=null);
+        TurnTools.Question q=engine.task(thread).question;
+        check(engine.answer(thread,q,"Short") && !engine.answer(thread,q,"Long"),"one reply per live decision");
+        ManagementTests.pumpUntil(() -> !engine.busy);
+        check(requests.get(requests.size()-1).body().toString().contains("answers") && db.messages(thread).get(5).state.equals("complete"),"structured reply reaches same turn");
+        replies.add(new Reply(path,200,call("next",TurnTools.ASK,ask))); engine.send("Cancel");
+        ManagementTests.pumpUntil(() -> engine.task(thread)!=null && engine.task(thread).question!=null);
+        synchronized(engine) {
+            check(!engine.answer(thread,q,"Long") && engine.send("Keep me"),"old prompt cannot answer the next one"); engine.cancel();
+        }
+        ManagementTests.pumpUntil(() -> !engine.busy);
+        check(db.queued(thread).size()==1 && db.messages(thread).get(7).state.equals("stopped"),"stopping before steering commit preserves the outbox");
+        long fresh=db.create(),first=db.addTurn(fresh,"Name this chat","[]").get(1).id;
+        long second=db.addTurn(fresh,"Already queued","[]").get(1).id;
+        check(db.titleSeed(fresh,first).equals("Name this chat") && db.titleSeed(fresh,second).isEmpty(),"only first successful answer can schedule its original prompt");
+        String quoted=JSONObject.quote(new JSONObject().put("title","UI polish").toString());
+        replies.add(new Reply(path,200,answer.replace("working checkpoint",quoted.substring(1,quoted.length()-1))));
+        String title=client.title(config.model,db.titleSeed(fresh,first),new OpenAiClient.Cancel());
+        JSONObject metadata=requests.get(requests.size()-1).body();
+        check(title.equals("UI polish") && !metadata.has("tools") && metadata.getJSONArray("input").length()==1 && metadata.has("text"),"bounded structured title sample, no tools");
+        db.rename(fresh,"Mine");
+        check(!db.generatedTitle(fresh,title) && db.titleSeed(fresh,first).isEmpty() && db.conversation(fresh).title.equals("Mine"),"user rename wins an in-flight title race");
     }
     static int run(Context isolated,ChatEngine engine,ChatStore db) throws Exception {
         URL.setURLStreamHandlerFactory(protocol -> !"https".equals(protocol)?null:new URLStreamHandler() {
@@ -127,7 +200,12 @@ final class CompactTransportTests {
             check(!finished.disconnected.await(150,TimeUnit.MILLISECONDS),"completed deadline cannot cancel next request");
             java.lang.reflect.Field clientField=ChatEngine.class.getDeclaredField("client"); clientField.setAccessible(true); clientField.set(engine,client);
             String sse="data: "+completed+"\n\n";
-            AgentConfig config=new AgentConfig("offline","model-test","high",64000,false,"");
+            // ~52k fixture: above the 90% trigger including overhead, below capacity.
+            AgentConfig config=new AgentConfig("offline","model-test","high",59000,false,"");
+            long basic=db.create(); engine.delegates(basic,true); ChatStore.Message basicAnswer=db.addTurn(basic,"Hi","[]").get(1);
+            replies.add(new Reply("/backend-api/codex/responses",200,sse)); respond(engine,basicAnswer,new AgentConfig("saved dev profile","model-test","high",64000,true,""));
+            check(basicAnswer.state.equals("complete") && !requests.get(requests.size()-1).body().has("tools"),"standard workspace omits phone and team tools even for an opted-in profile");
+            check(engine.setAdvanced(true),"explicitly opt in for advanced-mode protocol tests");
             long thread=db.create(); ChatStore.Message answer=conversation(db,thread);
             int sourceCount=db.messages(thread).size(); before=requests.size();
             replies.add(new Reply("/backend-api/codex/responses/compact",200,response));
@@ -159,6 +237,18 @@ final class CompactTransportTests {
             JSONArray savedJournal=new JSONArray(db.messages(liveThread).get(1).wire);
             check(savedJournal.getJSONObject(1).getString("output").equals(largeOutput) && savedJournal.toString().contains("_context_window"),"active checkpoint durable with original raw tool outputs");
             check(!requests.get(requests.size()-1).body().getJSONArray("input").toString().contains("_context_window"),"private journal metadata not sent by engine");
+            long graphicsChat=db.create();
+            ChatStore.Message huge=db.addTurn(graphicsChat,"graphics task","[]").get(1);
+            huge.text=repeat("v",52000)+"END-CHECK"; huge.state="complete"; db.save(huge);
+            ChatStore.Message retryAnswer=db.addTurn(graphicsChat,"Continue graphics","[]").get(1);
+            before=requests.size();
+            replies.add(new Reply("/backend-api/codex/responses/compact",200,response));
+            for(int i=0;i<3;i++) replies.add(new Reply("/backend-api/codex/responses",200,sse));
+            respond(engine,retryAnswer,new AgentConfig("offline","model-test","high",16000,false,""));
+            check(retryAnswer.state.equals("complete") && requests.size()==before+4,"resume after oversized previous answer through bounded summaries");
+            check(requests.get(before+2).body().getJSONArray("input").toString().contains("END-CHECK") && db.messages(graphicsChat).get(1).text.equals(huge.text),"final fragment reaches summary; DB source untouched");
+            String resumedInput=requests.get(before+3).body().getJSONArray("input").toString();
+            check(resumedInput.contains("Continue graphics") && resumedInput.contains("working checkpoint"),"continuation receives checkpoint and current request");
             long overflowThread=db.create(); ChatStore.Message overflow=conversation(db,overflowThread); before=requests.size();
             replies.add(new Reply("/backend-api/codex/responses/compact",429,"{\"error\":{\"message\":\"quota\"}}"));
             respond(engine,overflow,new AgentConfig("offline","model-test","high",40000,false,""));
@@ -262,6 +352,7 @@ final class CompactTransportTests {
             control.state="complete"; check(!RetryPolicy.afterRestart(control,2,true),"restart does not regenerate a complete answer");
             control.actions=new JSONArray().put(new JSONObject().put("state","done").put("name","restart_self").put("output",new JSONObject().put("scheduled",true).toString())).toString();
             check(RetryPolicy.scheduledRestart(control),"continued answer cannot schedule the same restart again");
+            interaction(engine,db,client,config,path,sse);
             account.set(engine,""); engine.authenticated=false;
             long parentThread=db.create(); ChatStore.Message boss=db.addTurn(parentThread,"private-parent-marker","[]").get(1); OpenAiClient.Cancel parentToken=new OpenAiClient.Cancel();
             java.lang.reflect.Method begin=ChatEngine.class.getDeclaredMethod("beginTask",ChatStore.Message.class,AgentConfig.class,OpenAiClient.Cancel.class),end=ChatEngine.class.getDeclaredMethod("endTask",OpenAiClient.Cancel.class,ChatStore.Message.class),analyst=ChatEngine.class.getDeclaredMethod("analyst",AgentTask.class,String.class,JSONObject.class);

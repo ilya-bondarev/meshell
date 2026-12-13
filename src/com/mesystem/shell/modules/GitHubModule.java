@@ -43,6 +43,7 @@ final class GitHubModule {
     }
     private static String repository(String value) {
         String repo=value.trim();
+        if(repo.startsWith("https://github.com/")) repo=repo.substring("https://github.com/".length()).replaceFirst("/$","");
         if(!repo.matches(REPOSITORY)) throw new IllegalArgumentException(Language.text(R.string.github_repository_format));
         return ShellBroker.quote(repo);
     }

@@ -115,6 +115,14 @@ final class ManagementTests {
         check(AgentConfig.decode("broken",b)==b,"malformed profile falls back safely");
         migration(base,root,4,a); migration(base,root,5,a); migration(base,root,6,a);
         Isolated c=new Isolated(base,new File(root,"store")); ChatStore db=new ChatStore(c);
+        TaskNotices notices=new TaskNotices(c);
+        check(TaskNotices.outcome(false,"complete","")==TaskNotices.Option.DONE && TaskNotices.outcome(false,"complete","fault")==TaskNotices.Option.ERROR,"only a clean completion is a ready reply");
+        check(TaskNotices.outcome(true,"error","cancel")==TaskNotices.Option.STOP && TaskNotices.outcome(false,"stopped","")==TaskNotices.Option.STOP && TaskNotices.outcome(false,"interrupted","")==TaskNotices.Option.ERROR,"manual stop is distinct from interruption");
+        check(!notices.enabled(TaskNotices.Option.NAMES) && !notices.deliver(TaskNotices.Option.STOP,3,0),"quiet manual stops and private titles by default");
+        check(notices.deliver(TaskNotices.Option.ERROR,3,0) && notices.deliver(TaskNotices.Option.DONE,3,4) && !notices.deliver(TaskNotices.Option.DONE,3,3),"suppress only the reply currently being read");
+        notices.set(TaskNotices.Option.DONE,false); notices.set(TaskNotices.Option.AWAY,false);
+        notices=new TaskNotices(c);
+        check(!notices.deliver(TaskNotices.Option.DONE,3,0) && notices.deliver(TaskNotices.Option.ERROR,3,3),"event switches persist independently of visible thread filtering");
         long blank=db.blank(a,"dev");
         check(db.blank(a,"dev")==blank && db.conversations().isEmpty(),"empty chat reuses one hidden placeholder");
         check(db.conversation(blank).title.equals(Language.text(R.string.new_chat)),"blank title is localized");
@@ -146,6 +154,8 @@ final class ManagementTests {
         check(db.exchange.action(blank,"chat_withdraw",target.put("note_id",note)).getBoolean("removed"),"author can withdraw own note");
         db.exchange.disconnect(peer,blank); refused=false; try { db.exchange.action(blank,"chat_notes",target); } catch(IllegalArgumentException expected) { refused=true; }
         check(refused && db.exchange.peers(stranger).length()==0,"revocation and unrelated chat isolation");
+        long copy=db.fork(blank,answer.id);
+        check(db.messages(copy).size()==2 && db.messages(copy).get(1).id!=answer.id && db.queued(copy).isEmpty() && db.field(copy,"draft","").isEmpty(),"fork includes final answer without replay or queued drafts");
         long branch=db.fork(blank,pair.get(0).id); check(db.messages(branch).isEmpty() && db.field(branch,"draft","").equals("Question") && db.messages(blank).size()==2,"fork edits selected user message as draft, source untouched");
         db.enqueue(branch,"first","[]"); db.enqueue(branch,"second","[]"); db.draft(branch,"unsent",null,null); db.close(); db=new ChatStore(c);
         check(db.queued(branch).size()==2 && db.promote(branch).get(0).text.equals("first") && db.field(branch,"draft","").equals("unsent"),"queue survives reopen; promotion preserves current draft and FIFO");
@@ -154,6 +164,7 @@ final class ManagementTests {
 
         Isolated ectx=new Isolated(base,new File(root,"engine")); ChatEngine engine=new ChatEngine(ectx);
         pumpUntil(() -> engine.ready); check(!engine.authenticated && engine.error.isEmpty(),"engine boots offline");
+        check(!engine.advanced() && engine.setAdvanced(true) && engine.advanced(),"default workspace keeps agent tools off; developer mode opts in");
         ChatStore store=(ChatStore)field(engine,"db"); long x=engine.threadId();
         ChatStore.Message first=store.addTurn(x,"First","[]").get(1); first.text="Live first answer"; store.save(first); store.settings(x,a,"dev");
         long y=store.create(); store.settings(y,b,"talk"); ChatStore.Message second=store.addTurn(y,"Second","[]").get(1);
@@ -164,6 +175,7 @@ final class ManagementTests {
         Method end=ChatEngine.class.getDeclaredMethod("endTask",OpenAiClient.Cancel.class,ChatStore.Message.class); end.setAccessible(true);
         ectx.allowForeground=true; OpenAiClient.Cancel xtoken=new OpenAiClient.Cancel(),ytoken=new OpenAiClient.Cancel();
         check((Boolean)begin.invoke(engine,first,a,xtoken),"first task admitted");
+        check(!engine.setAdvanced(false) && engine.advanced(),"cannot change workspace under a running task");
         select(engine,y);
         check(!engine.busyHere() && engine.busy && !engine.agentEnabled && !engine.snapshot().get(1).text.contains("Live first"),"switch isolates configuration and live answer");
         check((Boolean)begin.invoke(engine,second,b,ytoken) && engine.activeTasks().size()==2,"two chats admitted concurrently");
@@ -203,6 +215,7 @@ final class ManagementTests {
         engine.authenticated=false;
         for(ChatStore.Profile profile:engine.profiles()) engine.deleteProfile(profile.id);
         closeEngine(engine); ChatEngine restored=new ChatEngine(ectx); pumpUntil(() -> restored.ready); restored.newThread(); pumpUntil(() -> restored.ready);
+        check(restored.advanced() && restored.setAdvanced(false) && !restored.advanced(),"workspace persists and can be reversed");
         check(restored.profiles().isEmpty() && !restored.agentEnabled,"removed profiles do not return after restart"); closeEngine(restored);
         Isolated compactContext=new Isolated(base,new File(root,"compact-engine"));
         ChatEngine compactEngine=new ChatEngine(compactContext); pumpUntil(() -> compactEngine.ready);

@@ -17,7 +17,8 @@ final class IconView extends View {
         COPY=11,HISTORY=12,BACK=13,REFRESH=14,PLAY=15,POWER=16,UP=17,DOWN=18,LEFT=19,RIGHT=20,
         SAVE=21,TRASH=22,WIFI=23,CPU=24,SENSOR=25,CHART=26,BLUETOOTH=27,NOTES=28,PHONE=29,TV=30,MORE=31,
         FOX=32,SEARCH=33,KEY=34,CHEVRON=35,BRANCH=36,STAR=37,STAR_FULL=38,DOWNLOAD=39,SHIELD=40,FOLDER=41,STORE=42,
-        PERSON=43,PACKAGE=44,IMAGE=45,BATTERY=46,SUN=47,SCREEN=48,COMPOSE=49,TUNE=50,LANGUAGE=51,ARCHIVE=52,CHECK=53,PALETTE=54,ROBOT=55,NONE=56;
+        PERSON=43,PACKAGE=44,IMAGE=45,BATTERY=46,SUN=47,SCREEN=48,COMPOSE=49,TUNE=50,LANGUAGE=51,ARCHIVE=52,CHECK=53,PALETTE=54,ROBOT=55,NONE=56,BELL=57,ORBIT=58,
+        DIE=59,COIN=60,POLY=61,MOON=62,THERMOMETER=63,RECORD=64,CLOUD=65,CLEAR=66;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private int icon,color=Ui.INK;
@@ -28,7 +29,7 @@ final class IconView extends View {
         if(action!=null) {
             setOnClickListener(action); setFocusable(true);
             int inset=Ui.dp(context,5);
-            setBackground(new InsetDrawable(Ui.ripple(context,Ui.shape(context,Ui.PANEL2,11,0),11),inset));
+            setBackground(new InsetDrawable(Ui.ripple(context,Ui.shape(context,0,18,0),18),inset));
         }
     }
     void icon(int value) { if(icon!=value) { icon=value; invalidate(); } }
@@ -60,11 +61,40 @@ final class IconView extends View {
         float side=Ui.dp(getContext(),size),scale=side/24; c.save(); c.translate((getWidth()-side)/2,(getHeight()-side)/2); c.scale(scale,scale);
         paint.setColor(isEnabled()?color:Ui.MUTED); paint.setAlpha(isEnabled()?(isPressed()?160:255):90); drawGlyph(c,icon,paint,path); c.restore();
     }
-    private static void drawGlyph(Canvas c,int icon,Paint paint,Path path) {
+    static void drawGlyph(Canvas c,int icon,Paint paint,Path path) {
         path.reset(); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.8f); paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeJoin(Paint.Join.ROUND);
         switch(icon) {
 case CHECK: line(path,paint,c,4,12,9,17,20,6); break;
-case NONE: c.drawCircle(12,12,8.5f,paint); line(path,paint,c,6,18,18,6); break;
+case BELL:
+                path.moveTo(4,17); path.cubicTo(8,12,3,5,12,4); path.cubicTo(21,5,16,12,20,17); path.close(); c.drawPath(path,paint);
+                line(path,paint,c,12,2.5f,12,4); c.drawArc(new RectF(10,17,14,21),15,150,false,paint); break;
+            case CLEAR:
+                line(path,paint,c,6,6,18,18); line(path,paint,c,6,18,18,6); break;
+            case DIE:
+                rect(paint,c,3,3,21,21,4); paint.setStyle(Paint.Style.FILL);
+                for(int i=0;i<4;i++) c.drawCircle(8+(i%2)*8,8+(i/2)*8,1.4f,paint);
+                c.drawCircle(12,12,1.4f,paint); break;
+            case COIN:
+                c.drawCircle(12,12,9,paint); c.drawCircle(12,12,6,paint);
+                line(path,paint,c,10,11,12,9,12,15); break;
+            case POLY:
+                line(path,paint,c,12,2,21,7,21,17,12,22,3,17,3,7,12,2,20,17,4,17,12,2); break;
+            case MOON:
+                path.moveTo(20.7f,14.3f); path.cubicTo(18,24,3,22.5f,3,12); path.cubicTo(3,7,6.5f,3.8f,10,3);
+                path.cubicTo(6.8f,10,14,17,20.7f,14.3f); path.close(); c.drawPath(path,paint); break;
+            case THERMOMETER:
+                path.moveTo(7,13); path.lineTo(7,5); path.cubicTo(7,1,13,1,13,5); path.lineTo(13,13);
+                path.cubicTo(18,17,13,22,10,22); path.cubicTo(6,22,3,17,7,13); c.drawPath(path,paint);
+                line(path,paint,c,10,10,10,17); line(path,paint,c,17,6,20,6); line(path,paint,c,17,10,19,10); break;
+            case RECORD:
+                c.drawCircle(12,12,9,paint); paint.setStyle(Paint.Style.FILL); c.drawCircle(12,12,4.5f,paint); break;
+            case CLOUD:
+                path.moveTo(7,19); path.cubicTo(0,19,1,10,6,10); path.cubicTo(7,2,18,3,18,11);
+                path.cubicTo(23,11,23,19,18,19); path.close(); c.drawPath(path,paint); break;
+            case ORBIT:
+                c.drawCircle(12,12,7,paint); c.save(); c.rotate(-32,12,12); c.drawOval(1,9,23,15,paint); c.restore();
+                paint.setStyle(Paint.Style.FILL); c.drawCircle(17,4,2,paint); break;
+            case NONE: c.drawCircle(12,12,8.5f,paint); line(path,paint,c,6,18,18,6); break;
 case ROBOT: rect(paint,c,3,7,21,20,4); line(path,paint,c,12,3,12,7); line(path,paint,c,8,12,8,14); line(path,paint,c,16,12,16,14); break;
 case PALETTE: path.moveTo(21,11); path.cubicTo(21,0,3,0,3,13); path.cubicTo(3,21,14,24,14,19); path.cubicTo(11,12,21,18,21,11); c.drawPath(path,paint); paint.setStyle(Paint.Style.FILL); c.drawCircle(8,10,1.4f,paint); c.drawCircle(13,7.5f,1.4f,paint); c.drawCircle(17,10,1.4f,paint); break;
 case MORE: paint.setStyle(Paint.Style.FILL); c.drawCircle(5,12,1.5f,paint); c.drawCircle(12,12,1.5f,paint); c.drawCircle(19,12,1.5f,paint); break;

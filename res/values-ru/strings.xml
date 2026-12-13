@@ -202,7 +202,6 @@
     <string name="profile_saved" formatted="false">"Профиль сохранён. Другие чаты не изменились."</string>
     <string name="compact_old_messages_history_is_kept_uses_chatgpt_quota" formatted="false">"Сжать старые сообщения? История останется. Используются лимиты ChatGPT."</string>
     <string name="compact" formatted="false">"Сжать"</string>
-    <string name="on_at_80_of_budget_uses_chatgpt_quota" formatted="false">"включён: при ~80% бюджета, расходуются лимиты ChatGPT"</string>
     <string name="chat_context" formatted="false">"Контекст чата"</string>
     <string name="reset_summary" formatted="false">"Сбросить сводку"</string>
     <string name="next_request_uses_original_history" formatted="false">"Следующий запрос использует исходную историю"</string>
@@ -360,7 +359,7 @@
     <string name="write_a_note" formatted="false">"Запиши мысль…"</string>
     <string name="saved_on_this_phone" formatted="false">"Сохраняется на телефоне"</string>
     <string name="saving" formatted="false">"Сохраняю…"</string>
-    <string name="send_note_to_chat" formatted="false">"Отправить заметку в чат"</string>
+    <string name="send_note_to_chat" formatted="false">"Вставить заметку в черновик чата"</string>
     <string name="delete_note" formatted="false">"Удалить заметку"</string>
     <string name="delete_note_2" formatted="false">"Удалить заметку?"</string>
     <string name="refresh" formatted="false">"Обновить сведения"</string>
@@ -446,7 +445,6 @@
     <string name="delete_3" formatted="false">"Удалить "</string>
     <string name="vault_error" formatted="false">"Ошибка хранилища: "</string>
     <string name="finish_or_stop_tasks_before_building_installing" formatted="false">"Сначала заверши или останови текущую задачу. Параллельная сборка/установка может её прервать."</string>
-    <string name="model_context_limit" formatted="false">"Предел модели из API: "</string>
     <string name="model_context_limit_unavailable" formatted="false">"Предел модели ещё не получен из API"</string>
     <string name="context_2" formatted="false">"Контекст: ~"</string>
     <string name="input" formatted="false">" · вход: "</string>
@@ -691,7 +689,7 @@
     <string name="math_tutor_note">Расскажите агенту свой текущий прогресс. Попросите подборку и откройте «На бумаге». Для проверки отправьте текст или фото решения в тот же чат. Открытие чата не отправляет запрос.</string>
     <string name="math_empty">Задач пока нет. Попросите агента составить подборку или откройте пример отображения.</string>
     <string name="math_queue">Текущая задача:</string>
-    <string name="math_show_demo">Пример отображения формул</string>
+    <string name="math_show_demo">Попробовать примеры задач</string>
     <string name="math_demo">Пример отображения · не проверка уровня</string>
     <string name="math_replace_demo">Заменить текущие задачи примерами?</string>
     <string name="math_next">Следующая</string>
@@ -701,7 +699,7 @@
     <string name="math_demo_fractions">Упростите:\n\\[\\frac{3}{4}+\\frac{5}{6}\\]\nВычислите: \\(\\sqrt{81}+2^3\\).</string>
     <string name="math_demo_system">Решите систему:\n\\[\\begin{cases}2x+y=7\\\\x-y=2\\end{cases}\\]</string>
     <string name="math_demo_advanced">Пример сложной записи:\n\\[\\int_0^1 x^2\\,dx,\\qquad\\sum_{k=1}^{n}k,\\qquad\\begin{pmatrix}1&amp;2\\\\3&amp;4\\end{pmatrix}\\]</string>
-    <string name="math_tutor_instructions">Вы — внимательный преподаватель математики в MeShell. Отвечайте на языке пользователя. До выбора сложности спросите текущий прогресс и цели; примеры отображения не говорят об уровне. Составляйте корректные задачи, самостоятельно решайте и проверяйте их до выдачи. Честно сообщайте о неуверенности и ограничениях. Если фото решения неразборчиво, попросите уточнение. Проверяйте ход рассуждения по шагам, а не только итоговое число. Сначала предлагайте подсказку; полное решение показывайте по просьбе. Формулы записывайте стандартным TeX: \\( ... \\) в строке и \\[ ... \\] отдельным блоком, без блоков кода. Поддерживаются ams, mathtools, матрицы, системы, дроби, корни, суммы, интегралы. Рендерер — локальный MathJax 3.2.2, не полный LaTeX: не используйте внешние пакеты, изображения, HTML и TikZ. Для задач на бумаге вызовите module_list, затем module_run с module mathematics, action set_tasks и arguments tasks — массивом объектов с необязательным title и обязательным statement. set_tasks заменяет всю подборку и сбрасывает позицию: используйте только по просьбе, не меняйте подборку при проверке решения. statement содержит полное условие и TeX, но никогда ответ, подсказку или решение. Делайте условия достаточно короткими для горизонтального телефона. Перед проверкой прочитайте текущую подборку действием list; позиции начинаются с нуля. Не переключайте бумажную задачу без просьбы. Подборка доступна: Модули → Математика → На бумаге. Проверка ИИ не является гарантией формального доказательства. Запросы используют настроенный аккаунт и квоту ChatGPT. Для преподавания не изменяйте исходники, настройки телефона и учётные данные.</string>
+    <string name="math_tutor_instructions">Вы — внимательный преподаватель математики в MeShell. Отвечайте на языке пользователя. До выбора сложности спросите текущий прогресс и цели; примеры отображения не говорят об уровне. Составляйте корректные задачи, самостоятельно решайте и проверяйте их до выдачи. Честно сообщайте о неуверенности и ограничениях. Если фото решения неразборчиво, попросите уточнение. Проверяйте ход рассуждения по шагам, а не только итоговое число. Сначала предлагайте подсказку; полное решение показывайте по просьбе. Формулы записывайте стандартным TeX: \\( ... \\) в строке и \\[ ... \\] отдельным блоком, без блоков кода. Поддерживаются ams, mathtools, матрицы, системы, дроби, корни, суммы, интегралы. Рендерер — локальный MathJax 3.2.2, не полный LaTeX: не используйте внешние пакеты, изображения, HTML и TikZ. Если инструменты модулей недоступны, предлагайте задачи и подсказки прямо в чате. В таком случае не утверждайте, что сохранили подборку. Для задач на бумаге вызовите module_list, затем module_run с module mathematics, action set_tasks и arguments tasks — массивом объектов с необязательным title и обязательным statement. set_tasks заменяет всю подборку и сбрасывает позицию: используйте только по просьбе, не меняйте подборку при проверке решения. statement содержит полное условие и TeX, но никогда ответ, подсказку или решение. Делайте условия достаточно короткими для горизонтального телефона. Перед проверкой прочитайте текущую подборку действием list; позиции начинаются с нуля. Не переключайте бумажную задачу без просьбы. Подборка доступна: Модули → Математика → На бумаге. Проверка ИИ не является гарантией формального доказательства. Запросы используют настроенный аккаунт и квоту ChatGPT. Для преподавания не изменяйте исходники, настройки телефона и учётные данные.</string>
     <string name="assistant_label">Ассистент</string>
     <string name="module_options">Параметры модуля: %1$s</string>
     <string name="action_log_count">Журнал действий · %1$d</string>
@@ -801,4 +799,276 @@
     <string name="rs_speed_login">Скорость · войдите, чтобы проверить доступность Fast</string>
     <string name="rs_speed_unknown">Скорость · нет данных каталога об этой модели</string>
     <string name="rs_speed_no">Скорость · для этой модели в каталоге нет режима Fast</string>
+    <string name="ws_title">Режим разработчика</string>
+    <string name="ws_exit">Вернуться в обычный режим</string>
+    <string name="ws_on_note">Откроются терминал, создание модулей и настройки агентов. Чаты с включёнными инструментами смогут выполнять действия на телефоне.</string>
+    <string name="ws_off_note">Останутся «Чаты» и «Модули». Сеанс терминала закроется, инструменты агентов отключатся. Ваши данные и разрешения модулей сохранятся.</string>
+    <string name="ws_busy">Чтобы сменить режим, дождитесь завершения задач.</string>
+    <string name="ws_disabled">Модуль выключен. Чтобы пользоваться его действиями, включите его.</string>
+    <string name="ws_no_output">Готово. Текстового результата нет.</string>
+    <string name="ws_live">Обновлять показания</string>
+    <string name="ws_find_note">Поиск по заметкам</string>
+    <string name="ws_full">Посмотреть результат целиком</string>
+    <string name="ws_to_draft">В черновик</string>
+    <string name="ws_clear_search">Сбросить поиск</string>
+    <string name="ws_replying">"Готовится ответ в чатах: "</string>
+    <string name="ws_stop_note">Полученная часть ответа останется в каждом чате.</string>
+    <string name="mod_try">Попробуйте без входа</string>
+    <string name="mod_others">Другие модули</string>
+    <string name="mod_try_math">Откройте задачу с формулами и решите её на бумаге.</string>
+    <string name="mod_try_notes">Запишите мысль на телефоне или перенесите её в чат.</string>
+    <string name="mod_helper">Для этих действий нужен помощник MeShell, настроенный через ADB. Заметки и примеры задач работают без него.</string>
+    <string name="mod_tutor_note">Нужна подсказка? Обсудите задачу в чате или приложите фото своего решения.</string>
+    <string name="mod_tutor_button">Обсудить в чате</string>
+    <string name="mod_try_device">Наклоните телефон, чтобы увидеть график датчика, или проверьте заряд и память.</string>
+    <string name="cloud_tab">Облако</string>
+    <string name="cloud_name">Codex Cloud</string>
+    <string name="cloud_intro">Облачные чаты этого аккаунта Codex. Локальные чаты и файлы телефона остаются на устройстве.</string>
+    <string name="cloud_empty">В облаке пока нет чатов. Чтобы начать, нажми на карандаш вверху.</string>
+    <string name="cloud_new_note">Отправь первое сообщение, чтобы начать чат с Codex в облаке. Действуют лимиты аккаунта. MeShell показывает только текст.</string>
+    <string name="cloud_no_text">На этой странице нет текстовых сообщений.</string>
+    <string name="cloud_other">Часть сообщения не показана. Открой этот чат в Codex, чтобы увидеть её.</string>
+    <string name="cloud_read_only">Этот чат доступен только для чтения.</string>
+    <string name="cloud_you">Вы</string>
+    <string name="cloud_earlier">Более ранние</string>
+    <string name="cloud_first">В начало</string>
+    <string name="cloud_unavailable">Codex Cloud недоступен для этого аккаунта или рабочего пространства.</string>
+    <string name="cloud_platform">Для облачных чатов нужен Android 14 или новее с поддержкой потоков HTTP/2.</string>
+    <string name="cloud_error">Не удалось связаться с Codex Cloud. Проверь подключение и обнови страницу.</string>
+    <string name="cloud_missing">Чат не найден или больше недоступен.</string>
+    <string name="cloud_limit">Достигнут лимит Codex Cloud. Попробуй позже.</string>
+    <string name="cloud_format">Неожиданный ответ Codex Cloud. Проверь обновления приложения.</string>
+    <string name="cloud_large">Эта страница слишком велика для загрузки в приложении.</string>
+    <string name="cloud_rpc">Codex Cloud не смог выполнить запрос.</string>
+    <string name="cloud_unknown">Отправка не подтверждена. Обнови чат перед повторной попыткой.</string>
+    <string name="cloud_check">На последней странице сообщения нет. Проверь чат перед повторной попыткой.</string>
+    <string name="cloud_retry_confirm">Сообщения нет в чате? Повторная попытка отправит тот же текст с тем же идентификатором. Если сообщение уже появилось, нажми «Отмена».</string>
+    <string name="cloud_admitted">Сообщение принято. Жду обновления чата…</string>
+    <string name="cloud_wait">Сообщение принято. Обнови чат, чтобы увидеть ответ.</string>
+    <string name="cloud_discard">Удалить неотправленное сообщение?</string>
+    <string name="cloud_expand">Показать ещё текст</string>
+    <string name="th_orbit">Орбита</string>
+    <string name="th_arcs">Дуги орбиты</string>
+    <string name="set_search">Поиск по настройкам</string>
+    <string name="set_profile">Аккаунт и чаты</string>
+    <string name="set_general">Интерфейс</string>
+    <string name="set_app">Приложение</string>
+    <string name="set_chat">Текущий чат</string>
+    <string name="set_advanced">Для разработчика</string>
+    <string name="set_mode">Режим работы</string>
+    <string name="set_standard">Обычный</string>
+    <string name="set_tools">Codex и пакеты</string>
+    <string name="set_build">Устройство и сборка</string>
+    <string name="set_build_hint">USB, исходники, APK, перезапуск</string>
+    <string name="set_secret_hint">Ключи, импорт, генератор</string>
+    <string name="set_updates">Обновления MeShell</string>
+    <string name="set_android">О приложении в Android</string>
+    <string name="set_android_hint">Разрешения, батарея, память</string>
+    <string name="set_chat_hint">Модель, усилие, контекст, инструменты</string>
+    <string name="set_tools_hint">Версия клиента и инструменты Termux</string>
+    <string name="set_notices">Уведомления</string>
+    <string name="nt_active">Ход работы</string>
+    <string name="nt_terminal">Терминал и пакеты</string>
+    <string name="nt_done">Готовые ответы</string>
+    <string name="nt_error">Ошибки и прерывания</string>
+    <string name="nt_stop">Остановленные вручную</string>
+    <string name="nt_channels">Каналы Android</string>
+    <string name="nt_channel_hint">Нажми на канал, чтобы настроить звук, вибрацию и показ на экране блокировки в Android.</string>
+    <string name="nt_service_note">Пока идёт работа, Android требует служебное уведомление. Эти переключатели относятся только к результату.</string>
+    <string name="nt_allowed">Разрешены в Android</string>
+    <string name="nt_blocked">Заблокированы в Android</string>
+    <string name="nt_partial">Часть каналов отключена</string>
+    <string name="nt_none">Оповещения о результатах выключены</string>
+    <string name="nt_silent">Без звука</string>
+    <string name="nt_sound">Со звуком</string>
+    <string name="nt_off">Канал отключён</string>
+    <string name="nt_system">Настройки уведомлений Android</string>
+    <string name="nt_enable">Разрешить уведомления</string>
+    <string name="nt_missing">Открой настройки Android → Приложения → MeShell.</string>
+    <string name="nt_permission_hint">Чтобы видеть ход работы и результаты, разреши уведомления MeShell. Выбранные ниже параметры сохранятся.</string>
+    <string name="nt_results">Когда уведомлять</string>
+    <string name="nt_prefs">Показ и приватность</string>
+    <string name="nt_away">Не дублировать в открытом чате</string>
+    <string name="nt_away_note">Для других чатов и в фоне действуют настройки выше.</string>
+    <string name="nt_names">Показывать названия чатов</string>
+    <string name="nt_names_note">Текст сообщений, команды и подробности ошибок остаются в MeShell.</string>
+    <string name="nt_test">Проверить доставку</string>
+    <string name="nt_test_hint">Проверка уведомлений · Готовые ответы</string>
+    <string name="nt_stop_hint">Канал «Готовые ответы»</string>
+    <string name="nt_terminal_text">Сеанс терминала активен</string>
+    <string name="nt_reply">Ответ готов</string>
+    <string name="nt_progress">Готовлю ответ</string>
+    <string name="nt_failure">Ответ прерван · Подробности в чате</string>
+    <string name="nt_parallel">Чатов в работе: %1$d</string>
+    <string name="nt_manage">Открыть активные чаты</string>
+    <string name="tool_history">История вызовов</string>
+    <string name="tool_current">Вызовы в ответе</string>
+    <string name="tool_calls">Вызовов: %1$d</string>
+    <string name="tool_problems">С проблемами: %1$d</string>
+    <string name="tool_active">Выполняется</string>
+    <string name="tool_unknown">Исход неизвестен</string>
+    <string name="tool_missing">Запись повреждена</string>
+    <string name="tool_args">Аргументы</string>
+    <string name="tool_result">Результат</string>
+    <string name="tool_search">Инструмент, команда или путь</string>
+    <string name="tool_all">Все</string>
+    <string name="tool_issues">Проблемы</string>
+    <string name="tool_no_result">Жду результат…</string>
+    <string name="tool_truncated">Инструмент вернул сокращённый результат.</string>
+    <string name="tool_exit">Код выхода: %1$d</string>
+    <string name="tool_timeout">Время ожидания истекло</string>
+    <string name="tool_ms">%1$d мс</string>
+    <string name="tool_s">%1$s с</string>
+    <string name="tool_older">Назад</string>
+    <string name="tool_newer">Далее</string>
+    <string name="tool_run">Команда</string>
+    <string name="tool_read">Чтение файла</string>
+    <string name="tool_write">Запись файла</string>
+    <string name="tool_edit">Правка файла</string>
+    <string name="tool_dir">Список файлов</string>
+    <string name="tool_evidence">Сохранённый результат</string>
+    <string name="tool_env">Окружение</string>
+    <string name="tool_screen">Снимок экрана</string>
+    <string name="tool_ui">Элементы экрана</string>
+    <string name="tool_module">Действие модуля</string>
+    <string name="nt_test_sent">Тест отправлен в канал «Готовые ответы»</string>
+    <string name="nt_fix_test">Включить канал для проверки</string>
+    <string name="nt_compact">Контекст сжат</string>
+    <string name="tool_empty">В этом чате ещё не было вызовов инструментов.</string>
+    <string name="tool_copy_part">Скопировать эту часть</string>
+    <string name="tool_raw">Запись</string>
+    <string name="tool_number">Сообщение №%1$d · Вызов %2$d</string>
+    <!-- Module action cards -->
+    <string name="ar_temperature">Температура</string>
+    <string name="ar_voltage">Напряжение</string>
+    <string name="ar_health">Состояние</string>
+    <string name="ar_power">Питание</string>
+    <string name="ar_technology">Технология</string>
+    <string name="ar_charging">Заряжается</string>
+    <string name="ar_discharging">Разряжается</string>
+    <string name="ar_not_charging">Не заряжается</string>
+    <string name="ar_full">Полный заряд</string>
+    <string name="ar_unknown">Неизвестно</string>
+    <string name="ar_good">Хорошее</string>
+    <string name="ar_overheat">Перегрев</string>
+    <string name="ar_dead">Неисправен</string>
+    <string name="ar_over_voltage">Перенапряжение</string>
+    <string name="ar_failure">Сбой</string>
+    <string name="ar_cold">Переохлаждение</string>
+    <string name="ar_battery_source">От батареи</string>
+    <string name="ar_ac">От сети</string>
+    <string name="ar_wireless">Беспроводное</string>
+    <string name="ar_installed">Пользовательские</string>
+    <string name="ar_system">Системные</string>
+    <string name="ar_disabled">Отключены</string>
+    <string name="ar_freed">Освобождено</string>
+    <string name="ar_heads">Орёл</string>
+    <string name="ar_tails">Решка</string>
+    <string name="ar_it_is_certain">Несомненно</string>
+    <string name="ar_without_a_doubt">Без сомнений</string>
+    <string name="ar_yes_definitely">Однозначно да</string>
+    <string name="ar_most_likely">Скорее всего</string>
+    <string name="ar_outlook_good">Перспективы хорошие</string>
+    <string name="ar_signs_point_to_yes">Всё указывает на то, что да</string>
+    <string name="ar_ask_again_later">Спроси позже</string>
+    <string name="ar_cannot_predict_now">Пока не могу предсказать</string>
+    <string name="ar_concentrate_and_ask_again">Сосредоточься и спроси снова</string>
+    <string name="ar_better_not_tell_you_now">Пока лучше не говорить</string>
+    <string name="ar_do_not_count_on_it">Не рассчитывай на это</string>
+    <string name="ar_my_reply_is_no">Мой ответ — нет</string>
+    <string name="ar_very_doubtful">Очень сомнительно</string>
+    <string name="ar_outlook_not_so_good">Перспективы не очень</string>
+    <string name="ar_dark">Тёмная</string>
+    <string name="ar_light">Светлая</string>
+    <string name="ar_automatic">Автоматически</string>
+    <string name="ar_custom">По расписанию</string>
+    <string name="ar_os">Система</string>
+    <string name="ar_host">Устройство</string>
+    <string name="ar_kernel">Ядро</string>
+    <string name="ar_uptime">Время работы</string>
+    <string name="ar_display">Экран</string>
+    <string name="ar_swap">Подкачка</string>
+    <string name="ar_disk">Накопитель</string>
+    <string name="ar_battery">Батарея</string>
+    <string name="ar_average">Средняя задержка</string>
+    <string name="ar_loss">Потери</string>
+    <string name="ar_saved">Сохранено</string>
+    <string name="ar_folder">Папка</string>
+    <string name="ar_patch">Патч безопасности</string>
+    <string name="ar_load">Средняя нагрузка</string>
+    <string name="ar_free">Свободно</string>
+    <string name="ar_total">Всего</string>
+    <string name="ar_used">Занято</string>
+    <string name="ar_weather">Погода</string>
+    <string name="ar_feels">Ощущается как</string>
+    <string name="ar_wind">Ветер</string>
+    <string name="ar_humidity">Влажность</string>
+    <string name="ar_precipitation">Осадки</string>
+    <string name="ar_pressure">Давление</string>
+    <string name="ar_uv_index">УФ-индекс</string>
+    <string name="ar_sunrise">Восход</string>
+    <string name="ar_sunset">Закат</string>
+    <string name="ar_secret">Показать пароль</string>
+    <string name="ar_length">Символов: %1$s</string>
+    <string name="ar_moon">Возраст Луны · %1$s дн.</string>
+    <string name="ar_data">Исходный вывод</string>
+    <string name="ar_work">Выполняется…</string>
+    <string name="ar_rows">Показано %1$d из %2$d</string>
+    <string name="ar_empty">Нет подходящих данных</string>
+    <string name="ar_scale">Шкала по наибольшему значению</string>
+    <string name="ar_unit_tb">ТБ</string>
+    <string name="ar_unit_gb">ГБ</string>
+    <string name="ar_unit_mb">МБ</string>
+    <string name="ar_unit_kb">КБ</string>
+    <string name="ar_unit_byte">Б</string>
+    <string name="ar_unit_v">В</string>
+    <string name="ar_unit_mah">мА·ч</string>
+    <string name="ar_unit_s">с</string>
+    <string name="ar_unit_ms">мс</string>
+    <string name="ar_unit_h">ч</string>
+    <string name="ar_unit_mbps">Мбит/с</string>
+    <string name="ar_unit_kmh">км/ч</string>
+    <string name="ar_unit_mm">мм</string>
+    <string name="ar_unit_hpa">гПа</string>
+    <string name="ar_counter">Остаток заряда</string>
+    <string name="ar_cycles">Циклы</string>
+    <string name="ar_day">дн.</string>
+    <string name="ar_min">мин</string>
+    <string name="ctx_auto">Максимум для модели</string>
+    <string name="ctx_info">Модель: %1$,d · доступно: %2$,d</string>
+    <string name="ctx_help">Оставь пустым для максимума модели. Длинные чаты могут тратить больше лимита.</string>
+    <string name="live_steering">Учитываю уточнение…</string>
+    <string name="live_send">Уточнить задачу</string>
+    <string name="live_hint">Уточни · удержи для очереди</string>
+    <string name="live_note">Твоё уточнение</string>
+    <string name="chat_suggest">Предложить название с Codex</string>
+    <string name="title_loading">Запрашиваю название у Codex…</string>
+    <string name="title_failed">Название не получено. Чат не изменён.</string>
+    <string name="auto_title">Автоназвания чатов</string>
+    <string name="title_cost">После первого ответа Codex получает начало запроса для названия. Это отдельный запрос, он расходует лимит. Ручные названия не меняются.</string>
+    <string name="inbox_pinned">Закреплённые</string>
+    <string name="inbox_today">Сегодня</string>
+    <string name="inbox_yesterday">Вчера</string>
+    <string name="inbox_week">За 7 дней</string>
+    <string name="inbox_older">Ранее</string>
+    <string name="ctx_auto_notice">При приближении к порогу модели автосжатие расходует лимит ChatGPT.</string>
+    <string name="turn_plan">План задачи</string>
+    <string name="turn_question">Вопрос</string>
+    <string name="turn_decide">Жду твоего ответа</string>
+    <string name="turn_skip">Пропустить без решения</string>
+    <string name="turn_read_only">Только план · чтение файлов без изменений</string>
+    <string name="turn_plan_mode">Только план</string>
+    <string name="turn_safe">Только план: без команд и изменений. Режим останется в этом чате до выключения.</string>
+    <string name="turn_execute">Следующая задача — в обычном режиме агента.</string>
+    <string name="turn_unavailable">Меняй режим между задачами при включённых инструментах агента.</string>
+    <string name="turn_custom">Написать свой ответ</string>
+    <string name="turn_stale">Этот вопрос уже неактуален.</string>
+    <string name="turn_shortcuts">Прикрепи файл или отправь / для команд агента.</string>
+    <string name="turn_usage">Последний ввод: примерно %1$,d токенов</string>
+    <string name="turn_recover">Вернуть в черновик</string>
+    <string name="turn_recover_note">Ход завершён без подтверждения. Сообщение могло дойти. Проверь историю перед повторной отправкой. Сейчас ничего не отправится.</string>
+    <string name="live_stale">Задача или очередь изменилась. Ничего не отправлено.</string>
+    <string name="fork_info">Скопировать переписку по последний ответ включительно в новый чат? Черновик и очередь останутся здесь. Запросы и инструменты не запустятся.</string>
+    <string name="fork_unavailable">Дождись завершения задачи или выбери чат с готовым ответом.</string>
+    <string name="cloud_rename">Переименовать в Codex Cloud</string>
 </resources>

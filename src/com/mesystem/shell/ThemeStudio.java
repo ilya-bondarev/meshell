@@ -20,7 +20,7 @@ public final class ThemeStudio extends Activity {
     private static final int[] ACCENTS={0xffffb486,0xfff7d07a,0xff88e0d0,0xffabc6f5,0xffd1afff,0xffffacc9};
     private static final int[] DAY_ACCENTS={0xff844324,0xff695112,0xff166358,0xff315a93,0xff664094,0xff89395d}, DAY_SURFACES={0xfff3eee6,0xfffcf8f3,0xffd9e7ed,0xffd4e6dc,0xfff2e6f6,0xfff8e1e5};
     private static final int[] SURFACES={0xff101214,0xff151517,0xff0b1b24,0xff202e32,0xff30283b,0xff342526};
-    private static final int[] WALLS={R.string.th_flat,R.string.th_glow,R.string.th_dots,R.string.th_photo};
+    private static final int[] WALLS={R.string.th_flat,R.string.th_glow,R.string.th_dots,R.string.th_photo,R.string.th_arcs};
     private static final int[] MASCOTS={R.string.th_fox,R.string.th_robot,R.string.th_none};
     @Override protected void attachBaseContext(Context c) { super.attachBaseContext(Language.wrap(c)); }
     @Override public void onCreate(Bundle state) {
@@ -63,7 +63,7 @@ private void colorRow(int label,int rgb,int role) {
 private void details() { extra.setVisibility(expanded?View.VISIBLE:View.GONE); IconView.decorate(advanced,IconView.TUNE,expanded?IconView.UP:IconView.DOWN,18,Ui.MUTED); }
     private void themeChip(HorizontalScrollView hs,Themes.Spec s,boolean selected) {
         LinearLayout tile=Ui.row(this); Ui.pad(tile,10,0,10,0); Ui.pressable(tile,s.panel,12,selected?s.accent:Ui.BORDER); tile.setSelected(selected);
-        IconView dot=new IconView(this,selected?IconView.CHECK:IconView.PALETTE,null,null); dot.color(s.accent); dot.glyphSize(17); tile.addView(dot,Ui.size(this,23,40)); TextView text=Ui.bold(this,s.label(),13,s.ink()); Ui.pad(text,4,0,0,0); text.setSingleLine(true); text.setMaxEms(14); text.setEllipsize(android.text.TextUtils.TruncateAt.END); tile.addView(text);
+        IconView dot=new IconView(this,selected?IconView.CHECK:s.orbit?IconView.ORBIT:IconView.PALETTE,null,null); dot.color(s.accent); dot.glyphSize(17); tile.addView(dot,Ui.size(this,23,40)); TextView text=Ui.bold(this,s.label(),13,s.ink()); Ui.pad(text,4,0,0,0); text.setSingleLine(true); text.setMaxEms(14); text.setEllipsize(android.text.TextUtils.TruncateAt.END); tile.addView(text);
         tile.setOnClickListener(v -> { if(!selected) discard(() -> { draft=s.copy(); baseline=draft.json().toString(); build(true); }); }); LinearLayout.LayoutParams lp=Ui.size(this,-2,46); lp.rightMargin=Ui.dp(this,6); rail.addView(tile,lp);
         if(selected) hs.post(() -> hs.scrollTo(Math.max(0,tile.getLeft()-(hs.getWidth()-tile.getWidth())/2),0));
     }
@@ -100,7 +100,7 @@ private void details() { extra.setVisibility(expanded?View.VISIBLE:View.GONE); I
         })); d.show();
     }
     private void wall() {
-        ChoiceSheet sh=new ChoiceSheet(this,getString(R.string.th_wall)); int[] icons={IconView.NONE,IconView.SUN,IconView.GRID,IconView.IMAGE}; for(int i=0;i<4;i++) { final int n=i; sh.row(icons[i],getString(WALLS[i]),draft.wall==i,() -> { if(n==3) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),1); else { draft.wall=n; draft.photo=""; build(true); } }); } sh.show();
+        ChoiceSheet sh=new ChoiceSheet(this,getString(R.string.th_wall)); int[] icons={IconView.NONE,IconView.SUN,IconView.GRID,IconView.IMAGE,IconView.ORBIT}; for(int i=0;i<WALLS.length;i++) { final int n=i; sh.row(icons[i],getString(WALLS[i]),draft.wall==i,() -> { if(n==3) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),1); else { draft.wall=n; draft.photo=""; build(true); } }); } sh.show();
     }
     private void mascot() { ChoiceSheet sh=new ChoiceSheet(this,getString(R.string.mascot_title)); int[] icons={IconView.FOX,IconView.ROBOT,IconView.NONE}; for(int i=0;i<3;i++) { int n=i; sh.tile(icons[i],getString(MASCOTS[i]),n==draft.mascot?Ui.ACCENT:Ui.MUTED,() -> { draft.mascot=n; build(true); }); } sh.show(); }
     @Override protected void onActivityResult(int r,int result,Intent data) { super.onActivityResult(r,result,data); if(r!=1 || result!=RESULT_OK || data==null || data.getData()==null) return; String uri=data.getData().toString(); Themes.Spec owner=draft; picking=true; updateSave(); ThemeBackdrop.image(this,uri,b -> { if(isDestroyed() || isFinishing()) return; picking=false; if(b!=null && draft==owner) { draft.photo=uri; draft.wall=3; build(true); } else { if(b==null) Toast.makeText(this,R.string.cannot_open_file,Toast.LENGTH_LONG).show(); updateSave(); } }); }
