@@ -6,7 +6,6 @@ import android.net.Uri;
 import android.provider.MediaStore;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.function.IntConsumer;
@@ -18,6 +17,12 @@ import services.market.MarketRules;
 /** Read-only GitHub release client. No account token, remote command, or unattended installation. */
 final class AppRelease {
     static final String REPO="ilya-bondarev/meshell", AGENT="MeShell-updates";
+    static final String APK_TYPE="application/vnd.android.package-archive";
+    static final class Download {
+        final Uri uri;
+        final String name;
+        private Download(Uri uri,String name) { this.uri=uri; this.name=name; }
+    }
     private static final long MAX=128L*1024*1024;
     final String version,base; final long size;
     private AppRelease(String tag,long size) {
@@ -49,10 +54,13 @@ final class AppRelease {
         PackageManager pm=c.getPackageManager(); int flags=PackageManager.GET_SIGNING_CERTIFICATES;
         PackageInfo own=pm.getPackageInfo(c.getPackageName(),flags),apk=pm.getPackageArchiveInfo(tmp.getPath(),flags);
         if(apk==null || !own.packageName.equals(apk.packageName) || !version.equals(apk.versionName) || apk.getLongVersionCode()<=own.getLongVersionCode()) throw invalid();
+        verifySigner(own,apk);
+    }
+    static void verifySigner(PackageInfo own,PackageInfo apk) throws IOException {
         if(apk.signingInfo==null || own.signingInfo==null || apk.signingInfo.getApkContentsSigners().length==0 ||
             !new HashSet<>(Arrays.asList(apk.signingInfo.getApkContentsSigners())).equals(new HashSet<>(Arrays.asList(own.signingInfo.getApkContentsSigners())))) throw new IOException(Language.text(R.string.release_signer));
     }
-    String download(Context c,OpenAiClient.Cancel cancel,IntConsumer progress) throws Exception {
+    Download download(Context c,OpenAiClient.Cancel cancel,IntConsumer progress) throws Exception {
         String expected=checksum(new String(Http.get(base+"SHA256SUMS",AGENT,65536,cancel),StandardCharsets.US_ASCII));
         File tmp=File.createTempFile("release-",".apk",c.getCacheDir());
         try {
@@ -65,15 +73,9 @@ final class AppRelease {
             } finally { cancel.detach(conn); conn.disconnect(); }
             if(total!=size || !new java.math.BigInteger(expected,16).equals(new java.math.BigInteger(1,hash.digest()))) throw invalid();
             verify(c,tmp); cancel.check(); String filename="MeShell-"+version+".apk";
-            ContentValues values=new ContentValues(); values.put(MediaStore.Downloads.DISPLAY_NAME,filename); values.put(MediaStore.Downloads.MIME_TYPE,"application/vnd.android.package-archive");
-            values.put(MediaStore.Downloads.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS+"/MeShell"); values.put(MediaStore.Downloads.IS_PENDING,1);
-            ContentResolver resolver=c.getContentResolver(); Uri uri=resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values); if(uri==null) throw invalid();
-            try {
-                try(OutputStream out=resolver.openOutputStream(uri)) { if(out==null) throw invalid(); Files.copy(tmp.toPath(),out); }
-                cancel.check(); values.clear(); values.put(MediaStore.Downloads.IS_PENDING,0); if(resolver.update(uri,values,null,null)!=1) throw invalid();
-            } catch(Exception e) { resolver.delete(uri,null,null); throw e; }
-            try(android.database.Cursor row=resolver.query(uri,new String[]{MediaStore.Downloads.DISPLAY_NAME},null,null,null)) { if(row!=null && row.moveToFirst()) return row.getString(0); } catch(RuntimeException ignored) { }
-            return filename;
+            Uri uri=DownloadFiles.save(c,tmp,filename,APK_TYPE,cancel); ContentResolver resolver=c.getContentResolver();
+            try(android.database.Cursor row=resolver.query(uri,new String[]{MediaStore.Downloads.DISPLAY_NAME},null,null,null)) { if(row!=null && row.moveToFirst()) filename=row.getString(0); } catch(RuntimeException ignored) { }
+            return new Download(uri,filename);
         } finally { tmp.delete(); }
     }
 }

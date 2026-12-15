@@ -13,15 +13,18 @@ import java.util.function.Consumer;
 
 final class HomePage extends ScrollView {
     private final FoxView fox;
-    private final TextView greeting,presenceLabel,mood,moodDetail,resumeTitle,taskTitle,taskState,terminalCaption;
+    private final TextView greeting,presenceLabel,mood,moodDetail,resumeTitle,taskTitle,taskState;
+    private TextView terminalCaption;
     private final View presenceDot;
     private final Button primary;
     private final LinearLayout resume,task;
     private final QuotaCard quota;
-    private final IconView taskIcon,stop,terminalIcon;
+    private final IconView taskIcon,stop;
+    private IconView terminalIcon;
+    private long revision=-1; private boolean hasThread,failed;
     private boolean wasBusy;
 
-    HomePage(Context c,ChatEngine engine,Runnable openChat,Runnable newChat,Runnable account,Runnable settings,Runnable terminal,Consumer<String> module) {
+    HomePage(Context c,ChatEngine engine,Runnable openChat,Runnable newChat,Runnable account,Runnable settings,WorkspaceLayout layout,Consumer<WorkspaceLayout.Entry> open) {
         super(c); setFillViewport(true); setVerticalScrollBarEnabled(false);
         LinearLayout body=Ui.bounded(c); Ui.pad(body,18,16,18,24); addView(body,Ui.centred(-2));
 
@@ -59,7 +62,7 @@ final class HomePage extends ScrollView {
         IconView next=new IconView(c,IconView.CHEVRON,null,null); next.color(Ui.FAINT); next.glyphSize(18); resume.addView(next,Ui.size(c,22,44));
         resume.setOnClickListener(v -> openChat.run());
         LinearLayout.LayoutParams rp=Ui.size(c,-1,-2); resume.setMinimumHeight(Ui.dp(c,52)); rp.topMargin=Ui.dp(c,4); hero.addView(resume,rp);
-        body.addView(hero);
+
 
         task=Ui.row(c); Ui.pad(task,14,8,6,8); Ui.pressable(task,Ui.PANEL,18,0);
         taskIcon=new IconView(c,IconView.HISTORY,null,null); task.addView(taskIcon,Ui.size(c,28,40));
@@ -69,22 +72,33 @@ final class HomePage extends ScrollView {
         task.addView(taskText,new LinearLayout.LayoutParams(0,-2,1));
         stop=new IconView(c,IconView.STOP,Language.text(R.string.stop_agent_task),v -> AgentDialogs.tasks(c,engine,openChat)); stop.color(Ui.DANGER); task.addView(stop,Ui.size(c,48,48));
         task.setOnClickListener(v -> { if(engine.busy) AgentDialogs.tasks(c,engine,openChat); else if(engine.taskThread>0) engine.openTask(openChat); });
-        LinearLayout.LayoutParams tp=Ui.size(c,-1,-2); tp.topMargin=Ui.dp(c,10); body.addView(task,tp); Ui.gap(body,20);
-
-        body.addView(Ui.section(c,Language.text(R.string.quick_access)));
-        Ui.Grid grid=new Ui.Grid(c,138,8,4); body.addView(grid,Ui.size(c,-1,-2));
-        tile(grid,IconView.NOTES,Ui.LAVENDER,Language.text(R.string.notes),Language.text(R.string.local_text_notes),() -> module.accept("notes"));
-        tile(grid,IconView.CPU,Ui.GOOD,Language.text(R.string.device),Language.text(R.string.cpu_memory_and_sensors),() -> module.accept("device"));
-        tile(grid,IconView.GRID,Ui.ACCENT,Language.text(R.string.modules),Language.text(R.string.tools_2),() -> module.accept(""));
-        LinearLayout shell=tile(grid,IconView.TERMINAL,Ui.ACCENT,Language.text(R.string.terminal),"",terminal);
-        terminalIcon=(IconView)((LinearLayout)shell.getChildAt(0)).getChildAt(0); terminalCaption=(TextView)shell.getChildAt(shell.getChildCount()-1);
-        Ui.gap(body,22);
-        body.addView(Ui.section(c,Language.text(R.string.subscription_2)));
-        quota=new QuotaCard(c,engine::refreshLimits); body.addView(quota,Ui.size(c,-1,-2));
+        quota=layout.home.contains(WorkspaceLayout.QUOTA)?new QuotaCard(c,engine::refreshLimits):null;
+        Ui.Grid grid=null;
+        for(String key:layout.home) {
+            WorkspaceLayout.Entry item=layout.choices.get(key);
+            if(item.widget()) {
+                grid=null;
+                View widget=key.equals(WorkspaceLayout.HERO)?hero:key.equals(WorkspaceLayout.TASK)?task:quota;
+                LinearLayout.LayoutParams lp=Ui.size(c,-1,-2); lp.bottomMargin=Ui.dp(c,12); body.addView(widget,lp);
+                continue;
+            }
+            if(grid==null) {
+                grid=new Ui.Grid(c,115,9,layout.columns);
+                LinearLayout.LayoutParams lp=Ui.size(c,-1,-2); lp.bottomMargin=Ui.dp(c,12); body.addView(grid,lp);
+            }
+            String note=item.note;
+            if(item.key.equals(WorkspaceLayout.MODULES)) note=Language.text(R.string.tools_2);
+            LinearLayout tile=tile(grid,item.icon,item.color,item.label,note,() -> open.accept(item));
+            TextView caption=(TextView)tile.getChildAt(tile.getChildCount()-1);
+            if(item.key.equals(WorkspaceLayout.SHELL)) {
+                terminalIcon=(IconView)((LinearLayout)tile.getChildAt(0)).getChildAt(0); terminalCaption=caption;
+            } else if(note.isEmpty()) caption.setVisibility(GONE);
+        }
+        if(layout.home.isEmpty()) body.addView(Ui.button(c,Language.text(R.string.ws_layout),true,v -> new LayoutEditor(c,engine).show()));
     }
 
     private LinearLayout tile(Ui.Grid grid,int icon,int color,String label,String note,Runnable action) {
-        Context c=getContext(); LinearLayout tile=Ui.column(c); Ui.pad(tile,14,13,14,14); Ui.pressable(tile,Ui.PANEL,19,0);
+        Context c=getContext(); LinearLayout tile=Ui.column(c); Ui.pad(tile,14,13,14,14); Ui.pressable(tile,Themes.blend(Themes.current.panel,color,.075f),19,Ui.wash(color,42));
         LinearLayout top=Ui.row(c); top.addView(Ui.badge(c,icon,color,18),Ui.size(c,30,30));
         top.addView(new View(c),new LinearLayout.LayoutParams(0,1,1));
         IconView arrow=new IconView(c,IconView.CHEVRON,null,null); arrow.glyphSize(13); arrow.color(Ui.FAINT); top.addView(arrow,Ui.size(c,16,20));
@@ -117,10 +131,11 @@ final class HomePage extends ScrollView {
             .setPositiveButton(Language.text(R.string.ok),(d,w) -> chat.clearError()).show():null);
         primary.setText(chat.authenticated?Language.text(R.string.new_chat):Language.text(R.string.connect_chatgpt));
         primary.setContentDescription(chat.authenticated?Language.text(R.string.start_chat):Language.text(R.string.connect_chatgpt));
-        boolean hasThread=chat.hasConversation();
+        if(chat.managementRevision()!=revision) {
+            revision=chat.managementRevision(); hasThread=chat.hasConversation(); failed=chat.lastTaskFailed();
+        }
         resume.setVisibility(hasThread?VISIBLE:GONE); resumeTitle.setText(chat.threadTitle);
 
-        boolean failed=chat.lastTaskFailed();
         // A finished task in the open conversation is already covered by the resume action.
         boolean duplicate=hasThread && !failed && chat.taskThread==chat.threadId();
         boolean showTask=chat.busy || (!chat.taskTitle.isEmpty() && !duplicate); task.setVisibility(showTask?VISIBLE:GONE);
@@ -135,8 +150,9 @@ final class HomePage extends ScrollView {
         }
         stop.setVisibility(chat.busy?VISIBLE:GONE);
         task.setContentDescription(chat.busy?Language.text(R.string.active_agent_tasks):Language.text(R.string.last_task)+chat.taskTitle);
-        quota.refresh(chat);
-        terminalIcon.color(shell?Ui.ACCENT:Ui.MUTED); terminalCaption.setText(shell?Language.text(R.string.shell_connected):Language.text(R.string.start_through_adb));
+        if(quota!=null) quota.refresh(chat);
+        if(terminalIcon==null) return;
+        terminalIcon.color(shell?Ui.ACCENT:Ui.MUTED); terminalCaption.setText(shell?Language.text(R.string.shell_connected):Language.text(R.string.terminal_setup));
         terminalCaption.setTextColor(shell?Ui.MUTED:Ui.WARN);
     }
 }

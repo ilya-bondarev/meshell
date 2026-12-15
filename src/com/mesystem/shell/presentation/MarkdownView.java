@@ -25,11 +25,20 @@ final class MarkdownView {
         LinearLayout container;
         TextView textView,label;
         FormulaView formula;
+        MediaView media;
         boolean tail;
     }
     private static final class State { final List<Rendered> blocks=new ArrayList<>(); }
     private static void flush(List<Block> blocks,StringBuilder prose) {
-        String text=prose.toString().trim(); if(!text.isEmpty()) blocks.add(new Block("text",text,"")); prose.setLength(0);
+        String text=prose.toString().trim(); prose.setLength(0);
+        if(text.isEmpty()) return;
+        int[] from={0};
+        MarkdownInline.images(text,(start,end,title,url) -> {
+            String before=text.substring(from[0],start).trim();
+            if(!before.isEmpty()) blocks.add(new Block("text",before,""));
+            blocks.add(new Block("photo",url,title)); from[0]=end;
+        });
+        String rest=text.substring(from[0]).trim(); if(!rest.isEmpty()) blocks.add(new Block("text",rest,""));
     }
     private static List<Block> parse(String source) {
         List<Block> result=new ArrayList<>(); StringBuilder prose=new StringBuilder(),code=new StringBuilder(); String fence=null,language="";
@@ -85,6 +94,7 @@ final class MarkdownView {
                 r.tail=tail;
                 if(block.kind.equals("table")) table(r.container,block.text);
                 if(r.formula!=null) r.formula.display(block.text);
+                if(r.media!=null) r.media.markdown(block.language,block.text);
                 if(r.textView!=null) r.textView.setText(block.kind.equals("code")?trimLastNewline(block.text):MarkdownInline.render(block.text,streaming && i==blocks.size()-1));
                 if(r.label!=null) r.label.setText(block.language.isEmpty()?Language.text(R.string.code):block.language);
             }
@@ -132,6 +142,7 @@ final class MarkdownView {
         Rendered r=new Rendered(); r.kind=kind; r.container=Ui.column(c);
         LinearLayout.LayoutParams cp=Ui.size(c,-1,-2); cp.bottomMargin=Ui.dp(c,kind.startsWith("h")?9:13); r.container.setLayoutParams(cp);
         if(kind.equals("math")) { r.formula=new FormulaView(c,false); r.container.addView(r.formula); return r; }
+        if(kind.equals("photo")) { r.media=new MediaView(c); r.container.addView(r.media); return r; }
         if(kind.equals("table")) return r;
         if(kind.equals("rule")) { android.view.View rule=new android.view.View(c); rule.setBackgroundColor(Ui.BORDER); r.container.addView(rule,Ui.size(c,-1,1)); return r; }
         if(kind.equals("code")) {

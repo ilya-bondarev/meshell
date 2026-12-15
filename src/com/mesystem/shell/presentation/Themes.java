@@ -41,8 +41,8 @@ final class Themes {
     static List<Spec> presets() {
         Spec a=new Spec(),b=a.copy(),c=a.copy(); b.id="lagoon"; b.bg=0xff0b1b24; b.panel=0xff1a3440; b.accent=0xff88e0d0; b.wall=1; b.opacity=80; b.radius=23; b.mascot=1;
         c.id="iris"; c.bg=0xff191624; c.panel=0xff30283b; c.accent=0xffd1afff; c.wall=2; c.opacity=76; c.radius=10; Spec d=a.copy(); d.id="linen"; d.bg=0xfff3eee6; d.panel=0xfffcf8f3; d.accent=0xff844324; d.wall=2; d.radius=20;
-        Spec e=a.copy(); e.id="orbit"; e.orbit=true; e.bg=0xff090f1b; e.panel=0xff172337; e.accent=0xff77ead3;
-        e.wall=4; e.opacity=94; e.radius=19; e.mascot=1;
+        Spec e=a.copy(); e.id="orbit"; e.orbit=true; e.bg=0xff080e1d; e.panel=0xff152440; e.accent=0xff6ef0d7;
+        e.wall=4; e.opacity=92; e.radius=16; e.mascot=1;
         return new ArrayList<>(Arrays.asList(a,e,b,c,d));
     }
     private final SharedPreferences prefs;

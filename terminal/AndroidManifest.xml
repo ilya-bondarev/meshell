@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="me.sh.term"
+    android:versionCode="1" android:versionName="1.0">
+    <!-- Only the separate command UID needs the Termux executable-files compatibility model. -->
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="28" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="MeShell Terminal" android:allowBackup="false" android:extractNativeLibs="true"
+        android:usesCleartextTraffic="false" android:hasFragileUserData="true">
+        <provider android:name="com.mesystem.shell.TerminalProvider" android:authorities="me.sh.term.connect"
+            android:permission="me.sh.term.CONNECT" android:exported="true" />
+    </application>
+</manifest>

@@ -92,7 +92,7 @@ final class OpenAiClient {
     volatile JSONArray catalog=new JSONArray();
     OpenAiClient(AccountStore store) { this.store=store; }
 
-    private static HttpsURLConnection open(String url,String method,byte[] body,String contentType,
+    private static HttpsURLConnection open(String url,String method,int bodyLength,String contentType,
                                            JSONObject auth,Cancel cancel) throws Exception {
         HttpsURLConnection conn=(HttpsURLConnection)new URL(url).openConnection();
         cancel.attach(conn);
@@ -108,9 +108,9 @@ final class OpenAiClient {
             if(url.startsWith(BACKEND)) conn.setRequestProperty("OpenAI-Beta","responses=experimental");
             if(url.startsWith(BACKEND)) conn.setRequestProperty("originator","meshell");
         }
-        if(body!=null) {
+        if(bodyLength>=0) {
             conn.setDoOutput(true); conn.setRequestProperty("Content-Type",contentType);
-            conn.setFixedLengthStreamingMode(body.length);
+            conn.setFixedLengthStreamingMode(bodyLength);
         }
             return conn;
         } catch(Exception error) {
@@ -163,7 +163,7 @@ final class OpenAiClient {
         HttpsURLConnection conn=null; java.util.concurrent.ScheduledFuture<?> timer=null;
         try {
             byte[] encoded=body==null?null:body.getBytes(StandardCharsets.UTF_8);
-            conn=open(url,method,encoded,type,auth,cancel);
+            conn=open(url,method,encoded==null?-1:encoded.length,type,auth,cancel);
             if(url.endsWith("/responses/compact")) timer=deadline(conn,COMPACT_TIMEOUT_MILLIS);
             send(conn,encoded);
             int code=conn.getResponseCode();
@@ -232,7 +232,7 @@ final class OpenAiClient {
             "refresh_token",refresh),"application/x-www-form-urlencoded",null,cancel);
         JSONObject normalized=normalize(updated,current); cancel.check(); store.refresh(current,normalized); return normalized;
     }
-    /** Capture the selected identity once, while account changes are serialized by ChatEngine. */
+    /** Capture once. Recheck the originating account epoch before every use, including after refresh. */
     CloudClient cloud(android.content.Context app,java.util.function.BooleanSupplier cancelled) throws Exception {
         if(android.os.Build.VERSION.SDK_INT<34) throw new CloudWire.Failure(CloudWire.Failure.PLATFORM);
         JSONObject auth=credential(new Cancel(),false);
@@ -241,19 +241,48 @@ final class OpenAiClient {
         return new CloudClient((method,body) -> {
             if(cancelled.getAsBoolean()) throw new CloudWire.Failure(1);
             return CloudHttp.unary(app,token,account,method,body,cancelled);
-        });
+        },CloudHttp.catalog(token,account,cancelled));
     }
     JSONObject info(String model) {
         JSONArray snapshot=catalog;
         for(int i=0;i<snapshot.length();i++) { JSONObject m=snapshot.optJSONObject(i); if(m!=null && model.equals(m.optString("slug",m.optString("id")))) return m; }
         return new JSONObject();
     }
+    private static boolean accepts(JSONObject model,String type,boolean fallback) {
+        JSONArray types=model.optJSONArray("input_modalities");
+        if(types==null || types.length()==0) return fallback;
+        for(int i=0;i<types.length();i++) if(type.equals(types.optString(i))) return true;
+        return false;
+    }
+    static boolean acceptsAudio(JSONObject model) { return accepts(model,"audio",false); }
+    static boolean acceptsImages(JSONObject model) { return accepts(model,"image",true); }
     static List<String> efforts(JSONObject info) {
         List<String> out=new ArrayList<>(); JSONArray levels=info.optJSONArray("supported_reasoning_levels");
         if(levels==null) levels=info.optJSONArray("supported_reasoning_efforts");
         if(levels!=null) for(int i=0;i<levels.length();i++) { Object item=levels.opt(i); String id=item instanceof JSONObject?((JSONObject)item).optString("effort"):item instanceof String?(String)item:"";
             if(!id.isEmpty() && !out.contains(id)) out.add(id); }
         return out;
+    }
+    // Codex presets are not necessarily values accepted by the Responses endpoint.
+    static String requestEffort(JSONObject info,String choice) {
+        List<String> available=efforts(info);
+        if(!available.contains(choice)) return null;
+        if("ultra".equals(choice)) {
+            String team=info.optString("multi_agent_reasoning_effort");
+            if(available.contains(team) && ordinary(team)) return team;
+            if(available.contains("max")) return "max";
+            for(int i=available.size()-1;i>=0;i--) if(ordinary(available.get(i))) return available.get(i);
+            return null;
+        }
+        // Some catalogs expose persistent before the backend accepts disabled.
+        if("persistent".equals(choice)) return available.contains("disabled")?"disabled":null;
+        return ordinary(choice) || "disabled".equals(choice)?choice:null;
+    }
+    private static boolean ordinary(String id) {
+        switch(id) {
+            case "none": case "minimal": case "low": case "medium": case "high": case "xhigh": case "max": return true;
+            default: return false;
+        }
     }
     static boolean fast(JSONObject info) { return fastTier(info)!=null; }
     static String fastTier(JSONObject info) {
@@ -358,7 +387,8 @@ final class OpenAiClient {
         if(format!=null) request.put("text",new JSONObject().put("format",format))
             .put("client_metadata",new JSONObject().put("x-codex-turn-metadata","{\"thread_source\":\"thread_title\"}"));
         JSONObject capabilities=info(model);
-        if(efforts(capabilities).contains(effort)) request.put("reasoning",new JSONObject().put("effort",effort));
+        String depth=requestEffort(capabilities,effort);
+        if(depth!=null) request.put("reasoning",new JSONObject().put("effort",depth));
         if(accelerate && fast(capabilities)) request.put("service_tier","priority");
         if(tools!=null && tools.length()>0) request.put("tools",tools).put("parallel_tool_calls",false);
         final JSONObject[] completed={null};
@@ -366,16 +396,18 @@ final class OpenAiClient {
             HttpsURLConnection conn=null; java.util.concurrent.ScheduledFuture<?> timer=null;
             try {
                 JSONObject auth=credential(cancel,attempt>0);
-                byte[] encoded=request.toString().getBytes(StandardCharsets.UTF_8);
-                conn=open(endpoint,"POST",encoded,"application/json",auth,cancel);
+                ResponseBody encoded=new ResponseBody(request);
+                conn=open(endpoint,"POST",encoded.length(),"application/json",auth,cancel);
                 timer=deadline(conn,deadlineMillis);
                 java.io.OutputStream upload;
                 try { upload=conn.getOutputStream(); }
                 catch(java.net.UnknownHostException | java.net.ConnectException beforeBody) { throw new NotSent(beforeBody); }
-                try(java.io.OutputStream out=upload) { out.write(encoded); }
+                try(java.io.OutputStream out=upload) { encoded.send(out,cancel); }
+                encoded=null; // Do not retain the upload buffer while decoding a media response.
                 if(conn.getResponseCode()==401 && attempt==0) continue;
                 if(conn.getResponseCode()!=200) throw rejected(conn);
                 final StringBuilder text=new StringBuilder();
+                final int[] retained={0};
                 final java.util.TreeMap<Integer,JSONObject> streamedItems=new java.util.TreeMap<>();
                 // Only the exact answer stream can be redirected. Never close a tool, refresh or compaction.
                 output.reading(conn::disconnect);
@@ -387,7 +419,11 @@ final class OpenAiClient {
                     JSONObject event=new JSONObject(data); String type=event.optString("type");
                     if("response.output_item.done".equals(type)) {
                         JSONObject item=event.optJSONObject("item");
-                        if(item!=null) streamedItems.put(event.optInt("output_index",streamedItems.size()),item);
+                        if(item!=null) {
+                            retained[0]+=data.length();
+                            if(retained[0]>32*1024*1024) throw new IOException(Language.text(R.string.response_reached_the_size_limit));
+                            streamedItems.put(event.optInt("output_index",streamedItems.size()),item);
+                        }
                     } else if("response.output_text.delta".equals(type) || "response.refusal.delta".equals(type)) {
                         String delta=event.optString("delta");
                         if(text.length()+delta.length()>500000) throw new IOException(Language.text(R.string.response_reached_the_size_limit));
@@ -401,6 +437,7 @@ final class OpenAiClient {
                             finalItems=new JSONArray(); for(JSONObject item:streamedItems.values()) finalItems.put(item);
                             response.put("output",finalItems);
                         }
+                        streamedItems.clear();
                         completed[0]=response;
                         if(text.length()==0) {
                             JSONArray items=response.optJSONArray("output");
@@ -408,13 +445,14 @@ final class OpenAiClient {
                                 JSONArray content=items.getJSONObject(i).optJSONArray("content");
                                 if(content!=null) for(int j=0;j<content.length();j++) {
                                     JSONObject part=content.getJSONObject(j); String value=part.optString("text",part.optString("refusal"));
+                                    if(text.length()+value.length()>500000) throw new IOException(Language.text(R.string.response_reached_the_size_limit));
                                     text.append(value); output.delta(value);
                                 }
                             }
                         }
                         boolean called=false; JSONArray items=response.optJSONArray("output");
                         if(items!=null) for(int i=0;i<items.length();i++) if("function_call".equals(items.getJSONObject(i).optString("type"))) called=true;
-                        if(text.length()==0 && !called) throw new IOException(Language.text(R.string.model_finished_without_a_response_or_action));
+                        if(text.length()==0 && !called && !ResponseMedia.present(items)) throw new IOException(Language.text(R.string.model_finished_without_a_response_or_action));
                         JSONObject usage=response.optJSONObject("usage");
                         output.completed(response.optString("model",model),usage==null?0:usage.optInt("total_tokens"));
                         return false;

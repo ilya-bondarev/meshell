@@ -1,5 +1,45 @@
 # Changes
 
+## 0.22.0
+
+- Map local reasoning presets to model-supported Responses values. An advertised `ultra` no longer becomes a literal unsupported API effort. Allow longer local prompts, larger text files and page-by-page reading of longer PDFs.
+- Make workspace paths and attachment links actionable. Clearly separate remote sandbox paths from files on the phone. Overlap first Cloud reads, cache a few recent pages per account and let steering pre-empt quiet polling.
+- Organize chats with folders and projects. Add editable, opt-in personal and project context, private project file copies and a chat-level off switch.
+- Configure parallel analyst groups, inspect roles, steer one analyst or stop the group without cancelling the parent.
+- Edit the dock and home grid, including chat, module and project shortcuts. Improve inbox hierarchy, quota display, package progress and navigation labels. Choose a launcher icon or create personal pinned shortcuts.
+
+## 0.21.0
+
+- Replace the four-file inline limit with the selected model’s capabilities, available context and an encoded image budget. Keep excess files accessible through private links.
+- Show photos, GIFs, audio and video in local replies, including replies without text. Open a larger view, control playback or save to Downloads. Load web image previews only on tap. Tool-enabled agents can show finished workspace media with `send_media`.
+- Keep the shorter steering and queue hints on one line without restricting multiline text in local or Cloud chat.
+
+## 0.20.1
+
+- Remove the four-file selection, draft and sending limit in local chat. Keep excess files as private links the model can open on demand. Show their count without decoding every preview.
+
+## 0.20.0
+
+- For models without audio input, offer on-device dictation with downloadable language packs, keyboard input or explicit Android recognition. Russian, English and Ukrainian share a single pack. Switch languages and remove downloads from the microphone menu.
+- Review dictation as an ordinary editable draft. Releasing the mic or finishing hands-free dictation never sends it. Audio-capable models retain voice messages and their existing send gestures. Calls still use Android speech services.
+
+## 0.19.1
+
+- Hold the microphone and release to send, slide left to cancel, or slide up to lock and tap Send when ready. A short tap shows a hint without starting the microphone. Locked recordings still support preview or deletion.
+
+## 0.19.0
+
+- Add microphone input in local chats. Preview and seek in compressed voice messages on audio-capable models, or dictate editable text through Android on other models. Hold and release to send, slide left to cancel.
+- Take turns speaking in an existing chat. Review and correct speech in the call, interrupt read-aloud, mute, or steer the running task. Leaving the chat releases audio without cancelling work.
+
+## 0.18.1
+
+- Start a Codex Cloud chat without waiting for the inbox. Choose a Cloud model, reasoning effort and environment. Show preparation separately, keep drafts on cancellation and check history before retrying uncertain submissions.
+- Download verified GitHub updates to Downloads and open the APK for Android’s final Install or Update confirmation.
+- Set up the terminal directly from an empty inbox or Settings. Install the bundled, separately sandboxed MeShell Terminal with Android confirmation. New workspaces need no ADB, root or computer.
+- Run shell commands, file tools, GitHub and compatible custom modules in the selected environment. Keep existing ADB workspaces and their packages separate, with explicit switching for privileged features.
+- Start the local shell on demand. Install the core CLI tools automatically on a validated unmetered network, with progress and a manual retry in Codex and packages.
+
 ## 0.18.0
 
 - Share a theme-aware dock, grouped thread list, composer and message layout across the workspace. Keep the dock out of the way of the keyboard on Android 11+.
@@ -10,7 +50,6 @@
 ## 0.17.3
 
 - Give the 40 actions of 11 catalogue modules their own controls and animated result cards. Show the reported dice face, battery level, comparable sizes and system readings. Keep original output available and mask generated passwords until requested.
-- Reuse the fresh app build for fast on-phone checks. Keep extended offline integration tests in Verify and behind `--full`.
 
 ## 0.17.2
 
@@ -41,7 +80,7 @@
 
 - Keep multiple ChatGPT logins in a sealed account book; select the active account explicitly without replacing other sessions.
 - Download verified, compatible APK updates from the official GitHub release to Downloads/MeShell. Installation is a separate user action.
-- Reuse the chat list and recycle visible rows instead of rebuilding fifty cards on each visit. Exercise a full 105-step tool chain in the offline transport suite.
+- Reuse the chat list and recycle visible rows instead of rebuilding fifty cards on each visit.
 
 ## 0.13.0
 
@@ -56,21 +95,18 @@
 ## 0.11.1
 
 - Remove the reserved status-bar gap from the paper screen and give its window a white background instead of inheriting the dark application theme.
-- Exercise the real paper Activity in the offline disposable fixture: fullscreen origin, window background, screen-awake flag and single-step next/previous navigation.
 
 ## 0.11.0
 
 - Add the built-in Mathematics module: persistent paper task sets, a white immersive landscape screen, large adjustable type and previous/next navigation; reserve the phone-writing mode as a placeholder.
 - Open a reusable mathematics tutor profile/chat through the existing agent runtime, with task-set tools and text/photo solution review instructions. Opening it never sends an API request.
 - Bundle offline MathJax TeX-to-SVG for paper conditions and assistant Markdown; protect code/HTML, preserve source and surface formula errors.
-- Add queue, persistence, tutor and markup gates plus a disposable no-network WebView rendering fixture in Android CI.
 
 ## 0.10.4
 
-
 - Retain full active tool results while they fit the context budget; shorten oldest text only under pressure instead of applying age-based limits. Keep original screenshots until actual compaction.
 - Validate external compaction output at its boundary rather than rescanning locally constructed call/result pairs on every projection.
-- Remove source-reference guessing, redundant test assertions and token-reduction scoring; keep ownership, secret, resource and evidence-retention contracts.
+- Remove source-reference guessing and token-reduction scoring; keep ownership, secret, resource and evidence-retention contracts.
 
 ## 0.10.3
 
@@ -78,7 +114,6 @@
 - Reduce repeated tool-result context using explicit head/tail excerpts, preserve original evidence, and add read-only `read_tool_result` retrieval instead of command replay.
 - Compact long active tool chains as well as old turns; retain raw journal events and rebuild from them when switching models.
 - Use a low-effort, tools-disabled text fallback only for unsupported compaction; bound compaction requests, account for returned usage and continue after an AutoCompact failure only when the original context still fits.
-- Add offline protocol, failure-injection and engine integration tests; document payload fixtures and unverified live latency/quality in `docs/COMPACTION_VALIDATION.md`.
 
 ## 0.10.2
 

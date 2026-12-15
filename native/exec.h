@@ -8,13 +8,17 @@
  */
 #define EXEC_LIMIT (2*1024*1024)
 #define EXEC_OUTPUT (512*1024)
-#define TOOLUSR ROOT "/toolusr"
 
 static int rpc_frame(int fd,char type,const void *bytes,size_t count) {
     uint8_t header[5]; uint32_t size=htonl((uint32_t)count);
     header[0]=(uint8_t)type; memcpy(header+1,&size,4);
     int64_t end=milliseconds()+10000;
     return exact(fd,header,5,1,end) || exact(fd,(void *)bytes,count,1,end);
+}
+
+static void path_env(const char *name,const char *base,const char *suffix) {
+    char path[1024];
+    if(snprintf(path,sizeof(path),"%s%s",base,suffix)>=(int)sizeof(path) || setenv(name,path,1)) _exit(126);
 }
 
 static void shell_environment(void) {
@@ -29,12 +33,14 @@ static void shell_environment(void) {
     }
     clearenv();
     for(size_t i=0;i<sizeof(names)/sizeof(names[0]);i++) if(values[i]) { setenv(names[i],values[i],1); free(values[i]); }
-    setenv("HOME",HOME,1); setenv("TMPDIR",HOME "/tmp",1);
-    setenv("PATH",HOME "/bin:" TOOLUSR "/bin:/system/bin:/system/xbin:/vendor/bin",1);
-    setenv("JAVA_HOME",TOOLUSR "/lib/jvm/java-21-openjdk",1);
-    setenv("PREFIX",TOOLUSR,1); setenv("LANG","C.UTF-8",1);
+    setenv("HOME",home,1); path_env("TMPDIR",home,"/tmp");
+    char path[1024];
+    if(snprintf(path,sizeof(path),"%s/bin:%s/bin:/system/bin:/system/xbin:/vendor/bin",home,prefix)>=(int)sizeof(path)) _exit(126);
+    setenv("PATH",path,1); setenv("MESHELL_WORKSPACE",workspace,1);
+    path_env("JAVA_HOME",prefix,"/lib/jvm/java-21-openjdk");
+    setenv("PREFIX",prefix,1); setenv("LANG","C.UTF-8",1);
     setenv("SHELL","/system/bin/sh",1); setenv("ANDROID_ROOT","/system",1); setenv("ANDROID_DATA","/data",1);
-    setenv("SSL_CERT_FILE",TOOLUSR "/etc/tls/cert.pem",1);
+    path_env("SSL_CERT_FILE",prefix,"/etc/tls/cert.pem");
     setenv("TERM","xterm-256color",1);
 }
 
@@ -79,7 +85,7 @@ static int exec_worker(int fd) {
             for(char *p=entry;*p;p++) if(!((*p>='A'&&*p<='Z')||(*p>='a'&&*p<='z')||(*p>='0'&&*p<='9')||*p=='_')) _exit(125);
             setenv(entry,equal+1,1); at+=n+1;
         }
-        if(chdir(*cwd?cwd:HOME)) { dprintf(2,"chdir: %s\n",strerror(errno)); _exit(125); }
+        if(chdir(*cwd?cwd:home)) { dprintf(2,"chdir: %s\n",strerror(errno)); _exit(125); }
         execl("/system/bin/sh","sh","-c",command,(char *)NULL); _exit(127);
     }
     setpgid(process,process);

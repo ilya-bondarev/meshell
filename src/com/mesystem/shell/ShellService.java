@@ -4,6 +4,9 @@ import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Binder;
 import android.os.Build;
 import android.os.Handler;
@@ -12,15 +15,10 @@ import android.os.Looper;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 public final class ShellService extends Service {
     public final class LocalBinder extends Binder { ShellService get() { return ShellService.this; } }
@@ -33,7 +31,24 @@ public final class ShellService extends Service {
     private volatile Listener listener;
     volatile String status=Language.text(R.string.connecting);
     volatile boolean connected;
+    volatile String packageNotice="";
     private int reconnectsRemaining;
+    private ConnectivityManager connectivity;
+    private final ConnectivityManager.NetworkCallback network=new ConnectivityManager.NetworkCallback() {
+        @Override public void onCapabilitiesChanged(Network n,NetworkCapabilities caps) {
+            if(Packages.eligible(caps)) main.post(ShellService.this::packages);
+        }
+    };
+    void packages() {
+        Connection active=connection;
+        if(connected && active!=null && active.current()) Packages.automatic(this,active.shell,text -> main.post(() -> {
+            // Reconnecting a PTY does not stop an ongoing installation on the same backend.
+            Connection current=connection;
+            if(current!=null && current.shell.paths.adb==active.shell.paths.adb && !packageNotice.equals(text)) {
+                packageNotice=text; notifyChanged();
+            }
+        }));
+    }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -46,6 +61,10 @@ public final class ShellService extends Service {
             .setContentIntent(pending).setOngoing(true).setShowWhen(false).build();
         if(Build.VERSION.SDK_INT>=34) startForeground(1,notification,0x40000000);
         else startForeground(1,notification);
+        try {
+            connectivity=getSystemService(ConnectivityManager.class);
+            connectivity.registerDefaultNetworkCallback(network);
+        } catch(RuntimeException unavailable) { connectivity=null; }
         terminal.setReply(this::send);
         reconnect();
     }
@@ -54,6 +73,7 @@ public final class ShellService extends Service {
     @Override public void onDestroy() {
         Connection old=connection; connection=null;
         if(old!=null) old.close();
+        if(connectivity!=null) connectivity.unregisterNetworkCallback(network);
         listener=null; main.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
@@ -69,13 +89,17 @@ public final class ShellService extends Service {
             if(current!=null) current.changed();
         },16);
     }
+    boolean usingAdb() { Connection c=connection; return c!=null && c.shell.paths.adb; }
     synchronized void reconnect() {
         reconnectsRemaining=8; connect();
     }
     private synchronized void connect() {
         Connection old=connection;
         Connection next=new Connection(); connection=next;
-        if(old!=null) old.close();
+        if(old!=null) {
+            old.close();
+            if(old.shell.paths.adb!=next.shell.paths.adb) { terminal.reset(); packageNotice=""; }
+        }
         connected=false; status=Language.text(R.string.connecting); notifyChanged();
         new Thread(next,"meshell-reader").start();
     }
@@ -98,6 +122,7 @@ public final class ShellService extends Service {
         Packet(byte type,byte[] bytes) { this.type=type; this.bytes=bytes; }
     }
     private final class Connection implements Runnable {
+        private final ShellBroker shell=new ShellBroker(ShellService.this);
         private final Socket socket=new Socket();
         private final ArrayBlockingQueue<Packet> writes=new ArrayBlockingQueue<>(64);
         private volatile boolean closed;
@@ -114,28 +139,10 @@ public final class ShellService extends Service {
             if(writes.offer(new Packet(type,data))) return true;
             status=Language.text(R.string.input_queue_full_wait_for_the_command); notifyChanged(); return false;
         }
-        private byte[] signature(byte[] key,String role,byte[] nonces) throws Exception {
-            Mac mac=Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key,"HmacSHA256"));
-            mac.update(role.getBytes(StandardCharsets.US_ASCII)); return mac.doFinal(nonces);
-        }
         @Override public void run() {
-            try {
-                socket.connect(new InetSocketAddress("127.0.0.1",38765),2500);
-                socket.setTcpNoDelay(true); socket.setSoTimeout(4000);
-                DataInputStream in=new DataInputStream(socket.getInputStream());
-                DataOutputStream out=new DataOutputStream(socket.getOutputStream());
-                byte[] nonce=new byte[32], nonces=new byte[64], proof=new byte[32], key=new byte[32];
-                new SecureRandom().nextBytes(nonce);
-                String hex=BootstrapProvider.token(ShellService.this);
-                for(int i=0;i<32;i++) key[i]=(byte)Integer.parseInt(hex.substring(i*2,i*2+2),16);
-                out.write("MESHL001".getBytes(StandardCharsets.US_ASCII)); out.write(nonce); out.flush();
-                System.arraycopy(nonce,0,nonces,0,32); in.readFully(nonces,32,32); in.readFully(proof);
-                if(!MessageDigest.isEqual(proof,signature(key,"server",nonces)))
-                    throw new IOException(Language.text(R.string.broker_key_does_not_match));
-                out.write(signature(key,"client",nonces));
-                out.writeShort(terminal.rows()); out.writeShort(terminal.columns()); out.flush();
-                java.util.Arrays.fill(key,(byte)0);
+            try(ShellBroker.Session session=shell.new Session(socket,terminal.rows(),terminal.columns())) {
+                DataInputStream in=session.in; DataOutputStream out=session.out;
+                if(!current()) return;
                 socket.setSoTimeout(0);
                 writer=new Thread(() -> {
                     try {
@@ -151,30 +158,34 @@ public final class ShellService extends Service {
                     int type=in.readUnsignedByte(), length=in.readInt();
                     if(length<0 || length>buffer.length) throw new IOException(Language.text(R.string.invalid_packet));
                     in.readFully(buffer,0,length);
-                    if(!current()) break;
-                    if(type=='D') terminal.feed(buffer,length);
-                    else if(type=='S') {
-                        status=new String(buffer,0,length,StandardCharsets.UTF_8); connected=true;
-                        Packages.automatic(ShellService.this);
-                        // The keyboard/view can resize while the handshake is in flight.
-                        resize(terminal.rows(),terminal.columns());
+                    synchronized(ShellService.this) {
+                        if(!current()) break;
+                        if(type=='D') terminal.feed(buffer,length);
+                        else if(type=='S') {
+                            status=new String(buffer,0,length,StandardCharsets.UTF_8); connected=true;
+                            main.post(ShellService.this::packages);
+                            // The keyboard/view can resize while the handshake is in flight.
+                            resize(terminal.rows(),terminal.columns());
+                        }
+                        else if(type=='X') { status=Language.text(R.string.shell_exited_tap_to_reconnect); connected=false; notifyChanged(); break; }
+                        else throw new IOException(Language.text(R.string.unknown_packet_type));
+                        notifyChanged();
                     }
-                    else if(type=='X') { status=Language.text(R.string.shell_exited_tap_to_reconnect); connected=false; }
-                    else throw new IOException(Language.text(R.string.unknown_packet_type));
-                    notifyChanged();
                 }
             } catch(Exception error) {
-                if(current()) {
+                synchronized(ShellService.this) {
+                    if(!current()) return;
                     connected=false;
-                    status=Language.text(R.string.start_the_shell_through_adb_then_tap);
+                    status=Language.text(shell.paths.adb?R.string.adb_unavailable:R.string.terminal_unavailable);
                     android.util.Log.w("MeShell","Local broker: "+error.getClass().getSimpleName()+": "+error.getMessage());
                     notifyChanged();
-                    main.postDelayed(() -> {
-                        if(connection==this && !connected && listener!=null && reconnectsRemaining>0) {
-                            reconnectsRemaining--; connect();
-                        }
-                    },1000);
                 }
+                if(!shell.paths.adb && new LocalTerminal(ShellService.this).state!=LocalTerminal.READY) return;
+                main.postDelayed(() -> {
+                    if(connection==this && !connected && listener!=null && reconnectsRemaining>0) {
+                        reconnectsRemaining--; connect();
+                    }
+                },1000);
             } finally { close(); }
         }
     }

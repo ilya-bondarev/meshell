@@ -230,7 +230,7 @@ final class ChatStore extends SQLiteOpenHelper {
         return new Message(id,thread,role,text,state,"");
     }
     List<Message> addTurn(long thread,String prompt,String files) { return addTurn(thread,prompt,files,true); }
-    private List<Message> addTurn(long thread,String prompt,String files,boolean clearDraft) {
+    List<Message> addTurn(long thread,String prompt,String files,boolean clearDraft) {
         SQLiteDatabase database=getWritableDatabase(); database.beginTransaction();
         try {
             Message user=add(thread,"user",prompt,"complete"); user.attachments=files; save(user);
@@ -238,8 +238,9 @@ final class ChatStore extends SQLiteOpenHelper {
             database.setTransactionSuccessful(); List<Message> pair=new ArrayList<>(); pair.add(user); pair.add(answer); return pair;
         } finally { database.endTransaction(); }
     }
-    long enqueue(long thread,String text,String files) {
-        SQLiteDatabase db=getWritableDatabase(); db.beginTransaction(); try { ContentValues v=new ContentValues(); v.put("thread",thread); v.put("body",text); v.put("files",files); long id=db.insertOrThrow("outbox",null,v); draft(thread,"","[]",""); db.setTransactionSuccessful(); return id; } finally { db.endTransaction(); }
+    long enqueue(long thread,String text,String files) { return enqueue(thread,text,files,true); }
+    long enqueue(long thread,String text,String files,boolean clearDraft) {
+        SQLiteDatabase db=getWritableDatabase(); db.beginTransaction(); try { ContentValues v=new ContentValues(); v.put("thread",thread); v.put("body",text); v.put("files",files); long id=db.insertOrThrow("outbox",null,v); if(clearDraft) draft(thread,"","[]",""); db.setTransactionSuccessful(); return id; } finally { db.endTransaction(); }
     }
     String queuedText(long thread,long id) {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT body FROM outbox WHERE thread=? AND id=? AND files='[]'",new String[]{""+thread,""+id})) {
@@ -257,6 +258,11 @@ final class ChatStore extends SQLiteOpenHelper {
             sql.setTransactionSuccessful();
         } finally { sql.endTransaction(); }
         answer.wire=wire;
+    }
+    boolean hasQueued(long thread) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT 1 FROM outbox WHERE thread=? LIMIT 1",new String[]{Long.toString(thread)})) {
+            return c.moveToFirst();
+        }
     }
     List<Message> queued(long thread) {
         List<Message> out=new ArrayList<>(); try(Cursor c=getReadableDatabase().rawQuery("SELECT id,substr(body,1,140),files FROM outbox WHERE thread=? ORDER BY id",new String[]{""+thread})) { while(c.moveToNext()) { Message m=new Message(c.getLong(0),thread,"user",c.getString(1),"queued",""); m.attachments=c.getString(2); out.add(m); } } return out;

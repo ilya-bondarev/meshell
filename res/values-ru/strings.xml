@@ -35,13 +35,26 @@
     <string name="screen_copied" formatted="false">"Экран скопирован"</string>
     <string name="add_attachment" formatted="false">"Добавить к сообщению"</string>
     <string name="photo_image" formatted="false">"Фото / изображение"</string>
-    <string name="file_pdf_text_code_csv_json" formatted="false">"Файл: PDF до 8 страниц, текст, код, CSV, JSON"</string>
+    <string name="file_pdf_text_code_csv_json" formatted="false">"Файл: PDF, текст, код, CSV, JSON"</string>
     <string name="terminal_screen" formatted="false">"Экран терминала"</string>
     <string name="connect_the_terminal_first" formatted="false">"Сначала подключи терминал"</string>
     <string name="android_terminal_screen" formatted="false">"экран терминала Android"</string>
-    <string name="select_up_to_four_attachments" formatted="false">"Выбери не больше четырёх вложений"</string>
+    <string name="attachment_count">Вложения: %1$d</string>
+    <string name="linked_attachments">По ссылке: %1$d</string>
+    <string name="tool_media">Показать медиа</string>
+    <string name="media_invalid">Не удалось открыть медиа. Нужен поддерживаемый формат до 12 МиБ.</string>
+    <string name="media_fetch">Загрузить фото · %1$s</string>
+    <string name="media_fetch_error">Ошибка. Повторить · %1$s</string>
+    <string name="media_zoom">На весь экран</string>
+    <string name="media_film">Смотреть видео</string>
+    <string name="media_listen">Прослушать аудио</string>
+    <string name="media_audio_error">Не удалось воспроизвести файл</string>
+    <string name="media_saved">Сохранено в Download/MeShell</string>
+    <string name="media_save_error">Не удалось сохранить файл</string>
+    <string name="media_external">Открыть оригинал</string>
+    <string name="media_motion">Показать анимацию</string>
+    <string name="tool_attachment">Открытие вложения</string>
     <string name="preparing_attachments" formatted="false">"Подготавливаю вложения для исходного чата…"</string>
-    <string name="cannot_attach_chat_deleted_or_four_files_already_attached" formatted="false">"Вложение не добавлено: чат удалён или уже содержит 4 файла"</string>
     <string name="attachment_saved_in_the_original_chat" formatted="false">"Вложение сохранено в черновике исходного чата"</string>
     <string name="cannot_attach" formatted="false">"Не удалось приложить: "</string>
     <string name="text_file" formatted="false">"текстовый файл"</string>
@@ -57,7 +70,6 @@
     <string name="invalid_packet" formatted="false">"Некорректный пакет"</string>
     <string name="shell_exited_tap_to_reconnect" formatted="false">"Оболочка завершена · нажми ↻ для новой сессии"</string>
     <string name="unknown_packet_type" formatted="false">"Неизвестный тип пакета"</string>
-    <string name="start_the_shell_through_adb_then_tap" formatted="false">"Нет shell-процесса · запусти через ADB, затем ↻"</string>
     <string name="primary" formatted="false">"Основной"</string>
     <string name="value_too_long" formatted="false">"Слишком длинное значение"</string>
     <string name="responding" formatted="false">"Отвечает…"</string>
@@ -88,9 +100,7 @@
     <string name="stop_all_tasks_before_signing_out" formatted="false">"Сначала останови все задачи перед выходом из аккаунта"</string>
     <string name="wait_for_the_app_build_update_to_finish" formatted="false">"Дождись завершения сборки/обновления приложения"</string>
     <string name="analyze_the_attached_materials" formatted="false">"Разбери приложенные материалы."</string>
-    <string name="up_to_four_attachments_per_message" formatted="false">"Не больше четырёх вложений за сообщение"</string>
     <string name="connect_chatgpt_to_send_a_message" formatted="false">"Подключи подписку ChatGPT, чтобы отправить сообщение"</string>
-    <string name="a_message_is_limited_to_60_000_characters" formatted="false">"Одно сообщение ограничено 60 000 символами"</string>
     <string name="context_not_compacted" formatted="false">"Контекст ещё не сжат"</string>
     <string name="summary_through_message" formatted="false">"Сводка до сообщения #"</string>
     <string name="tokens" formatted="false">" токенов"</string>
@@ -113,10 +123,7 @@
     <string name="file" formatted="false">"файл"</string>
     <string name="unsupported_or_oversized_image" formatted="false">"Изображение не поддерживается или слишком велико"</string>
     <string name="cannot_decode_image" formatted="false">"Не удалось декодировать изображение"</string>
-    <string name="pdf_limited_to_4_mib" formatted="false">"PDF ограничен 4 МиБ"</string>
-    <string name="text_limited_to_48_kb_images_to_12_mib_pdf_to_4_mib" formatted="false">"Текстовый файл ограничен 48 КБ. Фото: 12 МиБ; PDF: 4 МиБ."</string>
     <string name="supported_images_pdf_and_utf_8_text_archives_and_other_binar" formatted="false">"Поддерживаются фото, PDF и текст UTF-8 (код, CSV, JSON, логи). Архивы и другие бинарные файлы пока не анализируются."</string>
-    <string name="pdf_must_contain_1_8_pages" formatted="false">"PDF: поддерживается от 1 до 8 страниц; раздели большой документ."</string>
     <string name="cannot_open_pdf" formatted="false">"Не удалось открыть PDF: "</string>
     <string name="file_too_large" formatted="false">"Файл слишком большой"</string>
     <string name="invalid_attachment_id" formatted="false">"Неверный ID вложения"</string>
@@ -210,7 +217,7 @@
     <string name="open_chat_2" formatted="false">"Перейти к разговору  →"</string>
     <string name="get_sign_in_code" formatted="false">"Получить код входа"</string>
     <string name="sign_out_of_chatgpt" formatted="false">"Выйти из ChatGPT?"</string>
-    <string name="chats_stay_on_this_phone" formatted="false">"Диалоги останутся на телефоне."</string>
+    <string name="chats_stay_on_this_phone" formatted="false">"Чаты и проекты останутся на телефоне. Личная память этого аккаунта будет удалена, доступ к проектам выключен."</string>
     <string name="sign_out" formatted="false">"Выйти"</string>
     <string name="open_openai" formatted="false">"Открыть OpenAI в браузере  ↗"</string>
     <string name="chatgpt_sign_in_code" formatted="false">"Код входа ChatGPT"</string>
@@ -328,7 +335,6 @@
     <string name="active_agent_tasks" formatted="false">"Активные задачи агента"</string>
     <string name="last_task" formatted="false">"Последняя задача: "</string>
     <string name="shell_connected" formatted="false">"Shell подключён"</string>
-    <string name="start_through_adb" formatted="false">"Нужен запуск через ADB"</string>
     <string name="code" formatted="false">"Код"</string>
     <string name="code_copied" formatted="false">"Код скопирован"</string>
     <string name="copy_code_and_open_terminal" formatted="false">"Скопировать код и открыть терминал"</string>
@@ -492,7 +498,6 @@
     <string name="unknown_package" formatted="false">"Неизвестный пакет: "</string>
     <string name="package_checksum_mismatch" formatted="false">"Не совпала контрольная сумма: "</string>
     <string name="packages_busy" formatted="false">"Пакеты уже устанавливаются"</string>
-    <string name="packages_need_shell" formatted="false">"Сначала запустите терминал: пакеты ставятся через ADB-оболочку"</string>
     <string name="reading_package_index" formatted="false">"Читаю индекс пакетов Termux…"</string>
     <string name="not_enough_space_for_packages" formatted="false">"Мало места: нужно %1$d МБ, свободно %2$d МБ"</string>
     <string name="packages_plan" formatted="false">"Пакетов: %1$d, скачать %2$d МБ, на диске %3$d МБ"</string>
@@ -505,9 +510,9 @@
     <string name="packages_changed" formatted="false">"Установлено или обновлено: %1$d"</string>
     <string name="install_packages" formatted="false">"Установить или обновить пакеты"</string>
     <string name="packages_state" formatted="false">"Codex CLI %1$s · пакетов: %2$d"</string>
-    <string name="packages_missing" formatted="false">"Codex CLI и инструменты ещё не установлены. Они поставятся сами по Wi-Fi, когда подключится терминал."</string>
+    <string name="packages_missing">Пакеты пока не установлены. Оставьте терминал подключённым и перейдите на безлимитную сеть или установите пакеты вручную.</string>
     <string name="packages_checking" formatted="false">"Проверяю установленные пакеты…"</string>
-    <string name="packages_unavailable" formatted="false">"Статус пакетов появится, когда запущен терминал"</string>
+    <string name="packages_unavailable">Не удалось проверить выбранный терминал.</string>
     <string name="include_build_tools" formatted="false">"Ещё инструменты сборки: clang, Java 21, aapt2 (около 200 МБ)"</string>
     <string name="packages_source" formatted="false">"Codex CLI, git, curl, ssh, zip и их библиотеки берутся из официального репозитория Termux (packages.termux.dev) и сверяются с его SHA-256."</string>
     <string name="install" formatted="false">"Установить"</string>
@@ -747,7 +752,8 @@
     <string name="release_check">Обновления MeShell · GitHub</string>
     <string name="release_checking">Проверка релизов GitHub…</string>
     <string name="release_downloading">Загрузка MeShell…</string>
-    <string name="release_download">Скачать APK</string>
+    <string name="release_download">Скачать и открыть APK</string>
+    <string name="release_open_manually">Открой APK в загрузках и подтверди установку в Android.</string>
     <string name="release_current">На GitHub нет релиза новее установленной версии.</string>
     <string name="release_invalid">Не удалось проверить данные релиза или APK. Обновление не сохранено.</string>
     <string name="release_signer">У релиза другая подпись. Он не подходит для обновления этой сборки.</string>
@@ -775,7 +781,7 @@
     <string name="ag_more">Далее</string>
     <string name="ag_queue">Очередь сообщений</string>
     <string name="ag_enqueue">Поставить в очередь</string>
-    <string name="ag_after">Сообщение после ответа…</string>
+    <string name="ag_after">В очередь…</string>
     <string name="ag_resume">Отправить очередь</string>
     <string name="ag_remove">Убрать из очереди</string>
     <string name="ag_reconnecting">Восстанавливаю связь с ChatGPT</string>
@@ -801,7 +807,7 @@
     <string name="rs_speed_no">Скорость · для этой модели в каталоге нет режима Fast</string>
     <string name="ws_title">Режим разработчика</string>
     <string name="ws_exit">Вернуться в обычный режим</string>
-    <string name="ws_on_note">Откроются терминал, создание модулей и настройки агентов. Чаты с включёнными инструментами смогут выполнять действия на телефоне.</string>
+    <string name="ws_on_note">Откроются терминал, создание модулей и настройки агентов. Чаты с инструментами смогут выполнять команды. MeShell Terminal можно установить с телефона без ADB.</string>
     <string name="ws_off_note">Останутся «Чаты» и «Модули». Сеанс терминала закроется, инструменты агентов отключатся. Ваши данные и разрешения модулей сохранятся.</string>
     <string name="ws_busy">Чтобы сменить режим, дождитесь завершения задач.</string>
     <string name="ws_disabled">Модуль выключен. Чтобы пользоваться его действиями, включите его.</string>
@@ -817,7 +823,7 @@
     <string name="mod_others">Другие модули</string>
     <string name="mod_try_math">Откройте задачу с формулами и решите её на бумаге.</string>
     <string name="mod_try_notes">Запишите мысль на телефоне или перенесите её в чат.</string>
-    <string name="mod_helper">Для этих действий нужен помощник MeShell, настроенный через ADB. Заметки и примеры задач работают без него.</string>
+    <string name="mod_helper">Локальные команды выполняет MeShell Terminal. Системные действия и захват экрана требуют ADB.</string>
     <string name="mod_tutor_note">Нужна подсказка? Обсудите задачу в чате или приложите фото своего решения.</string>
     <string name="mod_tutor_button">Обсудить в чате</string>
     <string name="mod_try_device">Наклоните телефон, чтобы увидеть график датчика, или проверьте заряд и память.</string>
@@ -825,7 +831,21 @@
     <string name="cloud_name">Codex Cloud</string>
     <string name="cloud_intro">Облачные чаты этого аккаунта Codex. Локальные чаты и файлы телефона остаются на устройстве.</string>
     <string name="cloud_empty">В облаке пока нет чатов. Чтобы начать, нажми на карандаш вверху.</string>
-    <string name="cloud_new_note">Отправь первое сообщение, чтобы начать чат с Codex в облаке. Действуют лимиты аккаунта. MeShell показывает только текст.</string>
+    <string name="cloud_environment">Среда</string>
+    <string name="cloud_base">Базовая среда · быстрый запуск</string>
+    <string name="cloud_inherit">Настройки из облака</string>
+    <string name="cloud_server_env">Выбор Codex</string>
+    <string name="cloud_shared">Общая</string>
+    <string name="cloud_no_choices">У этого аккаунта нет других вариантов.</string>
+    <string name="cloud_preparing">Создаю облачный чат…</string>
+    <string name="cloud_resuming">Подключаюсь к чату…</string>
+    <string name="cloud_checking">Проверяю последние сообщения…</string>
+    <string name="cloud_stop_waiting">Не ждать ответа</string>
+    <string name="cloud_try_default">Сообщение не отправлено. Попробуй «Среда → Выбор Codex». Черновик сохранён.</string>
+    <string name="cloud_not_sent">Сообщение не отправлено. Черновик сохранён.</string>
+    <string name="cloud_check_history">Проверить историю</string>
+    <string name="cloud_settings_error">Не удалось начать ход в Codex. Проверь чат, модель и среду.</string>
+    <string name="cloud_new_note">Выбери модель и среду или отправь сообщение с настройками по умолчанию. Действуют лимиты Codex.</string>
     <string name="cloud_no_text">На этой странице нет текстовых сообщений.</string>
     <string name="cloud_other">Часть сообщения не показана. Открой этот чат в Codex, чтобы увидеть её.</string>
     <string name="cloud_read_only">Этот чат доступен только для чтения.</string>
@@ -834,6 +854,7 @@
     <string name="cloud_first">В начало</string>
     <string name="cloud_unavailable">Codex Cloud недоступен для этого аккаунта или рабочего пространства.</string>
     <string name="cloud_platform">Для облачных чатов нужен Android 14 или новее с поддержкой потоков HTTP/2.</string>
+    <string name="cloud_timeout">Codex Cloud не ответил вовремя.</string>
     <string name="cloud_error">Не удалось связаться с Codex Cloud. Проверь подключение и обнови страницу.</string>
     <string name="cloud_missing">Чат не найден или больше недоступен.</string>
     <string name="cloud_limit">Достигнут лимит Codex Cloud. Попробуй позже.</string>
@@ -1039,7 +1060,7 @@
     <string name="ctx_help">Оставь пустым для максимума модели. Длинные чаты могут тратить больше лимита.</string>
     <string name="live_steering">Учитываю уточнение…</string>
     <string name="live_send">Уточнить задачу</string>
-    <string name="live_hint">Уточни · удержи для очереди</string>
+    <string name="live_hint">Уточнить…</string>
     <string name="live_note">Твоё уточнение</string>
     <string name="chat_suggest">Предложить название с Codex</string>
     <string name="title_loading">Запрашиваю название у Codex…</string>
@@ -1071,4 +1092,181 @@
     <string name="fork_info">Скопировать переписку по последний ответ включительно в новый чат? Черновик и очередь останутся здесь. Запросы и инструменты не запустятся.</string>
     <string name="fork_unavailable">Дождись завершения задачи или выбери чат с готовым ответом.</string>
     <string name="cloud_rename">Переименовать в Codex Cloud</string>
+    <string name="terminal_setup">Настроить терминал</string>
+    <string name="terminal_local">На этом телефоне</string>
+    <string name="terminal_install">Установить MeShell Terminal</string>
+    <string name="terminal_missing">Чтобы запускать команды без ADB, установите MeShell Terminal в настройках.</string>
+    <string name="terminal_untrusted">Не удалось проверить MeShell Terminal. Подключение заблокировано.</string>
+    <string name="terminal_unavailable">Терминал недоступен · повторить ↻</string>
+    <string name="terminal_intro">Компьютер, root и отладка не нужны. MeShell Terminal уже внутри APK и хранит проекты отдельно от чатов. Разрешите установку из MeShell и подтвердите её в Android. После этого разрешение можно отозвать.</string>
+    <string name="terminal_details">Команды, проекты и пакеты хранятся в MeShell Terminal. При удалении компонента его файлы удалятся, а чаты останутся.</string>
+    <string name="terminal_download">В режиме разработчика Codex CLI и базовые инструменты загрузятся автоматически по безлимитной сети (около 90 МБ).</string>
+    <string name="terminal_activated">Терминал готов · без ADB</string>
+    <string name="terminal_mode">Режим терминала</string>
+    <string name="terminal_shortcut">Режим разработчика · без ADB</string>
+    <string name="packages_waiting">Ждём безлимитную сеть · открыть пакеты</string>
+    <string name="packages_retry">Не удалось загрузить инструменты · открыть пакеты</string>
+    <string name="terminal_use_local">Работать без ADB</string>
+    <string name="terminal_use_adb">Перейти на ADB shell</string>
+    <string name="terminal_adb_confirm">Для ADB нужен отдельно запущенный помощник. Инструменты и модули получат системные права Android shell. Проекты и пакеты у этих режимов раздельные.</string>
+    <string name="adb_unavailable">Нет связи с ADB · доступен локальный режим</string>
+    <string name="adb_only">Снимки экрана, управление системой и пересборка MeShell требуют дополнительного режима ADB.</string>
+    <string name="terminal_install_failed">Android не установил MeShell Terminal. Повторить можно в настройках.</string>
+    <string name="voice_note">Голосовое сообщение</string>
+    <string name="voice_dictate">Голосовой ввод</string>
+    <string name="voice_call">Голосовой звонок</string>
+    <string name="voice_start">Начать звонок</string>
+    <string name="voice_end">Завершить звонок</string>
+    <string name="voice_prompt">Ответь на моё голосовое сообщение.</string>
+    <string name="voice_note_notice">Зажмите микрофон для записи до двух минут. Отпустите, чтобы отправить. Смахните влево для отмены или вверх, чтобы закрепить запись. Затем можно нажать «Отправить» или остановить запись для прослушивания.\n\nЗапись хранится в чате и передаётся ChatGPT при отправке.</string>
+    <string name="voice_text_notice">Эта модель не принимает аудио. Продиктуйте текст офлайн или введите его вручную. Расшифровка появится в поле сообщения — проверьте её и отправьте сами.</string>
+    <string name="dictation_package">Языковой пакет: %1$s</string>
+    <string name="dictation_source">tinyasr · GPLv3+ · GitHub · На устройстве: %1$s. Звук остаётся на телефоне.</string>
+    <string name="dictation_installed">Офлайн · На устройстве: %1$s. В следующий раз зажмите микрофон. Чтобы сменить язык, коснитесь его один раз.</string>
+    <string name="dictation_start">Диктовать офлайн</string>
+    <string name="dictation_download">Скачать · %1$s</string>
+    <string name="dictation_type">Ввести текст</string>
+    <string name="dictation_android">Диктовать через Android</string>
+    <string name="dictation_network">Служба Android может передавать звук через интернет. Пакет не нужен.</string>
+    <string name="dictation_delete">Удалить языковой пакет</string>
+    <string name="dictation_confirm">Удалить пакет с телефона? Его можно скачать снова.\n\n%1$s</string>
+    <string name="dictation_delete_failed">Не удалось удалить пакет. Повторите попытку.</string>
+    <string name="dictation_loading">Загрузка языкового пакета…</string>
+    <string name="dictation_progress">Загрузка и проверка · %1$d%%</string>
+    <string name="dictation_ready">Готово. Для начала нажмите «Диктовать офлайн».</string>
+    <string name="dictation_failed">Не удалось скачать или проверить пакет. Проверьте соединение и свободное место, затем попробуйте снова.</string>
+    <string name="dictation_error">Не удалось распознать речь офлайн. Проверьте микрофон или нажмите на него и переустановите пакет.</string>
+    <string name="dictation_offline">Уже на устройстве</string>
+    <string name="dictation_tip">Зажмите микрофон для диктовки. Коснитесь для выбора языка.</string>
+    <string name="dictation_hint">Закончили? Нажмите «В черновик». Автоотправки нет.</string>
+    <string name="dictation_hold">Отпустите, чтобы получить текст\n← Отмена     ↑ Закрепить</string>
+    <string name="dictation_decoding">Расшифровываю офлайн…</string>
+    <string name="voice_call_notice">Разговаривайте по очереди в этом чате. Службы Android распознают речь и читают ответы вслух, возможно через интернет. В ChatGPT уходит текст, действуют обычные лимиты.\n\nМожно прервать озвучку или уточнить задачу. Выход из чата завершит звонок, но не остановит задачу.</string>
+    <string name="voice_tools">В режиме разработчика агент может использовать инструменты. Проверяйте распознанные команды перед отправкой.</string>
+    <string name="voice_auto">Отправлять автоматически через 2 с</string>
+    <string name="voice_permission">Разрешите MeShell доступ к микрофону в настройках Android.</string>
+    <string name="voice_no_recognizer">Проверьте службу распознавания речи Android и язык MeShell.</string>
+    <string name="voice_no_tts">Проверьте синтезатор речи Android и наличие голоса для этого языка.</string>
+    <string name="voice_recognition_error">Не удалось распознать речь. Проверьте соединение и повторите.</string>
+    <string name="voice_unsupported">Модель не заявляет поддержку аудио. Выберите совместимую модель или удалите запись и продиктуйте текст.</string>
+    <string name="voice_short">Слишком короткая запись. Удерживайте микрофон чуть дольше.</string>
+    <string name="voice_capture_error">Не удалось записать звук. Проверьте доступ к микрофону и свободное место.</string>
+    <string name="voice_play_error">Не удалось воспроизвести запись.</string>
+    <string name="voice_focus_lost">Звук перехватило другое приложение. Голосовой сеанс завершён.</string>
+    <string name="voice_busy">Звук занят. Проверьте микрофон и повторите попытку.</string>
+    <string name="voice_pending">Перед звонком завершите текущий шаг или разберите очередь.</string>
+    <string name="voice_not_sent">Не отправлено. Проверьте черновик и текущую задачу.</string>
+    <string name="voice_changed">Чат изменился. Звонок завершён.</string>
+    <string name="voice_interrupted">Ответ прерван. Проверьте чат перед продолжением.</string>
+    <string name="voice_decision">Звонок завершён. Ответьте на вопрос агента в чате.</string>
+    <string name="voice_timeout">Время ожидания истекло. Запустите голосовой ввод снова.</string>
+    <string name="voice_silence">Речь не распознана. Ничего не отправлено.</string>
+    <string name="voice_more">Подробности в чате.</string>
+    <string name="voice_play">Прослушать запись</string>
+    <string name="voice_pause">Приостановить воспроизведение</string>
+    <string name="voice_seek">Позиция в записи</string>
+    <string name="voice_remove">Удалить запись</string>
+    <string name="voice_starting">Подключение…</string>
+    <string name="voice_recording">Идёт запись</string>
+    <string name="voice_record_hint">Запись закреплена · Стоп для прослушивания · до 2 мин</string>
+    <string name="voice_hold">Отпустите, чтобы отправить\n← Отмена     ↑ Закрепить</string>
+    <string name="voice_tip">Зажмите микрофон. Отпустите, чтобы отправить, или потяните вверх до замка.</string>
+    <string name="voice_preview">Остановить и прослушать</string>
+    <string name="voice_to_draft">В черновик</string>
+    <string name="voice_say">Говорите сейчас</string>
+    <string name="voice_listen">Слушаю</string>
+    <string name="voice_done">Готово</string>
+    <string name="voice_finishing">Обработка…</string>
+    <string name="voice_wait">Секунду…</string>
+    <string name="voice_sending">Отправка через 2 с</string>
+    <string name="voice_check">Проверьте текст</string>
+    <string name="voice_edit">Изменить текст</string>
+    <string name="voice_add">Уточнить задачу</string>
+    <string name="voice_wait_hint">В ожидании ответа микрофон выключен</string>
+    <string name="voice_speaking">Читаю ответ</string>
+    <string name="voice_interrupt">Перебить</string>
+    <string name="voice_mute">Выключить микрофон</string>
+    <string name="voice_muted">Микрофон выключен</string>
+    <string name="voice_paused">Нажмите, чтобы продолжить</string>
+    <string name="voice_resume">Говорить</string>
+    <string name="voice_discard">Отменить и выключить микрофон</string>
+    <string name="cloud_preview">Из памяти · Проверяю обновления…</string>
+    <string name="link_unavailable">Файл недоступен. Проверьте путь и подключение к терминалу.</string>
+    <string name="link_save">Сохранить в Загрузки</string>
+    <string name="link_view">Сохранить и открыть</string>
+    <string name="link_copy">Скопировать путь</string>
+    <string name="link_remote">Файл на удалённой машине. Cloud не передал адрес для скачивания. Откройте исходный чат в Codex, чтобы получить файл.</string>
+    <string name="link_codex">Открыть в Codex</string>
+    <string name="link_web">Открыть сайт Codex</string>
+    <string name="link_no_app">Нет приложения для открытия</string>
+    <string name="link_progress">Сохраняю в Загрузки…</string>
+    <string name="ps_title">Папки</string>
+    <string name="ps_assign">Папка, проект и память</string>
+    <string name="ps_folder">Папка</string>
+    <string name="ps_project">Проект</string>
+    <string name="ps_create">Создать проект</string>
+    <string name="ps_add_folder">Создать папку</string>
+    <string name="ps_general">Папки группируют чаты. В проектах можно делиться заметкой и файлами.</string>
+    <string name="ps_manage">Управление</string>
+    <string name="ps_files">Общие файлы</string>
+    <string name="ps_file_hint">Приватные копии. Если включён доступ, модель видит названия и может прочитать нужные файлы. PDF, фото или текст.</string>
+    <string name="ps_none">Не выбрано</string>
+    <string name="ps_mute">Не использовать память и файлы проекта в этом чате</string>
+    <string name="ps_personal">Личная память</string>
+    <string name="ps_personal_hint">Ваши заметки · по умолчанию выключено</string>
+    <string name="ps_memory">Память и доступ проекта</string>
+    <string name="ps_personal_info">Только то, что вы напишете здесь. При включении заметка отправляется модели в локальных чатах этого аккаунта. Нет автосбора и синхронизации с Cloud.</string>
+    <string name="ps_project_info">Заметка и файлы доступны модели во всех локальных чатах этого проекта с текущим аккаунтом. Другие проекты и Cloud их не получают.</string>
+    <string name="ps_enable">Включать в запросы</string>
+    <string name="ps_write">Что запомнить…</string>
+    <string name="ps_clear">Стереть заметку</string>
+    <string name="ps_delete">Удалить раздел, его заметку и копии файлов? Чаты и исходники останутся. Ранее отправленные сообщения не отзываются.</string>
+    <string name="ps_delete_file">Удалить копию из проекта? Исходный файл останется.</string>
+    <string name="message_too_long">В сообщении больше 240 000 символов. Прикрепите файл или разделите текст.</string>
+    <string name="file_budget">Текст: 256 КиБ. Фото и PDF: до 12 МиБ на файл.</string>
+    <string name="pdf_empty">В PDF нет страниц</string>
+    <string name="team_size">До %1$d за ответ</string>
+    <string name="team_next">Команда · со следующего ответа</string>
+    <string name="team_inherit">Модель ведущего</string>
+    <string name="team_style">Профиль субагентов</string>
+    <string name="team_project">Дать субагентам доступ к включённой памяти и файлам проекта</string>
+    <string name="team_hint">Роли работают параллельно, ведущий собирает ответ. Каждый субагент расходует квоту. Нет инструментов телефона и автодоступа к личной памяти. Уточнить задачу или остановить агента можно в списке активных задач.</string>
+    <string name="team_child">Это субагент. Управление командой — в основном чате.</string>
+    <string name="team_parent">К ведущему</string>
+    <string name="team_stop">Остановить только субагентов</string>
+    <string name="team_start">Распределить задачи</string>
+    <string name="team_join">Собрать отчёты</string>
+    <string name="ws_layout">Панель и виджеты</string>
+    <string name="ws_layout_note">Нижняя панель, ярлыки и главный экран</string>
+    <string name="ws_bar">Панель</string>
+    <string name="ws_grid">Сетка виджетов</string>
+    <string name="ws_labels">Подписи под значками</string>
+    <string name="ws_columns">Столбцов · до %1$d</string>
+    <string name="ws_up">Выше</string>
+    <string name="ws_down">Ниже</string>
+    <string name="ws_hide">Убрать с экрана</string>
+    <string name="ws_add">Добавить виджет или ярлык</string>
+    <string name="ws_defaults">Исходное расположение</string>
+    <string name="ws_pin">Ярлык чата</string>
+    <string name="ws_pinned_chat">Избранное</string>
+    <string name="ic_studio">Значок приложения</string>
+    <string name="ic_hint">Набор значков и свои ярлыки</string>
+    <string name="ic_help">Меняет значок в меню приложений. Лаунчер может переместить его или обновить с задержкой.</string>
+    <string name="ic_custom">Мои ярлыки</string>
+    <string name="ic_shortcuts">Android добавит ваш вариант отдельным ярлыком на рабочий стол. Основной значок останется.</string>
+    <string name="ic_photo">Создать из картинки</string>
+    <string name="ic_create">Создать ярлык</string>
+    <string name="ic_pin">На рабочий стол</string>
+    <string name="ic_saved">Значок сохранён</string>
+    <string name="ic_select">Выбрать значок</string>
+    <string name="ic_pin_error">Лаунчер не принял ярлык. Его можно сохранить здесь.</string>
+    <string name="ic_disable">Удалить вариант и отключить его ярлыки? Оставшиеся значки можно убрать в лаунчере.</string>
+    <string name="ic_failed">Не удалось изменить значок</string>
+    <string name="ic_peak">Рассвет</string>
+    <string name="ic_color">Цвет</string>
+    <string name="ic_shape">Символ</string>
+    <string name="ic_busy">Дождитесь завершения активных задач перед сменой значка приложения</string>
+    <string name="link_request">Запросить файл · в черновик</string>
+    <string name="link_request_body">Можешь приложить файл с именем %1$s прямо к ответу для скачивания, а не ссылкой sandbox? Если нельзя, объясни, как забрать его приватно. Не публикуй и не загружай в сторонние сервисы.</string>
+    <string name="ws_pin_space">Ярлык папки или проекта</string>
 </resources>

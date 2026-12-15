@@ -39,9 +39,22 @@
     <string name="terminal_screen" formatted="false">"Terminal screen"</string>
     <string name="connect_the_terminal_first" formatted="false">"Connect the terminal first"</string>
     <string name="android_terminal_screen" formatted="false">"Android terminal screen"</string>
-    <string name="select_up_to_four_attachments" formatted="false">"Select up to four attachments"</string>
+    <string name="attachment_count">Attachments: %1$d</string>
+    <string name="linked_attachments">Linked: %1$d</string>
+    <string name="tool_media">Show media</string>
+    <string name="media_invalid">Cannot open this media file. Use a supported format up to 12 MiB.</string>
+    <string name="media_fetch">Load image · %1$s</string>
+    <string name="media_fetch_error">Load failed. Retry · %1$s</string>
+    <string name="media_zoom">Open full screen</string>
+    <string name="media_film">Play video</string>
+    <string name="media_listen">Listen to audio</string>
+    <string name="media_audio_error">Cannot play this file</string>
+    <string name="media_saved">Saved to Downloads/MeShell</string>
+    <string name="media_save_error">Unable to save file</string>
+    <string name="media_external">Open original</string>
+    <string name="media_motion">Play animation</string>
+    <string name="tool_attachment">Open attachment</string>
     <string name="preparing_attachments" formatted="false">"Preparing attachments…"</string>
-    <string name="cannot_attach_chat_deleted_or_four_files_already_attached" formatted="false">"Cannot attach: chat deleted or four files already attached"</string>
     <string name="attachment_saved_in_the_original_chat" formatted="false">"Attachment saved in the original chat"</string>
     <string name="cannot_attach" formatted="false">"Cannot attach: "</string>
     <string name="text_file" formatted="false">"Text file"</string>
@@ -57,7 +70,6 @@
     <string name="invalid_packet" formatted="false">"Invalid packet"</string>
     <string name="shell_exited_tap_to_reconnect" formatted="false">"Shell exited · tap ↻ to reconnect"</string>
     <string name="unknown_packet_type" formatted="false">"Unknown packet type"</string>
-    <string name="start_the_shell_through_adb_then_tap" formatted="false">"Start the shell through ADB, then tap ↻"</string>
     <string name="primary" formatted="false">"Primary"</string>
     <string name="value_too_long" formatted="false">"Value too long"</string>
     <string name="responding" formatted="false">"Responding…"</string>
@@ -88,9 +100,7 @@
     <string name="stop_all_tasks_before_signing_out" formatted="false">"Stop all tasks before signing out"</string>
     <string name="wait_for_the_app_build_update_to_finish" formatted="false">"Wait for the app build/update to finish"</string>
     <string name="analyze_the_attached_materials" formatted="false">"Analyze the attached materials."</string>
-    <string name="up_to_four_attachments_per_message" formatted="false">"Up to four attachments per message"</string>
     <string name="connect_chatgpt_to_send_a_message" formatted="false">"Connect ChatGPT to send a message"</string>
-    <string name="a_message_is_limited_to_60_000_characters" formatted="false">"A message is limited to 60,000 characters"</string>
     <string name="context_not_compacted" formatted="false">"Context not compacted"</string>
     <string name="summary_through_message" formatted="false">"Summary through message #"</string>
     <string name="tokens" formatted="false">" tokens"</string>
@@ -113,10 +123,7 @@
     <string name="file" formatted="false">"file"</string>
     <string name="unsupported_or_oversized_image" formatted="false">"Unsupported or oversized image"</string>
     <string name="cannot_decode_image" formatted="false">"Cannot decode image"</string>
-    <string name="pdf_limited_to_4_mib" formatted="false">"PDF limited to 4 MiB"</string>
-    <string name="text_limited_to_48_kb_images_to_12_mib_pdf_to_4_mib" formatted="false">"Text limited to 48 KB, images to 12 MiB, PDF to 4 MiB"</string>
     <string name="supported_images_pdf_and_utf_8_text_archives_and_other_binar" formatted="false">"Supported: images, PDF and UTF-8 text. Archives and other binary files are not supported."</string>
-    <string name="pdf_must_contain_1_8_pages" formatted="false">"PDF must contain 1–8 pages"</string>
     <string name="cannot_open_pdf" formatted="false">"Cannot open PDF: "</string>
     <string name="file_too_large" formatted="false">"File too large"</string>
     <string name="invalid_attachment_id" formatted="false">"Invalid attachment ID"</string>
@@ -210,7 +217,7 @@
     <string name="open_chat_2" formatted="false">"Open chat →"</string>
     <string name="get_sign_in_code" formatted="false">"Get sign-in code"</string>
     <string name="sign_out_of_chatgpt" formatted="false">"Sign out of ChatGPT?"</string>
-    <string name="chats_stay_on_this_phone" formatted="false">"Chats stay on this phone."</string>
+    <string name="chats_stay_on_this_phone" formatted="false">"Chats and projects stay on this phone. Your personal memory for this account will be deleted and project access turned off."</string>
     <string name="sign_out" formatted="false">"Sign out"</string>
     <string name="open_openai" formatted="false">"Open OpenAI ↗"</string>
     <string name="chatgpt_sign_in_code" formatted="false">"ChatGPT sign-in code"</string>
@@ -328,7 +335,6 @@
     <string name="active_agent_tasks" formatted="false">"Active agent tasks"</string>
     <string name="last_task" formatted="false">"Last task: "</string>
     <string name="shell_connected" formatted="false">"Shell connected"</string>
-    <string name="start_through_adb" formatted="false">"Start through ADB"</string>
     <string name="code" formatted="false">"Code"</string>
     <string name="code_copied" formatted="false">"Code copied"</string>
     <string name="copy_code_and_open_terminal" formatted="false">"Copy code and open terminal"</string>
@@ -492,7 +498,6 @@
     <string name="unknown_package" formatted="false">"Unknown package: "</string>
     <string name="package_checksum_mismatch" formatted="false">"Checksum mismatch: "</string>
     <string name="packages_busy" formatted="false">"Packages are already being installed"</string>
-    <string name="packages_need_shell" formatted="false">"Start the terminal first: packages are installed through the ADB shell"</string>
     <string name="reading_package_index" formatted="false">"Reading the Termux package index…"</string>
     <string name="not_enough_space_for_packages" formatted="false">"Not enough free space: %1$d MB needed, %2$d MB free"</string>
     <string name="packages_plan" formatted="false">"%1$d packages: %2$d MB to download, %3$d MB on disk"</string>
@@ -505,9 +510,9 @@
     <string name="packages_changed" formatted="false">"Installed or updated: %1$d"</string>
     <string name="install_packages" formatted="false">"Install or update packages"</string>
     <string name="packages_state" formatted="false">"Codex CLI %1$s · %2$d packages"</string>
-    <string name="packages_missing" formatted="false">"Codex CLI and tools are not installed yet. They install automatically on Wi-Fi when the terminal connects."</string>
+    <string name="packages_missing">No CLI tools yet. Keep the terminal connected to install them automatically on an unmetered network, or install them here.</string>
     <string name="packages_checking" formatted="false">"Checking installed packages…"</string>
-    <string name="packages_unavailable" formatted="false">"Package status appears when the terminal is running"</string>
+    <string name="packages_unavailable">Could not check the selected terminal.</string>
     <string name="include_build_tools" formatted="false">"Also build tools: clang, Java 21, aapt2 (about 200 MB more)"</string>
     <string name="packages_source" formatted="false">"Codex CLI, git, curl, ssh, zip and their libraries come from the official Termux repository (packages.termux.dev) and are checked against its SHA-256 sums."</string>
     <string name="install" formatted="false">"Install"</string>
@@ -747,7 +752,8 @@
     <string name="release_check">MeShell updates · GitHub</string>
     <string name="release_checking">Checking GitHub releases…</string>
     <string name="release_downloading">Downloading MeShell…</string>
-    <string name="release_download">Download APK</string>
+    <string name="release_download">Download and open APK</string>
+    <string name="release_open_manually">Open the APK in Downloads, then confirm installation in Android.</string>
     <string name="release_current">No newer MeShell release on GitHub.</string>
     <string name="release_invalid">Release data or APK verification failed. No update saved.</string>
     <string name="release_signer">This release is signed with a different key and cannot update this installation.</string>
@@ -775,7 +781,7 @@
     <string name="ag_more">Next page</string>
     <string name="ag_queue">Message queue</string>
     <string name="ag_enqueue">Queue message</string>
-    <string name="ag_after">Message after this reply…</string>
+    <string name="ag_after">Queue…</string>
     <string name="ag_resume">Send queued messages</string>
     <string name="ag_remove">Remove from queue</string>
     <string name="ag_reconnecting">Reconnecting to ChatGPT</string>
@@ -801,7 +807,7 @@
     <string name="rs_speed_no">Speed · the catalogue does not offer Fast for this model</string>
     <string name="ws_title">Developer mode</string>
     <string name="ws_exit">Return to standard mode</string>
-    <string name="ws_on_note">Show the terminal, module authoring and agent settings. Chats with tools enabled will be able to act on this phone.</string>
+    <string name="ws_on_note">Enable terminal, module authoring and agent settings. Chats with tools can run commands. You can install MeShell Terminal from this phone without ADB.</string>
     <string name="ws_off_note">Keep Chats and Modules, close the terminal session and turn off agent tools. Your data and module permissions stay as they are.</string>
     <string name="ws_busy">Wait until the current tasks finish before changing modes.</string>
     <string name="ws_disabled">This module is off. Enable it to use its actions.</string>
@@ -817,7 +823,7 @@
     <string name="mod_others">More modules</string>
     <string name="mod_try_math">Open a sample problem and work it out on paper.</string>
     <string name="mod_try_notes">Save a thought on your phone or bring it into a chat.</string>
-    <string name="mod_helper">These actions need the MeShell helper, set up through ADB. Notes and sample math problems work without it.</string>
+    <string name="mod_helper">Local shell actions use MeShell Terminal. System and screen operations require ADB.</string>
     <string name="mod_tutor_note">Want a hint? Discuss a problem or attach a photo of your work in a chat.</string>
     <string name="mod_tutor_button">Discuss in chat</string>
     <string name="mod_try_device">Tilt your phone to see the sensor graph, or check battery and memory.</string>
@@ -825,7 +831,21 @@
     <string name="cloud_name">Codex Cloud</string>
     <string name="cloud_intro">Cloud chats for this Codex account. Local chats and phone files stay on this device.</string>
     <string name="cloud_empty">No cloud chats yet. Start one with the compose button above.</string>
-    <string name="cloud_new_note">Send the first message to start a Codex chat in the cloud. It uses your account limits. MeShell shows text only.</string>
+    <string name="cloud_environment">Environment</string>
+    <string name="cloud_base">Base environment · quick start</string>
+    <string name="cloud_inherit">Use Cloud settings</string>
+    <string name="cloud_server_env">Let Codex choose</string>
+    <string name="cloud_shared">Workspace</string>
+    <string name="cloud_no_choices">No other options for this account.</string>
+    <string name="cloud_preparing">Creating a cloud chat…</string>
+    <string name="cloud_resuming">Connecting to the chat…</string>
+    <string name="cloud_checking">Checking the latest messages…</string>
+    <string name="cloud_stop_waiting">Stop waiting</string>
+    <string name="cloud_try_default">Message not sent. Try Environment → Let Codex choose. Your draft is still here.</string>
+    <string name="cloud_not_sent">Message not sent. Your draft is still here.</string>
+    <string name="cloud_check_history">Check history</string>
+    <string name="cloud_settings_error">Codex could not start this turn. Check the chat, model and environment.</string>
+    <string name="cloud_new_note">Choose a model and environment or send with the defaults. This chat uses your Codex limits.</string>
     <string name="cloud_no_text">No text messages on this page.</string>
     <string name="cloud_other">Some content is not shown. Open this chat in Codex to see it.</string>
     <string name="cloud_read_only">This chat is read-only.</string>
@@ -834,6 +854,7 @@
     <string name="cloud_first">First page</string>
     <string name="cloud_unavailable">Codex Cloud is not available for this account or workspace.</string>
     <string name="cloud_platform">Cloud chats require Android 14 or later with HTTP/2 stream support.</string>
+    <string name="cloud_timeout">Codex Cloud did not respond in time.</string>
     <string name="cloud_error">Could not reach Codex Cloud. Check your connection and refresh.</string>
     <string name="cloud_missing">Chat not found or no longer available.</string>
     <string name="cloud_limit">Codex Cloud limit reached. Try again later.</string>
@@ -1039,7 +1060,7 @@
     <string name="ctx_help">Leave blank to follow the model maximum. Long conversations can use more quota.</string>
     <string name="live_steering">Applying your update…</string>
     <string name="live_send">Steer this task</string>
-    <string name="live_hint">Steer now · hold send to queue</string>
+    <string name="live_hint">Steer…</string>
     <string name="live_note">Your update</string>
     <string name="chat_suggest">Suggest a title with Codex</string>
     <string name="title_loading">Requesting a title from Codex…</string>
@@ -1071,4 +1092,181 @@
     <string name="fork_info">Copy this conversation through the latest answer into a separate chat? Drafts and queued messages stay here. No requests or tools will run.</string>
     <string name="fork_unavailable">Finish the current task or select a chat with a completed answer.</string>
     <string name="cloud_rename">Rename in Codex Cloud</string>
+    <string name="terminal_setup">Set up terminal</string>
+    <string name="terminal_local">On this phone</string>
+    <string name="terminal_install">Install MeShell Terminal</string>
+    <string name="terminal_missing">Install MeShell Terminal in Settings to run commands without ADB.</string>
+    <string name="terminal_untrusted">Could not verify MeShell Terminal. Connection blocked.</string>
+    <string name="terminal_unavailable">Terminal unavailable · tap ↻ to retry</string>
+    <string name="terminal_intro">No PC, root or debugging needed. MeShell Terminal is included in this APK and stores projects separately from chats. Allow installs from MeShell and confirm in Android. You can revoke the permission afterwards.</string>
+    <string name="terminal_details">Commands, projects and packages run inside MeShell Terminal. Removing that component deletes its files, not your chats.</string>
+    <string name="terminal_download">In developer mode, Codex CLI and basic tools download automatically on an unmetered connection (about 90 MB).</string>
+    <string name="terminal_activated">Terminal ready · no ADB needed</string>
+    <string name="terminal_mode">Terminal mode</string>
+    <string name="terminal_shortcut">Developer mode · no ADB needed</string>
+    <string name="packages_waiting">Waiting for unmetered internet · open packages</string>
+    <string name="packages_retry">Tool download failed · open packages</string>
+    <string name="terminal_use_local">Use on-device terminal</string>
+    <string name="terminal_use_adb">Use ADB shell</string>
+    <string name="terminal_adb_confirm">ADB requires a separately started helper. This gives tools and modules Android shell privileges. Projects and installed packages stay separate.</string>
+    <string name="adb_unavailable">ADB offline · switch to local terminal</string>
+    <string name="adb_only">Screen capture, system control and self-build require the optional ADB shell.</string>
+    <string name="terminal_install_failed">Android did not install MeShell Terminal. You can retry in Settings.</string>
+    <string name="voice_note">Voice message</string>
+    <string name="voice_dictate">Voice to text</string>
+    <string name="voice_call">Voice call</string>
+    <string name="voice_start">Start call</string>
+    <string name="voice_end">End call</string>
+    <string name="voice_prompt">Please respond to my voice message.</string>
+    <string name="voice_note_notice">Hold the microphone to record up to two minutes. Release to send, slide left to cancel or slide up to lock. Once locked, tap Send or stop to listen first.\n\nThe recording stays with the chat and goes to ChatGPT when you send it.</string>
+    <string name="voice_text_notice">This chat model does not take audio. Dictate offline or type. The text goes into the message box for you to edit and send.</string>
+    <string name="dictation_package">Language pack: %1$s</string>
+    <string name="dictation_source">tinyasr · GPLv3+ · GitHub · %1$s on disk. Your voice stays on this device.</string>
+    <string name="dictation_installed">Offline · %1$s on disk. Hold the microphone next time, or tap to change languages.</string>
+    <string name="dictation_start">Dictate offline</string>
+    <string name="dictation_download">Download · %1$s</string>
+    <string name="dictation_type">Type instead</string>
+    <string name="dictation_android">Dictate with Android</string>
+    <string name="dictation_network">The Android service may send audio over the internet. No pack required.</string>
+    <string name="dictation_delete">Delete language pack</string>
+    <string name="dictation_confirm">Remove offline dictation for this pack? You can download it again.\n\n%1$s</string>
+    <string name="dictation_delete_failed">Could not delete this pack. Try again.</string>
+    <string name="dictation_loading">Downloading language pack…</string>
+    <string name="dictation_progress">Downloading and verifying · %1$d%%</string>
+    <string name="dictation_ready">Ready. Tap Dictate offline to begin.</string>
+    <string name="dictation_failed">Could not download or verify the pack. Check the connection and free space, then try again.</string>
+    <string name="dictation_error">Offline dictation failed. Check the microphone or tap it to reinstall the pack.</string>
+    <string name="dictation_offline">Available offline</string>
+    <string name="dictation_tip">Hold to dictate. Tap to choose a language.</string>
+    <string name="dictation_hint">Tap To draft when finished. Nothing is sent yet.</string>
+    <string name="dictation_hold">Release to edit text\n← Cancel     ↑ Lock</string>
+    <string name="dictation_decoding">Transcribing offline…</string>
+    <string name="voice_call_notice">Take turns in this chat. Android speech services may use the network to recognize speech and read replies aloud. Only text goes to ChatGPT, using your usual limits.\n\nTap to interrupt or add to a running task. Leaving the chat ends the call, not the task.</string>
+    <string name="voice_tools">Developer mode can use tools. Check what Android heard before sending commands.</string>
+    <string name="voice_auto">Send automatically after a 2 s preview</string>
+    <string name="voice_permission">Allow microphone access for MeShell to use voice.</string>
+    <string name="voice_no_recognizer">Check Android speech recognition and the language selected in MeShell.</string>
+    <string name="voice_no_tts">Check the Android text-to-speech engine and its voice for this language.</string>
+    <string name="voice_recognition_error">Speech recognition failed. Check your connection and try again.</string>
+    <string name="voice_unsupported">This model does not advertise audio input. Choose a compatible model or remove the clip and dictate text.</string>
+    <string name="voice_short">Too short. Hold the microphone a little longer.</string>
+    <string name="voice_capture_error">Recording failed. Check microphone access and available space.</string>
+    <string name="voice_play_error">Could not play this recording.</string>
+    <string name="voice_focus_lost">Another app is using audio. Voice session ended.</string>
+    <string name="voice_busy">Audio is busy. Check the microphone and try again.</string>
+    <string name="voice_pending">Finish the current step or clear the queue before calling.</string>
+    <string name="voice_not_sent">Not sent. Check the draft and the current task.</string>
+    <string name="voice_changed">The conversation changed. Voice call ended.</string>
+    <string name="voice_interrupted">Reply interrupted. Check the chat before continuing.</string>
+    <string name="voice_decision">Call ended. The agent needs a decision in the chat.</string>
+    <string name="voice_timeout">Voice session timed out. Please try again.</string>
+    <string name="voice_silence">No speech detected. Nothing sent.</string>
+    <string name="voice_more">See the chat for the rest.</string>
+    <string name="voice_play">Play recording</string>
+    <string name="voice_pause">Pause recording playback</string>
+    <string name="voice_seek">Recording position</string>
+    <string name="voice_remove">Remove recording</string>
+    <string name="voice_starting">Connecting…</string>
+    <string name="voice_recording">Recording</string>
+    <string name="voice_record_hint">Hands-free · Stop to listen first · 2 min max</string>
+    <string name="voice_hold">Release to send\n← Cancel     ↑ Lock</string>
+    <string name="voice_tip">Hold to record. Release to send or slide up to lock.</string>
+    <string name="voice_preview">Stop and preview</string>
+    <string name="voice_to_draft">To draft</string>
+    <string name="voice_say">Speak now</string>
+    <string name="voice_listen">Listening</string>
+    <string name="voice_done">Done</string>
+    <string name="voice_finishing">Processing…</string>
+    <string name="voice_wait">Just a moment…</string>
+    <string name="voice_sending">Sending in 2 s</string>
+    <string name="voice_check">Check your words</string>
+    <string name="voice_edit">Edit transcript</string>
+    <string name="voice_add">Add details</string>
+    <string name="voice_wait_hint">The microphone is off while you wait</string>
+    <string name="voice_speaking">Speaking</string>
+    <string name="voice_interrupt">Interrupt</string>
+    <string name="voice_mute">Mute microphone</string>
+    <string name="voice_muted">Microphone off</string>
+    <string name="voice_paused">Tap to speak again</string>
+    <string name="voice_resume">Speak</string>
+    <string name="voice_discard">Discard and mute</string>
+    <string name="cloud_preview">Saved view · Checking for updates…</string>
+    <string name="link_unavailable">Cannot access this workspace file. Check the path and terminal connection.</string>
+    <string name="link_save">Save to Downloads</string>
+    <string name="link_view">Save and open</string>
+    <string name="link_copy">Copy path</string>
+    <string name="link_remote">This path is on the remote machine. Cloud did not supply a download URL. Open the original thread in Codex to get the file.</string>
+    <string name="link_codex">Open in Codex</string>
+    <string name="link_web">Open Codex on the web</string>
+    <string name="link_no_app">No compatible app found</string>
+    <string name="link_progress">Saving to Downloads…</string>
+    <string name="ps_title">Spaces</string>
+    <string name="ps_assign">Folder, project and memory</string>
+    <string name="ps_folder">Folder</string>
+    <string name="ps_project">Project</string>
+    <string name="ps_create">New project</string>
+    <string name="ps_add_folder">New folder</string>
+    <string name="ps_general">Folders organize chats. Projects can also share notes and files.</string>
+    <string name="ps_manage">Manage</string>
+    <string name="ps_files">Shared files</string>
+    <string name="ps_file_hint">Private copies. When sharing is on, the model sees their names and can read them on demand. PDF, image or text.</string>
+    <string name="ps_none">Not assigned</string>
+    <string name="ps_mute">Do not use memory or project files in this chat</string>
+    <string name="ps_personal">Personal memory</string>
+    <string name="ps_personal_hint">Your own notes · off by default</string>
+    <string name="ps_memory">Project memory and access</string>
+    <string name="ps_personal_info">Only what you enter here. When enabled, this note goes to the model in local chats for this account. No automatic collection or Cloud sync.</string>
+    <string name="ps_project_info">All local chats assigned to this project can use the note and files with the current account. Other projects and Cloud have no access.</string>
+    <string name="ps_enable">Include in requests</string>
+    <string name="ps_write">Remember this…</string>
+    <string name="ps_clear">Clear note</string>
+    <string name="ps_delete">Remove the collection and its own notes and copies? Chats and original files will remain. Prior messages are not retracted.</string>
+    <string name="ps_delete_file">Remove this project copy? The original will remain.</string>
+    <string name="message_too_long">This message exceeds 240,000 characters. Attach a file or split the text.</string>
+    <string name="file_budget">Text: 256 KiB. Images and PDF: 12 MiB per file.</string>
+    <string name="pdf_empty">The PDF has no pages</string>
+    <string name="team_size">Up to %1$d per reply</string>
+    <string name="team_next">Team size · next reply</string>
+    <string name="team_inherit">Parent model</string>
+    <string name="team_style">Analyst profile</string>
+    <string name="team_project">Also share enabled project notes and files with analysts</string>
+    <string name="team_hint">Parallel roles, one combined answer. Each analyst uses quota. No phone tools or automatic access to personal memory. Use the active tasks list to steer or stop one.</string>
+    <string name="team_child">This is a subagent. Manage its team in the parent chat.</string>
+    <string name="team_parent">Open parent chat</string>
+    <string name="team_stop">Stop analysts only</string>
+    <string name="team_start">Delegate tasks</string>
+    <string name="team_join">Collect reports</string>
+    <string name="ws_layout">Workspace layout</string>
+    <string name="ws_layout_note">Bottom bar, shortcuts and home screen</string>
+    <string name="ws_bar">Bottom bar</string>
+    <string name="ws_grid">Widget grid</string>
+    <string name="ws_labels">Show labels</string>
+    <string name="ws_columns">Columns · up to %1$d</string>
+    <string name="ws_up">Move up</string>
+    <string name="ws_down">Move down</string>
+    <string name="ws_hide">Remove from layout</string>
+    <string name="ws_add">Add a widget or shortcut</string>
+    <string name="ws_defaults">Restore original layout</string>
+    <string name="ws_pin">Pin a chat</string>
+    <string name="ws_pinned_chat">Favorite</string>
+    <string name="ic_studio">App icon</string>
+    <string name="ic_hint">Launcher styles and custom shortcuts</string>
+    <string name="ic_help">Changes the launcher icon. Some launchers move the icon or update it after a delay.</string>
+    <string name="ic_custom">My shortcuts</string>
+    <string name="ic_shortcuts">Android adds your design as a separate home screen shortcut, not a replacement for the app icon.</string>
+    <string name="ic_photo">Create from a picture</string>
+    <string name="ic_create">Design a shortcut</string>
+    <string name="ic_pin">Add to home screen</string>
+    <string name="ic_saved">Icon saved</string>
+    <string name="ic_select">Use this icon</string>
+    <string name="ic_pin_error">The launcher did not accept the shortcut. You can keep it here.</string>
+    <string name="ic_disable">Delete the design and disable its pinned shortcuts? Remove any remaining tiles in your launcher.</string>
+    <string name="ic_failed">Could not change the icon</string>
+    <string name="ic_peak">Sunrise</string>
+    <string name="ic_color">Color</string>
+    <string name="ic_shape">Symbol</string>
+    <string name="ic_busy">Wait for active tasks to finish before changing the launcher icon</string>
+    <string name="link_request">Draft a file request</string>
+    <string name="link_request_body">Can you attach the file named %1$s here as a downloadable file instead of a sandbox path? If that is unavailable, explain how to retrieve it privately. Do not publish it or upload it to another service.</string>
+    <string name="ws_pin_space">Folder or project shortcut</string>
 </resources>

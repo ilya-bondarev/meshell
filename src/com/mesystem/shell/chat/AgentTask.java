@@ -11,14 +11,17 @@ final class AgentTask {
     final AgentConfig config;
     volatile String title,phase=Language.text(R.string.responding),state=Language.text(R.string.running),actualModel="";
     final java.util.Map<Long,ChatStore.Message> children=new java.util.LinkedHashMap<>();
-    AgentTask parent; boolean drain;
+    AgentTask parent;
+    volatile int teamLimit;
+    boolean drain,voice;
     // IDs exist in the durable outbox until committed to the answer by its worker.
     final java.util.LinkedHashMap<Long,String> directions=new java.util.LinkedHashMap<>();
     volatile boolean redirect;
     volatile Runnable interruptSample;
     volatile TurnTools.Question question;
     String reply;
-    boolean acceptsDirection() { return answer.id>0 && parent==null && !token.stopped && "streaming".equals(answer.state); }
+    boolean acceptsDirection() { return answer.id>0 && !token.stopped && "streaming".equals(answer.state); }
+    int sampleStart; // start of the last response, read only after task settlement
     volatile long step;
     volatile int totalTokens,lastInputTokens,contextEstimate;
     AgentTask(ChatStore.Message answer,AgentConfig config,OpenAiClient.Cancel token,String title) {

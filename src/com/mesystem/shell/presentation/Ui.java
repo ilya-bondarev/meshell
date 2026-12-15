@@ -78,8 +78,8 @@ final class Ui {
         pressable(b,primary?ACCENT:PANEL2,16,0);
     }
     static void selected(Button b,boolean on) {
-        Context c=b.getContext(); if(Boolean.valueOf(on).equals(b.getTag()) && b.isSelected()==on) return; b.setTag(on); b.setSelected(on); b.setTextColor(on?ACCENT:MUTED);
-        b.setBackground(ripple(c,shape(c,on?HERO_GLOW:0,13,0),13));
+        Context c=b.getContext(); if(Boolean.valueOf(on).equals(b.getTag()) && b.isSelected()==on) return; b.setTag(on); b.setSelected(on); b.setTextColor(on?BG:MUTED);
+        b.setBackground(ripple(c,shape(c,on?ACCENT:0,13,0),13));
     }
     static TextView chip(Context c,String label,int color,int fill) {
         TextView v=bold(c,label,11,color); v.setGravity(Gravity.CENTER_VERTICAL); v.setSingleLine(true);
@@ -101,7 +101,7 @@ final class Ui {
     }
     /** Search field with a leading magnifier inside one rounded box. */
     static LinearLayout searchBox(Context c,EditText field) {
-        LinearLayout box=row(c); box.setBackground(shape(c,PANEL,18,0)); pad(box,4,0,2,0);
+        LinearLayout box=row(c); box.setBackground(shape(c,PANEL,16,BORDER)); pad(box,4,0,2,0);
         IconView glass=new IconView(c,IconView.SEARCH,null,null); glass.color(FAINT); glass.glyphSize(18); box.addView(glass,size(c,40,46));
         field.setSingleLine(true); field.setBackground(null); field.setHintTextColor(FAINT); pad(field,0,10,4,10); cursor(field);
         box.addView(field,new LinearLayout.LayoutParams(0,-2,1));

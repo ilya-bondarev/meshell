@@ -14,13 +14,17 @@ final class ThreadRow extends LinearLayout {
     final LinearLayout content;
     final IconView action;
     private final TextView section,title,preview,time,state;
-    private final View dot;
+    private final IconView badge;
+    private int tint;
+    private final boolean localThread;
     ThreadRow(Context c,boolean local) {
-        super(c); setOrientation(VERTICAL); setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-        LinearLayout body=Ui.bounded(c); Ui.pad(body,12,0,12,3); addView(body);
-        section=Ui.bold(c,"",12,Ui.MUTED); section.setAccessibilityHeading(true); Ui.pad(section,10,12,0,9); body.addView(section);
-        content=Ui.row(c); Ui.pad(content,12,10,4,10); body.addView(content);
-        dot=new View(c); content.addView(dot,Ui.size(c,6,6));
+        super(c); localThread=local; setOrientation(VERTICAL); setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        LinearLayout body=Ui.bounded(c); Ui.pad(body,12,0,12,7); addView(body);
+        section=Ui.bold(c,"",12,Ui.LAVENDER); section.setAccessibilityHeading(true); Ui.pad(section,10,12,0,9); body.addView(section);
+        content=Ui.row(c); Ui.pad(content,10,11,2,11); body.addView(content);
+        badge=Ui.badge(c,local?IconView.CHAT:IconView.CLOUD,Ui.MUTED,17);
+        badge.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        content.addView(badge,Ui.size(c,32,32));
         LinearLayout lines=Ui.column(c); Ui.pad(lines,9,0,0,0); content.addView(lines,new LayoutParams(0,-2,1));
         LinearLayout top=Ui.row(c); lines.addView(top);
         title=Ui.bold(c,"",16,Ui.INK); title.setMaxLines(2); title.setEllipsize(TextUtils.TruncateAt.END);
@@ -53,9 +57,15 @@ final class ThreadRow extends LinearLayout {
         preview.setText(detail); preview.setVisibility(detail.isEmpty()?GONE:VISIBLE);
         state.setVisibility(status==0?GONE:VISIBLE);
         if(status!=0) { state.setText(Language.text(status)); state.setTextColor(color); }
-        dot.setBackground(Ui.shape(getContext(),unread?color:selected?Ui.ACCENT:0,999,0));
+        int accent=unread || status==R.string.error_2 || status==R.string.interrupted?color:
+            selected?Ui.ACCENT:!localThread?Ui.LAVENDER:Ui.MUTED;
+        if(accent!=tint) {
+            tint=accent; badge.color(accent); badge.setBackground(Ui.shape(getContext(),Ui.wash(accent,32),12,0));
+        }
+        badge.icon(status==R.string.running_3?IconView.ORBIT:status==R.string.draft?IconView.COMPOSE:
+            status==R.string.new_result?IconView.BELL:localThread?IconView.CHAT:IconView.CLOUD);
         if(content.getBackground()==null || selected!=content.isSelected()) {
-            content.setSelected(selected); content.setBackground(Ui.ripple(getContext(),Ui.shape(getContext(),selected?Ui.HERO_GLOW:Ui.PANEL,18,0),18));
+            content.setSelected(selected); content.setBackground(Ui.ripple(getContext(),Ui.shape(getContext(),selected?Ui.HERO_GLOW:Ui.PANEL,16,selected?Ui.HERO_EDGE:0),16));
         }
     }
 }

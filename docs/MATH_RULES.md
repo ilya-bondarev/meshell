@@ -35,11 +35,4 @@ Paper text starts large and adapts down only to a readable floor. If a condition
 
 The first tap creates a tools-enabled tutor profile using the current model and a reusable named chat. Subsequent taps preserve that chat, draft, user profile edits and history. A deleted tutor chat is recreated through chat contracts. Opening it does not call a paid API. Sending messages uses the existing ChatGPT authorization, foreground task cancellation, attachments and quota. Paper solutions can be supplied as text or images through existing chat attachments. This is an AI tutor, not a formal proof checker or an independent background agent. It asks about current progress before choosing difficulty.
 
-## Gates
-
-- `MathTests` in the offline suite: bounds, immutable values, no wrapping, persistence, invalid replacement preservation, explicit clear, TeX escaping, HTML escaping, placeholder collisions, code exclusion and multiline math parsing.
-- `ManagementTests`: reusable tutor profile/chat, draft and instruction preservation, no automatic request.
-- `RepositoryCheck`: platform-free rules, persistence ownership, pinned MathJax and renderer offline/non-bridge settings, translations.
-- `tests/run_formula.sh`: builds a disposable, separately signed test APK with **no INTERNET permission**, uses a real Android WebView to verify SVG for representative formula families, visible syntax errors, recovery and inert HTML, then exercises the real paper Activity's fullscreen origin, white window, screen-awake flag and one-step navigation with an isolated queue before uninstalling only the fixture. It never installs/opens the user's MeShell APK or uses an account. Verify runs it after the existing emulator integration suite.
-
 The offline paper examples and queue are available in the standard workspace. The tutor can discuss problems in chat, but cannot write a paper queue when model tools are disabled.

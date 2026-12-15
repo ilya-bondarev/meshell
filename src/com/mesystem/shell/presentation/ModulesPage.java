@@ -99,6 +99,7 @@ final class ModulesPage extends LinearLayout {
         if(leave!=null) { leave.run(); leave=null; }
         if(monitor!=null) { monitor.active(false); monitor=null; }
         current=id; screenEpoch++; stage.removeAllViews();
+        if(activity instanceof MainActivity) ((MainActivity)activity).dockChanged();
         boolean root=top(id);
         options.setVisibility(GONE);
         back.setVisibility(root?GONE:VISIBLE); add.setVisibility(root && advanced?VISIBLE:GONE); reload.setVisibility(id.equals(STORE)?VISIBLE:GONE);
@@ -342,8 +343,18 @@ final class ModulesPage extends LinearLayout {
             main.postDelayed(() -> { if(current.equals("mascot")) open("mascot"); },400);
         });
     }
+    private boolean offerTerminal(LinearLayout body) {
+        if(LocalTerminal.adb(activity)) return false;
+        int state=new LocalTerminal(activity).state;
+        if(state==LocalTerminal.READY) return false;
+        if(state==LocalTerminal.UNTRUSTED) { status(body,Language.text(R.string.terminal_untrusted)); return true; }
+        status(body,Language.text(R.string.terminal_missing));
+        action(body,Language.text(R.string.terminal_install),true,() -> ((MainActivity)activity).localTerminal());
+        return true;
+    }
     private void github() {
         LinearLayout body=body();
+        if(offerTerminal(body)) return;
         if(!hub.github.connected()) {
             status(body,Language.text(R.string.github_connect_hint));
             action(body,Language.text(R.string.github_create_token),false,() -> activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(GitHubModule.TOKEN_PAGE))));
@@ -394,7 +405,8 @@ final class ModulesPage extends LinearLayout {
         TextView status=status(body,"");
         if(art!=null) status.setVisibility(GONE);
         if(art==null && !description.isEmpty()) status(body,description);
-        if(!advanced) status(body,Language.text(R.string.mod_helper));
+        boolean needsTerminal=offerTerminal(body);
+        if(!needsTerminal && !LocalTerminal.adb(activity)) status(body,Language.text(R.string.mod_helper));
         JSONArray missing=module.optJSONArray("missing"); boolean waiting=missing!=null && missing.length()>0;
         if(waiting) {
             LinearLayout box=Ui.column(activity); box.setBackground(Ui.shape(activity,Ui.wash(Ui.WARN,36),20,0)); Ui.pad(box,16,14,16,14);
@@ -418,7 +430,7 @@ final class ModulesPage extends LinearLayout {
                 run.setSingleLine(false); Ui.pad(run,16,12,16,12);
                 mark(run,symbol,art,n==0);
             } else IconView.decorate(run,symbol,0,18,n==0?Ui.BG:Ui.ACCENT);
-            run.setEnabled(!waiting); body.addView(run,Ui.size(activity,-1,-2)); run.setMinimumHeight(Ui.dp(activity,48)); Ui.gap(body,6);
+            run.setEnabled(!waiting && !needsTerminal); body.addView(run,Ui.size(activity,-1,-2)); run.setMinimumHeight(Ui.dp(activity,48)); Ui.gap(body,6);
             buttons.add(run); run.setOnClickListener(v -> {
                 for(int i=0;i<buttons.size();i++) {
                     Button b=buttons.get(i); b.setEnabled(false);

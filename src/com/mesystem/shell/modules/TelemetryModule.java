@@ -15,16 +15,15 @@ import org.json.JSONObject;
 
 final class TelemetryModule {
     private final Context context;
-    private final ShellBroker shell;
     private long previousTotal,previousIdle,previousRx,previousTx,previousTime;
-    TelemetryModule(Context context,ShellBroker shell) { this.context=context; this.shell=shell; }
+    TelemetryModule(Context context) { this.context=context; }
     JSONObject sample(OpenAiClient.Cancel cancel) throws Exception { return sample(cancel,true); }
     synchronized JSONObject sample(OpenAiClient.Cancel cancel,boolean cpuDetails) throws Exception {
         ActivityManager.MemoryInfo memory=new ActivityManager.MemoryInfo(); context.getSystemService(ActivityManager.class).getMemoryInfo(memory);
         JSONObject result=new JSONObject().put("ram_total",memory.totalMem).put("ram_available",memory.availMem)
             .put("ram_used_percent",100.0*(memory.totalMem-memory.availMem)/memory.totalMem).put("cores",Runtime.getRuntime().availableProcessors());
-        if(cpuDetails) try {
-            ShellBroker.Result cpu=shell.run("head -n 1 /proc/stat",3000,cancel);
+        if(cpuDetails && LocalTerminal.adb(context)) try {
+            ShellBroker.Result cpu=new ShellBroker(context).run("head -n 1 /proc/stat",3000,cancel);
             String[] fields=cpu.output.trim().split("\\s+");
             if(cpu.exitCode!=0 || fields.length<5 || !fields[0].equals("cpu")) throw new IllegalStateException(Language.text(R.string.cannot_access_proc_stat));
             long total=0; for(int i=1;i<Math.min(9,fields.length);i++) total+=Long.parseLong(fields[i]);

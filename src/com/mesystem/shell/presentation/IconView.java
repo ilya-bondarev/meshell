@@ -18,7 +18,7 @@ final class IconView extends View {
         SAVE=21,TRASH=22,WIFI=23,CPU=24,SENSOR=25,CHART=26,BLUETOOTH=27,NOTES=28,PHONE=29,TV=30,MORE=31,
         FOX=32,SEARCH=33,KEY=34,CHEVRON=35,BRANCH=36,STAR=37,STAR_FULL=38,DOWNLOAD=39,SHIELD=40,FOLDER=41,STORE=42,
         PERSON=43,PACKAGE=44,IMAGE=45,BATTERY=46,SUN=47,SCREEN=48,COMPOSE=49,TUNE=50,LANGUAGE=51,ARCHIVE=52,CHECK=53,PALETTE=54,ROBOT=55,NONE=56,BELL=57,ORBIT=58,
-        DIE=59,COIN=60,POLY=61,MOON=62,THERMOMETER=63,RECORD=64,CLOUD=65,CLEAR=66;
+        DIE=59,COIN=60,POLY=61,MOON=62,THERMOMETER=63,RECORD=64,CLOUD=65,CLEAR=66,CALL=67,HANG_UP=68,PAUSE=69,MUTED=70,LOCK=71,UNLOCK=72;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private int icon,color=Ui.INK;
@@ -112,7 +112,20 @@ case MORE: paint.setStyle(Paint.Style.FILL); c.drawCircle(5,12,1.5f,paint); c.dr
             case ARCHIVE: rect(paint,c,3,4,21,9,1); rect(paint,c,5,9,19,20,1.5f); line(path,paint,c,10,12.5f,14,12.5f); break;
             case PLUS: line(path,paint,c,12,5,12,19); line(path,paint,c,5,12,19,12); break;
             case CLIP: path.moveTo(8.5f,13); path.lineTo(15,6.5f); path.cubicTo(17.5f,4,21.2f,7.6f,18.7f,10.2f); path.lineTo(10.2f,18.7f); path.cubicTo(5.7f,23.2f,0,17.2f,4.5f,12.7f); path.lineTo(14,3.2f); c.drawPath(path,paint); break;
-            case MIC: rect(paint,c,8,2,16,15,4); c.drawArc(new RectF(5,7,19,19),0,180,false,paint); line(path,paint,c,12,19,12,22); line(path,paint,c,8,22,16,22); break;
+            case LOCK: case UNLOCK:
+                rect(paint,c,4,10,20,22,3); line(path,paint,c,12,15,12,17);
+                path.reset(); path.moveTo(7,10); path.lineTo(7,7);
+                path.cubicTo(7,0,17,0,17,7); if(icon==LOCK) path.lineTo(17,10);
+                c.drawPath(path,paint); break;
+            case PAUSE: line(path,paint,c,8,5,8,19); line(path,paint,c,16,5,16,19); break;
+            case CALL: case HANG_UP:
+                c.save(); if(icon==HANG_UP) c.rotate(135,12,12);
+                path.moveTo(4,3); path.lineTo(8,3); path.lineTo(10,8); path.lineTo(7.5f,10.5f);
+                path.quadTo(9,14,13.5f,16.5f); path.lineTo(16,14); path.lineTo(21,16); path.lineTo(21,20);
+                path.cubicTo(21,24,3,17,3,4); path.close(); c.drawPath(path,paint); c.restore(); break;
+            case MIC: case MUTED:
+                if(icon==MUTED) line(path,paint,c,3,3,21,21);
+                rect(paint,c,8,2,16,15,4); c.drawArc(new RectF(5,7,19,19),0,180,false,paint); line(path,paint,c,12,19,12,22); line(path,paint,c,8,22,16,22); break;
             case SEND: line(path,paint,c,5,10,12,3,19,10); line(path,paint,c,12,3,12,21); break;
             case STOP: paint.setStyle(Paint.Style.FILL); rect(paint,c,5,5,19,19,3); break;
             case COPY: rect(paint,c,8,7,21,21,2); line(path,paint,c,5,16,3,16,3,3,16,3,16,5); break;

@@ -37,8 +37,14 @@ final class ToolHistory extends Dialog {
     private static String fmt(int key,Object... args) { return String.format(Language.locale(),t(key),args); }
     private static String label(ActionLog.Entry call) {
         switch(call.name) {
+            case "agent_group": case "agent_spawn": return t(R.string.team_start);
+            case "agent_join_all": case "agent_join": return t(R.string.team_join);
+            case "agent_status": case "agent_list": return t(R.string.ag_team);
+            case "agent_cancel": return t(R.string.stop_agent_task);
             case "run_shell": return t(R.string.tool_run);
             case "read_file": return t(R.string.tool_read);
+            case TurnTools.ATTACHMENT: return t(R.string.tool_attachment);
+            case TurnTools.MEDIA: return t(R.string.tool_media);
             case "write_file": return t(R.string.tool_write);
             case "replace_text": return t(R.string.tool_edit);
             case "list_dir": return t(R.string.tool_dir);

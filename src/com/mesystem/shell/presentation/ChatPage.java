@@ -6,6 +6,7 @@ import android.content.Context;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.widget.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +23,10 @@ final class ChatPage extends LinearLayout {
     private final Button jump;
     private final Composer composer;
     private final TextView decision;
-    private final IconView send,stop;
+    private final IconView send,stop,mic,call;
+    private final VoicePanel voice;
+    private final VoiceClip.Playback playback;
+    private final FrameLayout draftClip;
     private final Button queue;
     private ToolHistory history;
     private final List<Bubble> bubbles=new ArrayList<>();
@@ -40,7 +44,7 @@ final class ChatPage extends LinearLayout {
         final long id; final LinearLayout card,body; final TextView meta,actionsRow,plan; final Button retry,previous;
         String text="\u0000",state="",actions="[]",attachments="[]";
         boolean live; ActionLog.Journal journal;
-        String wire; int offset; LinearLayout tail;
+        String wire; int offset; LinearLayout tail,media;
         void render(Context c,ChatStore.Message m,Runnable terminal) {
             if(wire!=m.wire) {
                 wire=m.wire;
@@ -70,12 +74,15 @@ final class ChatPage extends LinearLayout {
     ChatPage(Context c,ChatEngine engine,Runnable terminal,Runnable account,Runnable attach,Runnable manage) {
         super(c); this.chat=engine; this.manage=manage; this.attach=attach; this.terminal=terminal; this.account=account; setOrientation(VERTICAL);
         saveDraft=this::saveDraftNow;
+        voice=new VoicePanel(c,this,chat); playback=new VoiceClip.Playback(voice::cancel);
         LinearLayout header=Ui.row(c); Ui.pad(header,6,6,8,6);
         header.addView(new IconView(c,IconView.BACK,Language.text(chat.advanced()?R.string.chats_and_agents:R.string.chats),v -> inbox()),Ui.size(c,48,48));
         LinearLayout labels=Ui.column(c); Ui.pad(labels,6,0,4,0); title=Ui.bold(c,Language.text(R.string.new_chat),18,Ui.INK); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); labels.addView(title); Ui.gap(labels,5);
         status=Ui.text(c,"",11,Ui.MUTED); status.setSingleLine(true); status.setEllipsize(android.text.TextUtils.TruncateAt.END); labels.addView(status); header.addView(labels,new LayoutParams(0,-2,1));
         labels.setOnClickListener(v -> rename()); labels.setMinimumHeight(Ui.dp(c,48)); labels.setGravity(Gravity.CENTER_VERTICAL);
         title.setAccessibilityHeading(true); labels.setBackground(Ui.ripple(c,null,12));
+        call=new IconView(c,IconView.CALL,Language.text(R.string.voice_call),v -> voice.request(true,false));
+        call.color(Ui.ACCENT); header.addView(call,Ui.size(c,48,48));
         if(chat.advanced()) header.addView(new IconView(c,IconView.MORE,Language.text(R.string.agent_and_chat_settings),v -> shortcuts()),Ui.size(c,48,48));
         if(!chat.advanced()) {
             IconView source=new IconView(c,IconView.BRANCH,Language.text(R.string.ag_origin),v -> origin());
@@ -98,6 +105,9 @@ final class ChatPage extends LinearLayout {
         attachment=Ui.bold(c,"",12,Ui.ACCENT); attachment.setSingleLine(true); attachment.setEllipsize(android.text.TextUtils.TruncateAt.END);
         IconView.decorate(attachment,IconView.CLIP,IconView.CHEVRON,16,Ui.ACCENT); Ui.pad(attachment,14,9,14,9); Ui.pressable(attachment,Ui.ACCENT_SOFT,999,0); attachment.setOnClickListener(v -> manageAttachments());
         LayoutParams ap=Ui.size(c,-2,-2); ap.setMargins(Ui.dp(c,14),Ui.dp(c,8),Ui.dp(c,14),0); dock.addView(attachment,ap);
+        draftClip=new FrameLayout(c); draftClip.setVisibility(GONE); draftClip.setBackground(Ui.shape(c,Ui.ACCENT_SOFT,18,0));
+        LayoutParams clipLayout=new LayoutParams(ap); clipLayout.width=LayoutParams.MATCH_PARENT;
+        dock.addView(draftClip,clipLayout);
         queue=Ui.button(c,"",false,v -> TeamDialogs.queue(c,chat,displayedThread)); IconView.decorate(queue,IconView.HISTORY,IconView.CHEVRON,16,Ui.ACCENT); queue.setVisibility(GONE); dock.addView(queue,Ui.size(c,-1,48));
         decision=TurnPanel.bar(c,IconView.CHAT); decision.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         LayoutParams dp=Ui.size(c,-1,-2); dp.setMargins(Ui.dp(c,12),Ui.dp(c,6),Ui.dp(c,12),0); dock.addView(decision,dp);
@@ -105,7 +115,10 @@ final class ChatPage extends LinearLayout {
         stop=new IconView(c,IconView.STOP,Language.text(R.string.stop_this_chat_s_task),v -> chat.cancel()); stop.color(Ui.DANGER); stop.glyphSize(18);
         input=Composer.editor(c); composer=new Composer(input,clip,stop,() -> send(false)); send=composer.send;
         send.setOnLongClickListener(v -> { if(!chat.busyHere()) return false; send(true); return true; });
-        dock.addView(composer);
+        mic=new IconView(c,IconView.MIC,Language.text(R.string.voice_note),v -> voice.request(false,false));
+        composer.addMic(mic); voice.bind(mic);
+        LayoutParams vp=Ui.size(c,-1,-2); vp.setMargins(Ui.dp(c,12),Ui.dp(c,4),Ui.dp(c,12),Ui.dp(c,8));
+        dock.addView(voice,vp); dock.addView(composer);
         input.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) { }
             public void onTextChanged(CharSequence s,int start,int before,int count) { removeCallbacks(saveDraft); if(!settingDraft) postDelayed(saveDraft,350); updateComposer(); }
@@ -114,7 +127,50 @@ final class ChatPage extends LinearLayout {
     }
     void active(boolean value) {
         if(visible && !value) { saveDraftNow(); savePosition(); scroll.inactive(); }
-        visible=value; if(value) { refresh(); if(scroll.policy.following) scroll.scheduleFollow(); }
+        visible=value;
+        if(value) { refresh(); voice.resume(); if(scroll.policy.following) scroll.scheduleFollow(); }
+        else { voice.cancel(); stopPlayback(); }
+    }
+    boolean voiceVisible(long thread) {
+        return visible && isShown() && chat.ready && thread==displayedThread && thread==chat.threadId();
+    }
+    void connect() { account.run(); }
+    void stopPlayback() { playback.stop(); }
+    void latest() { scroll.jumpToEnd(); }
+    void checkVoice() { refresh(); }
+    void voiceControls(boolean hide) {
+        composer.setVisibility(hide?GONE:VISIBLE); call.setEnabled(!hide);
+        if(!hide) updateComposer();
+    }
+    void receiveVoice(String words,JSONObject clip,boolean auto) {
+        if(draftRevision!=chat.managementRevision()) refresh();
+        boolean empty=input.length()==0 && files.length()==0 && attached.isEmpty();
+        if(clip!=null) {
+            if(!chat.addDraftAttachments(displayedThread,new JSONArray().put(clip))) { toast(Language.text(R.string.voice_capture_error)); return; }
+            refresh();
+        } else {
+            // A failed call correction or an edited transcript must not replace selected draft text.
+            input.setSelection(input.length()); insertText(words); saveDraftNow();
+        }
+        if(auto && clip!=null && empty && !words.startsWith("/")) send(false);
+    }
+    void typeInstead() {
+        input.requestFocus(); input.post(() -> {
+            if(input.isShown() && input.hasFocus()) getContext().getSystemService(android.view.inputmethod.InputMethodManager.class)
+                .showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
+    void microphone(boolean granted) { voice.permission(granted); }
+    boolean endVoice() { return voice.cancel(); }
+    void forgetVoice() { voice.forget(); stopPlayback(); }
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        // Before Android splits the second pointer off to a different button.
+        if(event.getActionMasked()==MotionEvent.ACTION_POINTER_DOWN && voice.cancelPress()) return true;
+        return super.dispatchTouchEvent(event);
+    }
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if(focus) voice.resume(); else { voice.cancel(); stopPlayback(); }
     }
     private void toast(String value) { AgentDialogs.toast(getContext(),value); }
     private void updateComposer() {
@@ -122,8 +178,11 @@ final class ChatPage extends LinearLayout {
         stop.setVisibility(here?VISIBLE:GONE); stop.setEnabled(!chat.stopping());
         boolean steer=here && files.length()==0 && attached.isEmpty() && chat.canSteer(displayedThread);
         send.icon(!chat.canSend()?IconView.KEY:IconView.SEND); send.setContentDescription(Language.text(!chat.canSend()?R.string.connect_chatgpt:steer?R.string.live_send:here?R.string.ag_enqueue:R.string.send_message));
+        boolean showMic=!has && chat.ready && !chat.loggingIn && !chat.stopping() && chat.canSend();
+        mic.setVisibility(showMic?VISIBLE:GONE); send.setVisibility(showMic?GONE:VISIBLE);
+        if(showMic) mic.setContentDescription(Language.text(chat.acceptsVoice()?R.string.voice_note:R.string.voice_dictate));
         composer.ready(chat.ready && !chat.loggingIn && !chat.stopping() && (has || !chat.canSend()));
-        input.setHint(Language.text(steer?R.string.live_hint:here?R.string.ag_after:R.string.message));
+        composer.hint(steer?R.string.live_hint:here?R.string.ag_after:R.string.message);
         input.setEnabled(chat.ready);
     }
     private void inbox() { saveDraftNow(); savePosition(); manage.run(); }
@@ -138,6 +197,7 @@ final class ChatPage extends LinearLayout {
         MODEL("/model",IconView.CHAT,R.string.model,ChatPage::model),
         PLAN("/plan",IconView.NOTES,R.string.turn_read_only,p -> AgentDialogs.togglePlan(p.getContext(),p.chat,p.displayedThread)),
         AGENTS("/agents",IconView.BRANCH,R.string.ag_team,p -> TeamDialogs.show(p.getContext(),p.chat,p.displayedThread)),
+        PROJECT("/project",IconView.FOLDER,R.string.ps_assign,p -> ProjectDialogs.assign(p.getContext(),p.chat,p.displayedThread)),
         HISTORY("/history",IconView.HISTORY,R.string.tool_history,p -> p.showActions(0)),
         STATUS("/status",IconView.CHART,R.string.chat_context,p -> AgentDialogs.context(p.getContext(),p.chat,p.displayedThread)),
         COMPACT("/compact",IconView.ARCHIVE,R.string.compact_context,p -> AgentDialogs.confirmCompact(p.getContext(),p.chat,p.displayedThread)),
@@ -199,26 +259,50 @@ final class ChatPage extends LinearLayout {
     void attach(String title,String text) {
         attachedTitle=title; attached=text; chat.saveExtra(displayedThread,title,text); refresh(); input.requestFocus();
     }
+    private java.util.BitSet linked(JSONArray items) {
+        return new Attachments.Inline(chat.modelInfo(chat.model)).linked(items);
+    }
+    private String linkCount(int count) { return getContext().getString(R.string.linked_attachments,count); }
     private void manageAttachments() {
         final long thread=displayedThread; List<String> names=new ArrayList<>();
-        for(int i=0;i<files.length();i++) { JSONObject item=files.optJSONObject(i); if(item!=null) names.add(item.optString("name")+Language.text(R.string.remove)); }
+        java.util.BitSet links=linked(files);
+        for(int i=0;i<files.length();i++) { JSONObject item=files.optJSONObject(i); if(item!=null) names.add((links.get(i)?"🔗 ":"")+item.optString("name")+Language.text(R.string.remove)); }
         if(!attached.isEmpty()) names.add(attachedTitle+Language.text(R.string.remove));
         new ThemeDialog(getContext()).setTitle(Language.text(R.string.next_message_attachments)).setItems(names.toArray(new String[0]),(d,index) -> {
             if(thread!=displayedThread) return;
-            if(index<files.length()) { Attachments.remove(files.optJSONObject(index)); files.remove(index); chat.saveAttachments(thread,files); }
+            if(index<files.length()) removeAttachment(index);
             else { attached=""; attachedTitle=""; chat.saveExtra(thread,"",""); } refresh();
         }).setNegativeButton(Language.text(R.string.close),null).show();
     }
-    private void attachmentViews(LinearLayout parent,String data) {
+    private void userContent(LinearLayout parent,ChatStore.Message message) {
+        parent.removeAllViews();
+        TextView text=MessageFrame.plain(getContext(),message.text);
+        parent.addView(text);
+        if("[]".equals(message.attachments)) return;
         try {
-            JSONArray items=new JSONArray(data);
+            JSONArray items=new JSONArray(message.attachments);
+            if(Language.text(R.string.voice_prompt).equals(message.text) && Attachments.voice(items)!=null) text.setVisibility(GONE);
+            java.util.BitSet links=linked(items);
+            List<String> linkedNames=new ArrayList<>(); List<JSONObject> overflow=new ArrayList<>();
             for(int i=0;i<items.length();i++) {
-                JSONObject item=items.getJSONObject(i); TextView label=Ui.text(getContext(),item.optString("name"),13,Ui.ACCENT); IconView.decorate(label,IconView.CLIP,0,15,Ui.ACCENT); Ui.pad(label,0,8,0,6); parent.addView(label);
-                if("image".equals(item.optString("kind"))) {
-                    android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options(); o.inSampleSize=4;
-                    android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeFile(Attachments.file(item).getPath(),o);
-                    if(bitmap!=null) { ImageView preview=new ImageView(getContext()); preview.setImageBitmap(bitmap); preview.setScaleType(ImageView.ScaleType.FIT_CENTER); preview.setContentDescription(item.optString("name")); parent.addView(preview,Ui.size(getContext(),-1,150)); }
+                JSONObject item=items.getJSONObject(i);
+                if(links.get(i)) { linkedNames.add(item.optString("name")); overflow.add(item); continue; }
+                if(Attachments.voice(item)) { parent.addView(new VoiceClip(getContext(),playback,item,null),Ui.size(getContext(),-1,48)); continue; }
+                if("image".equals(item.optString("kind"))) MediaView.add(parent,item,playback,true);
+                else {
+                    TextView label=Ui.text(getContext(),item.optString("name"),13,Ui.ACCENT);
+                    IconView.decorate(label,IconView.CLIP,IconView.DOWNLOAD,17,Ui.ACCENT);
+                    Ui.pad(label,2,10,2,10); label.setMinimumHeight(Ui.dp(getContext(),48)); label.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    label.setOnClickListener(v -> FileLinkSpan.attachment(getContext(),item)); parent.addView(label);
                 }
+            }
+            if(!linkedNames.isEmpty()) {
+                String title=linkCount(linkedNames.size());
+                TextView label=Ui.bold(getContext(),title,13,Ui.ACCENT);
+                IconView.decorate(label,IconView.CLIP,IconView.CHEVRON,15,Ui.ACCENT); Ui.pad(label,0,10,0,10);
+                label.setOnClickListener(v -> new ThemeDialog(getContext()).setTitle(title).setItems(linkedNames.toArray(new String[0]),(d,n) -> FileLinkSpan.attachment(getContext(),overflow.get(n)))
+                    .setNegativeButton(Language.text(R.string.close),null).show());
+                parent.addView(label);
             }
         } catch(Exception e) { parent.addView(Ui.text(getContext(),Language.text(R.string.attachment_unavailable),12,Ui.MUTED)); }
     }
@@ -254,12 +338,13 @@ final class ChatPage extends LinearLayout {
         TextView actions=Ui.bold(c,"",13,Ui.MUTED); actions.setGravity(Gravity.CENTER_VERTICAL); actions.setVisibility(GONE);
         Ui.pad(actions,12,10,12,10); actions.setLineSpacing(Ui.dp(c,3),1); actions.setMaxLines(3); actions.setEllipsize(android.text.TextUtils.TruncateAt.END);
         Ui.pressable(actions,Ui.PANEL,16,0); LayoutParams acp=Ui.size(c,-1,-2); actions.setMinimumHeight(Ui.dp(c,48)); acp.bottomMargin=Ui.dp(c,10); inner.addView(actions,acp);
-        LinearLayout body=Ui.column(c); inner.addView(body); TextView meta=Ui.text(c,"",12,Ui.MUTED); Ui.pad(meta,0,4,0,4); inner.addView(meta);
+        LinearLayout body=Ui.column(c); inner.addView(body);
+        LinearLayout media=Ui.column(c); inner.addView(media); TextView meta=Ui.text(c,"",12,Ui.MUTED); Ui.pad(meta,0,4,0,4); inner.addView(meta);
         LinearLayout controls=Ui.row(c); Button retry=Ui.button(c,"",false,v -> retry(id)); retry.setTextSize(12); controls.addView(retry,new LayoutParams(0,Ui.dp(c,48),1));
         Button previous=Ui.button(c,Language.text(R.string.previous_responses),false,v -> versions(id,thread)); previous.setTextSize(12);
         LayoutParams vp=new LayoutParams(0,Ui.dp(c,48),1); vp.leftMargin=Ui.dp(c,8); controls.addView(previous,vp); inner.addView(controls);
         retry.setVisibility(GONE); previous.setVisibility(GONE);
-        Bubble bubble=new Bubble(message.id,card,body,meta,actions,plan,retry,previous); actions.setOnClickListener(v -> showActions(bubble.id)); return bubble;
+        Bubble bubble=new Bubble(message.id,card,body,meta,actions,plan,retry,previous); bubble.media=media; actions.setOnClickListener(v -> showActions(bubble.id)); return bubble;
     }
     private void retry(long id) {
         if(chat.busyHere()) return; ChatStore.Message message=null; List<ChatStore.Message> history=chat.snapshot();
@@ -291,7 +376,7 @@ final class ChatPage extends LinearLayout {
         history.update(journals);
     }
     private void closeHistory() { if(history!=null) { history.dismiss(); history=null; } }
-    @Override protected void onDetachedFromWindow() { closeHistory(); super.onDetachedFromWindow(); }
+    @Override protected void onDetachedFromWindow() { forgetVoice(); closeHistory(); super.onDetachedFromWindow(); }
     private void positionChanged() {
         jump.setVisibility(!scroll.policy.following && scroll.distance()>Ui.dp(getContext(),40)?VISIBLE:GONE);
         if(visible && chat.ready && scroll.policy.following && scroll.distance()<Ui.dp(getContext(),48) && !chat.busyHere()) {
@@ -303,10 +388,10 @@ final class ChatPage extends LinearLayout {
         }
     }
     void refresh() {
-        if(!chat.ready) { updateComposer(); status.setText(Language.text(R.string.loading_chat)); return; }
+        if(!chat.ready) { forgetVoice(); updateComposer(); status.setText(Language.text(R.string.loading_chat)); return; }
         long thread=chat.threadId(); boolean switched=thread!=displayedThread;
         if(switched) {
-            saveDraftNow(); savePosition(); removeCallbacks(saveDraft); scroll.inactive();
+            forgetVoice(); saveDraftNow(); savePosition(); removeCallbacks(saveDraft); scroll.inactive();
             closeHistory(); displayedThread=thread; lastRead=-1; lastReadAttempt=-1;
             bubbles.clear(); content.removeAllViews(); content.setTag(null); draftRevision=-1;
             settingDraft=true; input.setText(chat.draft()); input.setSelection(input.length()); settingDraft=false; composerSaved=input.getText().toString();
@@ -320,7 +405,7 @@ final class ChatPage extends LinearLayout {
                 int start=input.getSelectionStart(),end=input.getSelectionEnd(); boolean atEnd=start==input.length();
                 settingDraft=true; input.setText(persisted); input.setSelection(atEnd?input.length():Math.max(0,Math.min(start,input.length())),atEnd?input.length():Math.max(0,Math.min(end,input.length()))); settingDraft=false; composerSaved=persisted;
             }
-            files=chat.draftAttachments(); JSONObject extra=chat.draftExtra(); attached=extra.optString("text"); attachedTitle=extra.optString("title"); draftRevision=chat.managementRevision();
+            files=chat.draftAttachments(); bindDraftClip(); JSONObject extra=chat.draftExtra(); attached=extra.optString("text"); attachedTitle=extra.optString("title"); draftRevision=chat.managementRevision();
         }
         int y=scroll.getScrollY(),offset=0; Bubble anchor=null;
         if(!switched && !scroll.policy.following) for(Bubble b:bubbles) { if(b.card.getTop()<=y) { anchor=b; offset=y-b.card.getTop(); } else break; }
@@ -348,8 +433,18 @@ final class ChatPage extends LinearLayout {
                 ChatStore.Message m=messages.get(i); if(i>=bubbles.size()) { Bubble added=addBubble(m); bubbles.add(added); if(!switched && visible && isShown() && scroll.policy.following && i==messages.size()-1) Ui.reveal(added.card); contentChanged=true; }
                 Bubble b=bubbles.get(i);
                 if(b.wire!=m.wire || !b.text.equals(m.text) || !b.state.equals(m.state) || !b.attachments.equals(m.attachments)) {
-                    if("user".equals(m.role)) { b.wire=m.wire; b.body.removeAllViews(); b.body.addView(MessageFrame.plain(getContext(),m.text)); attachmentViews(b.body,m.attachments); b.body.setVisibility(m.text.isEmpty() && "[]".equals(m.attachments)?GONE:VISIBLE); }
-                    else b.render(getContext(),m,terminal);
+                    if("user".equals(m.role)) { b.wire=m.wire; userContent(b.body,m); b.body.setVisibility(m.text.isEmpty() && "[]".equals(m.attachments)?GONE:VISIBLE); }
+                    else {
+                        b.render(getContext(),m,terminal);
+                        if(!b.attachments.equals(m.attachments)) {
+                            try {
+                                JSONArray delivered=new JSONArray(m.attachments);
+                                if(b.media.getChildCount()>delivered.length()) b.media.removeAllViews();
+                                for(int n=b.media.getChildCount();n<delivered.length();n++)
+                                    MediaView.add(b.media,delivered.getJSONObject(n),playback,false);
+                            } catch(org.json.JSONException invalid) { b.media.removeAllViews(); }
+                        }
+                    }
                     b.text=m.text; b.state=m.state; b.attachments=m.attachments; contentChanged=true;
                 }
                 if("user".equals(m.role)) continue;
@@ -380,7 +475,18 @@ final class ChatPage extends LinearLayout {
         status.setTextColor(chat.busyHere()?Ui.ACCENT:Ui.MUTED);
         int count=chat.activeTasks().size(); taskBanner.setVisibility(count>1 || (count==1 && !chat.busyHere())?VISIBLE:GONE); taskBanner.setText(!chat.advanced()?Language.text(R.string.ws_replying)+count:count>1?Language.text(R.string.active_tasks)+count:"●  "+chat.taskLabel()+"\n"+chat.phase+Language.text(R.string.open_running_chat));
         error.setText(chat.error); error.setVisibility(chat.error.isEmpty()?GONE:VISIBLE);
-        StringBuilder summary=new StringBuilder(); for(int i=0;i<files.length();i++) { JSONObject item=files.optJSONObject(i); if(item==null) continue; if(summary.length()>0) summary.append(" · "); summary.append(item.optString("name")); }
+        StringBuilder summary=new StringBuilder();
+        if(files.length()>0) {
+            int links=linked(files).cardinality();
+            if(files.length()>1 || links>0) {
+                summary.append(getContext().getString(R.string.attachment_count,files.length()));
+                if(links>0) summary.append(" · ").append(linkCount(links));
+            }
+            else for(int i=0;i<files.length();i++) {
+                JSONObject item=files.optJSONObject(i); if(item==null || Attachments.voice(item)) continue;
+                if(summary.length()>0) summary.append(" · "); summary.append(item.optString("name"));
+            }
+        }
         if(!attached.isEmpty()) { if(summary.length()>0) summary.append(" · "); summary.append(attachedTitle); }
         attachment.setText(summary+Language.text(R.string.edit)); attachment.setVisibility(summary.length()==0?GONE:VISIBLE); updateComposer();
         if(switched) scroll.restorePosition(chat.scrollPosition(thread),chat.follows(thread));
@@ -391,5 +497,20 @@ final class ChatPage extends LinearLayout {
             }
         }
         positionChanged();
+        voice.update(task,messages.isEmpty()?null:messages.get(messages.size()-1));
+    }
+    private void bindDraftClip() {
+        JSONObject clip=Attachments.voice(files); String key=clip==null?null:clip.optString("id");
+        if(java.util.Objects.equals(key,draftClip.getTag())) return;
+        draftClip.setTag(key); draftClip.removeAllViews(); draftClip.setVisibility(clip==null?GONE:VISIBLE);
+        if(clip==null) return;
+        draftClip.addView(new VoiceClip(getContext(),playback,clip,() -> {
+            for(int i=0;i<files.length();i++) if(key.equals(files.optJSONObject(i).optString("id"))) {
+                removeAttachment(i); refresh(); break;
+            }
+        }),new FrameLayout.LayoutParams(-1,-2));
+    }
+    private void removeAttachment(int index) {
+        Attachments.remove(files.optJSONObject(index)); files.remove(index); chat.saveAttachments(displayedThread,files);
     }
 }

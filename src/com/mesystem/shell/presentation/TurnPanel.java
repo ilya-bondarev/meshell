@@ -45,7 +45,7 @@ final class TurnPanel {
                 .setPositiveButton(R.string.send_message,(d,n) -> {
                     String body=input.getText().toString().trim();
                     if(!body.isEmpty() && body.length()<=ChatEngine.MESSAGE_LIMIT) reply.accept(body);
-                    else if(!body.isEmpty()) AgentDialogs.toast(c,Language.text(R.string.a_message_is_limited_to_60_000_characters));
+                    else if(!body.isEmpty()) AgentDialogs.toast(c,Language.text(R.string.message_too_long));
                 }).show();
         });
         sheet.row(IconView.CLEAR,Language.text(R.string.turn_skip),false,() -> reply.accept("")); sheet.show();

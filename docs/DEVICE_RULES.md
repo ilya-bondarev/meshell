@@ -6,4 +6,4 @@
 
 The monitor can pause live samples without disabling the module. It does not present a sensor chooser when there are no sensors to select.
 
-The standard workspace shows Android sensor, battery and memory readings without probing the ADB helper. CPU load polling stay in developer mode.
+The standard workspace shows Android sensor, battery and memory readings without probing the ADB helper. Only sample `/proc/stat` through the ADB broker when CPU details are requested. Local mode never starts a privileged broker for telemetry. Screen capture and UI inspection require the explicit ADB mode; USB uses Android’s own permission flow in either mode.

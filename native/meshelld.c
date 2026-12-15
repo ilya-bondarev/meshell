@@ -28,6 +28,8 @@
 
 static uint8_t key[32], replay[REPLAY_SIZE], output[OUT_SIZE], input[INPUT_SIZE+5], pending[INPUT_SIZE];
 static size_t replay_start, replay_len, output_pos, output_len, input_len, pending_len;
+static const char *home=HOME, *prefix=ROOT "/toolusr", *workspace="/sdcard/MeShell";
+static int local;
 static int client = -1, master = -1;
 static pid_t child = -1;
 static volatile sig_atomic_t stopping;
@@ -124,9 +126,9 @@ static void start_shell(void) {
         shell_environment();
         setenv("SHELL","/system/bin/sh",1); setenv("TERM","xterm-256color",1);
         setenv("COLORTERM","truecolor",1); setenv("LANG","C.UTF-8",1);
-        setenv("ENV",HOME "/.mkshrc",1); setenv("HISTFILE",HOME "/.history",1);
+        path_env("ENV",home,"/.mkshrc"); path_env("HISTFILE",home,"/.history");
         setenv("ANDROID_ROOT","/system",1); setenv("ANDROID_DATA","/data",1);
-        if (chdir("/sdcard/MeShell") < 0 && chdir(HOME) < 0) _exit(126);
+        if (chdir(workspace) < 0 && chdir(home) < 0) _exit(126);
         execl("/system/bin/sh","sh","-i",(char *)NULL);
         _exit(127);
     }
@@ -189,7 +191,7 @@ static void accept_client(int fd,unsigned rows,unsigned columns) {
     set_size(rows,columns);
     char status[128];
     int n = snprintf(status,sizeof(status),"uid=%u | %s | PTY | pid=%d",
-        (unsigned)geteuid(), geteuid()==0?"root":"shell", (int)child);
+        (unsigned)geteuid(), local?"local":geteuid()==0?"root":"ADB", (int)child);
     frame('S',status,(size_t)n);
     frame('D',"\033c",2);
     size_t sent = 0;
@@ -245,24 +247,32 @@ static void load_key(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2 || (strcmp(argv[1],"--daemon") && strcmp(argv[1],"--foreground"))) {
-        fprintf(stderr,"Usage: meshelld --daemon|--foreground\n"); return 2;
-    }
-    if (geteuid()!=2000 && geteuid()!=0) {
-        fprintf(stderr,"Start this broker through ADB shell or root\n"); return 1;
-    }
     umask(0077);
-    int lock = open(ROOT "/broker.lock",O_RDWR|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
-    if (lock < 0 || flock(lock,LOCK_EX|LOCK_NB)) fail("Broker already running / lock");
-    load_key();
+    int lock=-1;
+    local=argc==5 && !strcmp(argv[1],"--local");
+    if(local) {
+        // The terminal APK supplies private paths and a fresh key over its anonymous pipe.
+        if(geteuid()<10000 || read(STDIN_FILENO,key,sizeof(key))!=(ssize_t)sizeof(key)) return 1;
+        home=argv[2]; prefix=argv[3]; workspace=argv[4];
+    } else {
+        if (argc != 2 || (strcmp(argv[1],"--daemon") && strcmp(argv[1],"--foreground"))) {
+            fprintf(stderr,"Usage: meshelld --daemon|--foreground\n"); return 2;
+        }
+        if (geteuid()!=2000 && geteuid()!=0) {
+            fprintf(stderr,"Start this broker through ADB shell or root\n"); return 1;
+        }
+        lock = open(ROOT "/broker.lock",O_RDWR|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
+        if (lock < 0 || flock(lock,LOCK_EX|LOCK_NB)) fail("Broker already running / lock");
+        load_key();
+    }
     int listener = socket(AF_INET,SOCK_STREAM|SOCK_CLOEXEC,0), one = 1;
     if (listener < 0) fail("socket");
     setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,&one,sizeof(one));
-    struct sockaddr_in address = { .sin_family=AF_INET, .sin_port=htons(PORT),
+    struct sockaddr_in address = { .sin_family=AF_INET, .sin_port=htons(local?0:PORT),
         .sin_addr={ .s_addr=htonl(INADDR_LOOPBACK) } };
     if (bind(listener,(struct sockaddr *)&address,sizeof(address)) || listen(listener,4)) fail("listen");
     nonblock(listener);
-    if (!strcmp(argv[1],"--daemon") && daemon(0,0)) fail("daemon");
+    if (!local && !strcmp(argv[1],"--daemon") && daemon(0,0)) fail("daemon");
     signal(SIGPIPE,SIG_IGN);
     struct sigaction child_action={ .sa_handler=child_signal };
     sigemptyset(&child_action.sa_mask); sigaction(SIGCHLD,&child_action,NULL);
@@ -270,20 +280,27 @@ int main(int argc, char **argv) {
     sigemptyset(&action.sa_mask);
     sigaction(SIGTERM,&action,NULL); sigaction(SIGINT,&action,NULL);
     sigaction(SIGHUP,&action,NULL);
-    FILE *pidfile = fopen(ROOT "/broker.pid","w");
-    if (!pidfile) fail("pid file");
-    fprintf(pidfile,"%d\n",getpid()); fclose(pidfile);
-    start_shell();
+    if(local) {
+        socklen_t len=sizeof(address);
+        if(getsockname(listener,(struct sockaddr *)&address,&len) || write(STDOUT_FILENO,&address.sin_port,2)!=2) return 1;
+    } else {
+        FILE *pidfile = fopen(ROOT "/broker.pid","w");
+        if (!pidfile) fail("pid file");
+        fprintf(pidfile,"%d\n",getpid()); fclose(pidfile);
+        start_shell();
+    }
     while (!stopping) {
         reap_workers();
-        struct pollfd fds[4] = {
+        struct pollfd fds[5] = {
             { listener,POLLIN,0 },
             { master,(short)(POLLIN|(pending_len?POLLOUT:0)),0 },
             { client,(short)(POLLIN|(output_len>output_pos?POLLOUT:0)),0 },
-            { handshake_fd,handshake_state==1?POLLOUT:POLLIN,0 }
+            { handshake_fd,handshake_state==1?POLLOUT:POLLIN,0 },
+            { local?STDIN_FILENO:-1,POLLIN,0 }
         };
-        int ready = poll(fds,4,handshake_fd>=0?100:-1);
+        int ready = poll(fds,5,handshake_fd>=0?100:-1);
         if (ready < 0) { if (errno==EINTR) continue; break; }
+        if (fds[4].revents) break; /* Terminal provider died. */
         /* Process the old descriptors before accepting a replacement client. */
         if (client >= 0 && (fds[2].revents&(POLLERR|POLLHUP|POLLNVAL))) disconnect();
         if (client >= 0 && (fds[2].revents&POLLIN)) {
@@ -335,8 +352,8 @@ int main(int argc, char **argv) {
         close(master);
     }
     if (child>0) { kill(-child,SIGHUP); kill(child,SIGHUP); }
-    unlink(ROOT "/broker.pid");
-    close(listener); close(lock);
+    if (!local) { unlink(ROOT "/broker.pid"); close(lock); }
+    close(listener);
     memset(key,0,sizeof(key));
     return 0;
 }

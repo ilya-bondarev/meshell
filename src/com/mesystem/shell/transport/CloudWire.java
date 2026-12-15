@@ -10,7 +10,7 @@ import java.util.List;
 
 /** Uncompressed, single-message gRPC and the protobuf subset used by ThreadService. */
 final class CloudWire {
-    static final int MAX=8*1024*1024;
+    static final int MAX=8*1024*1024, REQUEST_MS=30000;
     static final class Failure extends IOException {
         static final int PROTOCOL=-1,SIZE=-2,NETWORK=-3,PLATFORM=-4;
         final int code; // Nonnegative codes are gRPC status codes. No server text or headers.
@@ -22,8 +22,9 @@ final class CloudWire {
         ByteBuffer data=ByteBuffer.allocateDirect(5+body.length);
         data.put((byte)0).putInt(body.length).put(body); data.flip(); return data;
     }
+    static Failure httpFailure(int http) { return new Failure(http==401?16:http==403?7:http==429?8:http==404?12:14); }
     static byte[] response(int http,String type,String initial,String trailer,byte[] data) throws Failure {
-        if(http!=200) throw new Failure(http==401?16:http==403?7:http==429?8:http==404?12:14);
+        if(http!=200) throw httpFailure(http);
         if(type==null || !type.matches("(?i)application/grpc(\\+proto)?(;.*)?")) throw invalid();
         // Trailers-only errors may arrive as headers. Initial OK never acknowledges a mutation.
         String status=initial!=null?initial:trailer;

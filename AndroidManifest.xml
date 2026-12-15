@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.mesystem.shell" android:versionCode="40" android:versionName="0.18.0">
+    package="com.mesystem.shell" android:versionCode="47" android:versionName="0.22.0">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+    <queries>
+        <package android:name="me.sh.term" />
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <permission android:name="me.sh.term.CONNECT" android:protectionLevel="signature" />
+    <uses-permission android:name="me.sh.term.CONNECT" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -12,16 +22,40 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <application android:name=".MeShellApp" android:label="MeShell" android:icon="@drawable/icon"
         android:theme="@style/MeShellTheme"
-        android:allowBackup="false" android:supportsRtl="false"
+        android:extractNativeLibs="true" android:allowBackup="false" android:supportsRtl="false"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
+        </activity>
+        <activity-alias android:name=".LauncherFox" android:targetActivity=".MainActivity"
+            android:exported="true" android:enabled="true" android:icon="@drawable/icon">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias android:name=".LauncherOrbit" android:targetActivity=".MainActivity"
+            android:exported="true" android:enabled="false" android:icon="@drawable/launch_orbit">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherPeak" android:targetActivity=".MainActivity"
+            android:exported="true" android:enabled="false" android:icon="@drawable/launch_peak">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherPrompt" android:targetActivity=".MainActivity"
+            android:exported="true" android:enabled="false" android:icon="@drawable/launch_prompt">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity android:name=".ThemeStudio" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".MathPaperActivity" android:exported="false"
             android:screenOrientation="sensorLandscape" />
@@ -36,6 +70,8 @@
         <service android:name=".AgentService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Explicit user-requested AI tasks with visible progress and cancellation" />
         </service>
+        <provider android:name=".TerminalInstaller" android:exported="false"
+            android:authorities="com.mesystem.shell.terminal" android:grantUriPermissions="true" />
         <provider android:name=".BootstrapProvider" android:exported="true"
             android:authorities="com.mesystem.shell.bootstrap"
             android:permission="android.permission.DUMP" />

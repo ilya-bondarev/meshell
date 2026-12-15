@@ -14,10 +14,9 @@ final class GitHubModule {
     static final String TOKEN_PAGE="https://github.com/settings/personal-access-tokens/new";
     private static final String REPOSITORY="[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}";
     private final Context context;
-    private final ShellBroker shell;
     private final SecretVault vault;
 
-    GitHubModule(Context context,ShellBroker shell,SecretVault vault) { this.context=context.getApplicationContext(); this.shell=shell; this.vault=vault; }
+    GitHubModule(Context context,SecretVault vault) { this.context=context.getApplicationContext(); this.vault=vault; }
 
     boolean connected() { try { return vault.get(TOKEN) instanceof String; } catch(Exception e) { return false; } }
     void connect(String token) throws Exception {
@@ -65,10 +64,11 @@ final class GitHubModule {
     private JSONObject exec(String command,byte[] input,OpenAiClient.Cancel cancel) throws Exception {
         Object token=connected()?vault.get(TOKEN):null;
         if(token==null) throw new IllegalStateException(Language.text(R.string.github_not_connected));
-        new Packages(context).ensure(Collections.singletonList("gh"),cancel);
+        ShellBroker shell=new ShellBroker(context);
+        new Packages(context,shell).ensure(Collections.singletonList("gh"),cancel);
         Map<String,String> env=new HashMap<>();
-        env.put("GH_TOKEN",(String)token); env.put("GH_CONFIG_DIR",ShellBroker.HOME+"/.config/gh");
+        env.put("GH_TOKEN",(String)token); env.put("GH_CONFIG_DIR",shell.paths.home+"/.config/gh");
         env.put("GH_PROMPT_DISABLED","1"); env.put("GH_PAGER","cat"); env.put("NO_COLOR","1"); env.put("GH_NO_UPDATE_NOTIFIER","1");
-        return shell.run(command,ShellBroker.HOME,input,env,120000,cancel).json();
+        return shell.run(command,shell.paths.home,input,env,120000,cancel).json();
     }
 }

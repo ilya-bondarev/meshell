@@ -8,6 +8,9 @@ import android.net.http.HttpException;
 import android.net.http.UrlResponseInfo;
 import android.os.SystemClock;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
 import java.nio.ByteBuffer;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -19,7 +22,8 @@ import com.mesystem.shell.CloudWire.Failure;
 
 /** Android 14+. The stream API exposes gRPC trailers and does not follow redirects. */
 final class CloudHttp implements BidirectionalStream.Callback {
-    private static final String SERVICE="https://codex-cloud-backend.chatgpt.com/oaiproto.codex_app_server_backend.ThreadService/";
+    private static final String ORIGIN="https://codex-cloud-backend.chatgpt.com";
+    private static final String SERVICE=ORIGIN+"/oaiproto.codex_app_server_backend.ThreadService/";
     private static final Executor callbacks=Executors.newSingleThreadExecutor();
     private static HttpEngine engine;
     private static synchronized HttpEngine engine(Context app) {
@@ -34,13 +38,42 @@ final class CloudHttp implements BidirectionalStream.Callback {
     private Failure failure;
     private CloudHttp(byte[] request) throws Failure { upload=CloudWire.frame(request); }
 
+    // One bounded read budget for the entire picker, including all pages and scopes.
+    static CloudCatalog.Get catalog(String token,String account,BooleanSupplier cancelled) {
+        long deadline=SystemClock.elapsedRealtime()+10000;
+        return path -> {
+            if(cancelled.getAsBoolean()) throw new Failure(1);
+            int remaining=(int)(deadline-SystemClock.elapsedRealtime());
+            if(remaining<=0) throw new Failure(4);
+            HttpsURLConnection connection=(HttpsURLConnection)new URL(ORIGIN+path).openConnection();
+            try {
+                connection.setInstanceFollowRedirects(false); connection.setUseCaches(false);
+                connection.setConnectTimeout(remaining); connection.setReadTimeout(remaining);
+                connection.setRequestProperty("Authorization","Bearer "+token);
+                connection.setRequestProperty("chatgpt-account-id",account);
+                if(path.startsWith("/v2/environment-configs?")) connection.setRequestProperty("x-openai-product-sku","codex");
+                int status=connection.getResponseCode();
+                if(status!=200) throw CloudWire.httpFailure(status);
+                try(InputStream in=connection.getInputStream()) {
+                    ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] b=new byte[16384];
+                    for(int n;(n=in.read(b))!=-1;) {
+                        if(cancelled.getAsBoolean()) throw new Failure(1);
+                        if(SystemClock.elapsedRealtime()>=deadline) throw new Failure(4);
+                        if(out.size()+n>1024*1024) throw new Failure(Failure.SIZE);
+                        out.write(b,0,n);
+                    }
+                    return out.toByteArray();
+                }
+            } finally { connection.disconnect(); }
+        };
+    }
     static byte[] unary(Context app,String token,String account,CloudClient.Method method,byte[] request,BooleanSupplier cancelled) throws Exception {
         CloudHttp call=new CloudHttp(request);
         BidirectionalStream stream=engine(app).newBidirectionalStreamBuilder(SERVICE+method.name(),callbacks,call)
             .setHttpMethod("POST").addHeader("content-type","application/grpc").addHeader("te","trailers")
             .addHeader("authorization","Bearer "+token).addHeader("chatgpt-account-id",account).build();
         if(cancelled.getAsBoolean()) throw new Failure(1);
-        long end=SystemClock.elapsedRealtime()+(method==CloudClient.Method.Resume || method==CloudClient.Method.Prewarm?150000:45000);
+        long end=SystemClock.elapsedRealtime()+CloudWire.REQUEST_MS;
         stream.start();
         try {
             while(!call.complete.await(250,TimeUnit.MILLISECONDS)) {

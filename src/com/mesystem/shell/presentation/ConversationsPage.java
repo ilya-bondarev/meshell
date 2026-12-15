@@ -8,7 +8,7 @@ import java.util.*;
 
 final class ConversationsPage extends LinearLayout {
     private final ChatEngine chat;
-    private final Runnable opened,settings;
+    private final Runnable opened,settings,terminal;
     private final EditText search;
     private final Button chats,agents,cloudTab,filter;
     private final LinearLayout header,tabs,local;
@@ -22,14 +22,20 @@ final class ConversationsPage extends LinearLayout {
     private final IconView stop;
     private boolean visible,agentTab,archive,loading;
     private int generation;
+    private ProjectStore.Space space;
+    private final Button spaces;
+    private void scope(ProjectStore.Space next) {
+        space=next; generation++; query.run();
+        if(getContext() instanceof MainActivity) ((MainActivity)getContext()).dockChanged();
+    }
     private final ListView list; private final ChatRows adapter=new ChatRows();
     private ThreadRow.Dates dates;
     private long rendered=-1;
     private boolean debounce;
     private final Runnable query=this::runQuery;
     private void runQuery() { debounce=false; rendered=-1; if(adapter.getCount()>0) list.setSelection(0); scroll.scrollTo(0,0); refresh(); }
-    ConversationsPage(Context c,ChatEngine engine,Runnable opened,Runnable settings) {
-        super(c); chat=engine; this.opened=opened; this.settings=settings; setOrientation(VERTICAL);
+    ConversationsPage(Context c,ChatEngine engine,Runnable opened,Runnable settings,Runnable terminal) {
+        super(c); chat=engine; this.opened=opened; this.settings=settings; this.terminal=terminal; setOrientation(VERTICAL);
         header=Ui.row(c); Ui.pad(header,20,10,8,8);
         if(Themes.current.orbit) {
             IconView mark=new IconView(c,IconView.ORBIT,null,null); mark.color(Ui.ACCENT); mark.glyphSize(30);
@@ -58,7 +64,11 @@ final class ConversationsPage extends LinearLayout {
         LayoutParams sp=Ui.size(c,-1,48); sp.setMargins(Ui.dp(c,16),0,Ui.dp(c,16),0); local.addView(searchBox,sp);
         Ui.onQuery(search,() -> { generation++; debounce=true; rendered=-1; removeCallbacks(query); postDelayed(query,180); });
         LinearLayout controls=Ui.row(c); Ui.pad(controls,20,2,14,0);
-        summary=Ui.text(c,"",12,Ui.MUTED); controls.addView(summary,new LayoutParams(0,-2,1));
+        summary=Ui.text(c,"",12,Ui.MUTED); summary.setSingleLine(); summary.setEllipsize(android.text.TextUtils.TruncateAt.END); controls.addView(summary,new LayoutParams(0,-2,1));
+        spaces=Ui.button(c,"",false,v -> ProjectDialogs.browse(c,chat,space,this::scope));
+        spaces.setTextSize(13); spaces.setMaxWidth(Ui.dp(c,Math.max(88,c.getResources().getConfiguration().screenWidthDp/3))); spaces.setSingleLine();
+        spaces.setEllipsize(android.text.TextUtils.TruncateAt.END); spaces.setMinimumWidth(0); Ui.pad(spaces,10,0,10,0);
+        controls.addView(spaces,Ui.size(c,-2,48));
         filter=Ui.button(c,Language.text(R.string.archive),false,v -> { archive=!archive; generation++; query.run(); }); filter.setTextSize(13); filter.setBackground(Ui.ripple(c,null,16)); IconView.decorate(filter,IconView.ARCHIVE,0,16,Ui.MUTED); Ui.pad(filter,14,0,14,0);
         controls.addView(filter,Ui.size(c,-2,48)); local.addView(controls);
         loadError=Ui.text(c,"",13,Ui.DANGER); loadError.setBackground(Ui.shape(c,Ui.DANGER_SOFT,14,0)); Ui.pad(loadError,14,10,14,10); loadError.setVisibility(GONE);
@@ -80,6 +90,16 @@ final class ConversationsPage extends LinearLayout {
     boolean back() { return isCloud && cloud.back(); }
     boolean isCloud() { return isCloud; }
     void openCloud() { tab(false,true); }
+    String spaceId() { return agentTab || space==null?"":space.id; }
+    void openInbox(ProjectStore.Space next) {
+        boolean switched=agentTab || isCloud;
+        if(next!=null || space!=null) {
+            archive=false; if(search.length()!=0) search.setText("");
+            cancelQuery(); space=next;
+            if(!switched) scope(next);
+        }
+        tab(false,false);
+    }
     private void tab(boolean agent,boolean remote) {
         if(agentTab==agent && isCloud==remote) return;
         if(search.hasFocus()) {
@@ -90,15 +110,16 @@ final class ConversationsPage extends LinearLayout {
         if(!remote) { cloud.active(false); expanded(false); }
         compose.setVisibility(remote?GONE:VISIBLE); local.setVisibility(remote?GONE:VISIBLE); cloud.setVisibility(remote?VISIBLE:GONE);
         if(remote) refresh(); else query.run();
+        if(getContext() instanceof MainActivity) ((MainActivity)getContext()).dockChanged();
     }
     private void add() {
         if(!chat.ready) return;
-        if(!chat.advanced()) { chat.newThread(null,opened); return; }
+        if(!chat.advanced()) { chat.newThread(null,space,opened); return; }
         if(agentTab) AgentDialogs.edit(getContext(),chat,Language.text(R.string.new_agent),chat.configuration(),a -> chat.saveProfile(UUID.randomUUID().toString(),a));
         else {
             ChoiceSheet sh=new ChoiceSheet(getContext(),Language.text(R.string.new_chat));
-            sh.row(IconView.COMPOSE,Language.text(R.string.default_agent),false,() -> chat.newThread(null,opened));
-            sh.row(IconView.PERSON,Language.text(R.string.choose_agent),false,() -> AgentDialogs.choose(getContext(),chat,"",p -> chat.newThread(p.id,opened))); sh.show();
+            sh.row(IconView.COMPOSE,Language.text(R.string.default_agent),false,() -> chat.newThread(null,space,opened));
+            sh.row(IconView.PERSON,Language.text(R.string.choose_agent),false,() -> AgentDialogs.choose(getContext(),chat,"",p -> chat.newThread(p.id,space,opened))); sh.show();
         }
     }
     void refresh() {
@@ -109,10 +130,15 @@ final class ConversationsPage extends LinearLayout {
         taskRow.setVisibility(chat.busy?VISIBLE:GONE); stop.setEnabled(!chat.stopping()); task.setText(Language.text(chat.advanced()?R.string.active_tasks_2:R.string.ws_replying)+chat.activeTasks().size());
         filter.setText(archive?Language.text(R.string.all_chats):Language.text(R.string.archive)); filter.setVisibility(agentTab?GONE:VISIBLE); filter.setSelected(archive); ((View)search.getParent()).setVisibility(agentTab?GONE:VISIBLE);
         long revision=chat.managementRevision(); if(!chat.ready || debounce || revision==rendered) return;
+        spaces.setVisibility(agentTab?GONE:VISIBLE);
         if(agentTab) { rendered=revision; showAgents(); return; }
+        if(space!=null) space=chat.projects.get(space.id);
+        spaces.setText(space==null?Language.text(R.string.ps_title):space.name);
+        spaces.setTextColor(space==null?Ui.MUTED:Ui.ACCENT); Ui.pressable(spaces,space==null?0:Ui.ACCENT_SOFT,14,0);
+        IconView.decorate(spaces,space!=null && space.project?IconView.GRID:IconView.FOLDER,0,17,Ui.ACCENT);
         if(loading) return; loading=true;
         final int ticket=generation; final String text=search.getText().toString();
-        chat.history(text,archive,history -> {
+        chat.history(text,archive,space,history -> {
             loading=false; if(!visible || isCloud || agentTab || ticket!=generation) { if(visible) refresh(); return; }
             rendered=revision; showChats(history);
             if(chat.managementRevision()!=revision) post(this::refresh);
@@ -127,6 +153,11 @@ final class ConversationsPage extends LinearLayout {
             TextView title=Ui.bold(c,search.length()>0?Language.text(R.string.no_results):archive?Language.text(R.string.archive_empty):Language.text(R.string.chat_welcome),20,Ui.INK); title.setGravity(android.view.Gravity.CENTER); rows.addView(title,Ui.size(c,-1,-2)); Ui.gap(rows,10);
             if(search.length()==0 && !archive) {
                 Button start=Ui.button(c,Language.text(R.string.new_chat),true,v -> add()); rows.addView(start,Ui.size(c,-1,48));
+                if(!chat.advanced()) {
+                    Ui.gap(rows,8);
+                    Button setup=Ui.button(c,Language.text(R.string.terminal_setup),false,v -> terminal.run());
+                    IconView.decorate(setup,IconView.TERMINAL,0,18,Ui.ACCENT); rows.addView(setup,Ui.size(c,-1,48));
+                }
             } else if(search.length()>0) rows.addView(Ui.button(c,Language.text(R.string.ws_clear_search),false,v -> search.setText("")),Ui.size(c,-1,48));
             return;
         }
@@ -156,6 +187,7 @@ final class ConversationsPage extends LinearLayout {
     }
     private void menu(ChatStore.Conversation t) {
         Context c=getContext(); ChoiceSheet sh=new ChoiceSheet(c,t.title);
+        sh.row(IconView.FOLDER,Language.text(R.string.ps_assign),false,() -> ProjectDialogs.assign(c,chat,t.id));
         sh.row(IconView.COMPOSE,Language.text(R.string.rename),false,() -> rename(t,t.title));
         if(t.count>0 && chat.canSend()) sh.row(IconView.ORBIT,Language.text(R.string.chat_suggest),false,() -> {
             AgentDialogs.toast(c,Language.text(R.string.title_loading));

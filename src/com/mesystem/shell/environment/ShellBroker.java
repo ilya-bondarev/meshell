@@ -16,9 +16,42 @@ import javax.crypto.spec.SecretKeySpec;
 import org.json.JSONObject;
 
 final class ShellBroker {
-    static final String ROOT="/data/local/tmp/meshell",HOME=ROOT+"/home",TOOLS=ROOT+"/toolusr",SOURCE=HOME+"/source";
     private final Context context;
-    ShellBroker(Context context) { this.context=context; }
+    private final LocalTerminal local;
+    final ShellPaths paths;
+    ShellBroker(Context context) {
+        this.context=context; local=LocalTerminal.adb(context)?null:new LocalTerminal(context);
+        paths=local==null?ShellPaths.ADB:local.paths;
+    }
+    /** Hold an unstable provider reference for the lifetime of the socket. A killed terminal
+     * must disconnect this operation, not kill the host or replay a command on another UID. */
+    final class Session implements AutoCloseable {
+        private android.content.ContentProviderClient provider;
+        final DataInputStream in;
+        final DataOutputStream out;
+        Session(Socket socket,int rows,int columns) throws Exception {
+            byte[] key=new byte[32];
+            try {
+                int port=38765;
+                if(local==null) {
+                    String hex=BootstrapProvider.token(context);
+                    for(int i=0;i<32;i++) key[i]=(byte)Integer.parseInt(hex.substring(i*2,i*2+2),16);
+                } else {
+                    provider=local.acquire(); port=local.endpoint(provider,key);
+                }
+                socket.connect(new InetSocketAddress("127.0.0.1",port),2500);
+                socket.setTcpNoDelay(true); socket.setSoTimeout(5000);
+                in=new DataInputStream(socket.getInputStream()); out=new DataOutputStream(socket.getOutputStream());
+                byte[] nonce=new byte[64],proof=new byte[32]; new SecureRandom().nextBytes(nonce);
+                out.write("MESHL001".getBytes(StandardCharsets.US_ASCII)); out.write(nonce,0,32); out.flush();
+                in.readFully(nonce,32,32); in.readFully(proof);
+                if(!MessageDigest.isEqual(proof,mac(key,"server",nonce))) throw new IOException(Language.text(R.string.broker_key_does_not_match));
+                out.write(mac(key,"client",nonce)); out.writeShort(rows); out.writeShort(columns); out.flush();
+            } catch(Exception error) { close(); throw error; }
+            finally { java.util.Arrays.fill(key,(byte)0); }
+        }
+        @Override public void close() { if(provider!=null) provider.close(); }
+    }
     static String quote(String value) { return "'"+value.replace("'","'\\''")+"'"; }
     /** Packs small private files as a ustar stream for a command's stdin; the receiving command extracts them. */
     static byte[] tar(Map<String,byte[]> files) throws Exception {
@@ -50,17 +83,8 @@ final class ShellBroker {
         if(command.indexOf('\0')>=0 || cwd.indexOf('\0')>=0) throw new IOException(Language.text(R.string.nul_is_not_allowed_in_command_path));
         try(Socket socket=new Socket()) {
             cancel.attachSocket(socket);
-            try {
-                socket.connect(new InetSocketAddress("127.0.0.1",38765),2500); socket.setTcpNoDelay(true); socket.setSoTimeout(5000);
-                DataInputStream in=new DataInputStream(socket.getInputStream()); DataOutputStream out=new DataOutputStream(socket.getOutputStream());
-                byte[] nonce=new byte[64],proof=new byte[32],key=new byte[32];
-                byte[] first=new byte[32]; new SecureRandom().nextBytes(first); System.arraycopy(first,0,nonce,0,32);
-                String hex=BootstrapProvider.token(context);
-                for(int i=0;i<32;i++) key[i]=(byte)Integer.parseInt(hex.substring(i*2,i*2+2),16);
-                out.write("MESHL001".getBytes(StandardCharsets.US_ASCII)); out.write(first); out.flush();
-                in.readFully(nonce,32,32); in.readFully(proof);
-                if(!MessageDigest.isEqual(proof,mac(key,"server",nonce))) throw new IOException(Language.text(R.string.broker_key_does_not_match));
-                out.write(mac(key,"client",nonce)); out.writeInt(0); out.flush(); java.util.Arrays.fill(key,(byte)0);
+            try(Session session=new Session(socket,0,0)) {
+                DataInputStream in=session.in; DataOutputStream out=session.out;
                 int initial=in.readUnsignedByte(),len=in.readInt();
                 if(initial!='S' || len<1 || len>256) throw new IOException(Language.text(R.string.updated_exec_v1_broker_required));
                 byte[] status=new byte[len]; in.readFully(status);
@@ -95,6 +119,6 @@ final class ShellBroker {
         }
     }
     Result run(String command,int timeout,OpenAiClient.Cancel cancel) throws Exception {
-        return run(command,HOME,null,null,timeout,cancel);
+        return run(command,paths.home,null,null,timeout,cancel);
     }
 }

@@ -10,6 +10,37 @@ final class TeamDialogs {
     static void show(Context c,ChatEngine engine,long from) {
         ChoiceSheet sh=new ChoiceSheet(c,text(R.string.ag_team)); Switch delegate=Ui.toggle(c,text(R.string.ag_delegate),engine.delegates(from)); Ui.pad(delegate,8,4,4,4); sh.body.addView(delegate,Ui.size(c,-1,-2));
         delegate.setOnCheckedChangeListener((b,on) -> engine.delegates(from,on));
+        AgentTask live=engine.task(from);
+        if(live!=null && live.parent!=null) {
+            AgentDialogs.toast(c,text(R.string.team_child)); return;
+        }
+        String selected=engine.teamProfile(from),label=text(R.string.team_inherit);
+        if(!selected.isEmpty()) for(ChatStore.Profile p:engine.profiles()) if(p.id.equals(selected)) label=p.config.name;
+        sh.row(IconView.GRID,c.getString(R.string.team_size,engine.teamSize(from)),false,() -> {
+            ChoiceSheet sizes=new ChoiceSheet(c,text(R.string.team_next));
+            for(int n=1;n<=TeamTools.MAX_SIZE;n++) {
+                int count=n; sizes.row(IconView.PERSON,c.getString(R.string.team_size,count),engine.teamSize(from)==n,() -> {
+                    engine.teamSize(from,count); show(c,engine,from);
+                });
+            }
+            sizes.show();
+        });
+        sh.row(IconView.PERSON,text(R.string.team_style)+" · "+label,false,() -> {
+            ChoiceSheet profiles=new ChoiceSheet(c,text(R.string.team_style));
+            profiles.row(IconView.BRANCH,text(R.string.team_inherit),selected.isEmpty(),() -> { engine.teamProfile(from,""); show(c,engine,from); });
+            for(ChatStore.Profile p:engine.profiles()) profiles.row(IconView.PERSON,p.config.name+" · "+p.config.model,selected.equals(p.id),() -> { engine.teamProfile(from,p.id); show(c,engine,from); });
+            profiles.show();
+        });
+        if(engine.projects.of(from,true)!=null) {
+            Switch share=Ui.toggle(c,text(R.string.team_project),engine.teamProject(from)); Ui.pad(share,10,8,8,8);
+            share.setOnCheckedChangeListener((b,on) -> engine.teamProject(from,on)); sh.body.addView(share);
+        }
+        TextView hint=Ui.caption(c,text(R.string.team_hint)); Ui.pad(hint,10,4,10,12); sh.body.addView(hint);
+        if(live!=null) {
+            for(AgentTask child:engine.activeTasks()) if(child.parent==live)
+                sh.row(IconView.ROBOT,child.label()+" · "+child.phase,false,() -> AgentDialogs.task(c,engine,child,() -> {}));
+            sh.danger(IconView.STOP,text(R.string.team_stop),() -> engine.stopTeam(live));
+        }
         sh.row(IconView.PLUS,text(R.string.ag_link),false,() -> engine.history(list -> {
             if(engine.threadId()!=from || !(c instanceof android.app.Activity) || ((android.app.Activity)c).isDestroyed()) return;
             List<ChatStore.Conversation> choices=new ArrayList<>(); JSONArray linked=engine.peers(from);

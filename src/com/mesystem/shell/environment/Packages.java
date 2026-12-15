@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import java.io.BufferedInputStream;
 import java.io.EOFException;
 import java.io.File;
@@ -41,20 +43,23 @@ import org.json.JSONObject;
 /**
  * Installs Termux packages into the shell prefix without the Termux app. Each package is checked against the
  * SHA-256 in the repository index, its fixed prefix is rewritten to the MeShell prefix (equal length, so ELF
- * offsets are preserved), and the result is extracted by the ADB-shell broker.
+ * offsets are preserved), and the result is extracted by the selected broker.
  */
 final class Packages {
     static final String MIRROR="https://packages.termux.dev/apt/termux-main/";
     static final String[] CORE={"codex","git","curl","openssh","zip","unzip"};
     static final String[] BUILD={"clang","lld","make","openjdk-21","aapt2","aapt","sshpass","android-tools"};
     private static final Set<String> SKIP=new HashSet<>(Arrays.asList("termux-tools","termux-am","termux-am-socket","termux-keyring"));
-    private static final byte[] OLD="/data/data/com.termux/files/usr".getBytes(StandardCharsets.US_ASCII),NEW=ShellBroker.TOOLS.getBytes(StandardCharsets.US_ASCII);
-    private static final String PREFIX="data/data/com.termux/files/usr/",STAGE=ShellBroker.ROOT+"/.packages",MANIFEST=ShellBroker.TOOLS+"/toolchain.json";
+    private static final byte[] OLD=ShellPaths.TERMUX.getBytes(StandardCharsets.US_ASCII);
+    private static final String PREFIX=ShellPaths.TERMUX.substring(1)+"/";
     private static final Pattern NAME=Pattern.compile("[a-z0-9][a-z0-9+.-]*");
     private static final int CHUNK=1792*1024;
     private static final String AGENT="MeShell-packages";
     private static final AtomicBoolean running=new AtomicBoolean();
-    interface Progress { void update(String text); }
+    interface Progress {
+        void update(String text);
+        default void item(int index,int count,String text) { update(text); }
+    }
 
     static final class Item {
         final String name,version,file,sha256,depends; final long size,installed;
@@ -68,7 +73,13 @@ final class Packages {
 
     private final Context context;
     private final ShellBroker shell;
-    Packages(Context context) { this.context=context.getApplicationContext(); shell=new ShellBroker(this.context); }
+    private final ShellPaths paths;
+    private final String stageDir,manifestFile;
+    Packages(Context context) { this(context,new ShellBroker(context)); }
+    Packages(Context context,ShellBroker shell) {
+        this.context=context.getApplicationContext(); this.shell=shell; paths=shell.paths;
+        stageDir=paths.root+"/.packages"; manifestFile=paths.tools+"/toolchain.json";
+    }
     static boolean busy() { return running.get(); }
 
     static Map<String,Item> parse(String text) {
@@ -108,12 +119,12 @@ final class Packages {
         selected.put(name,item);
     }
 
-    private static String index(OpenAiClient.Cancel cancel) throws IOException {
-        return new String(Http.get(MIRROR+"dists/stable/main/binary-aarch64/Packages",AGENT,32*1024*1024,cancel),StandardCharsets.UTF_8);
+    private static String index(OpenAiClient.Cancel cancel,Network via) throws IOException {
+        return new String(Http.get(MIRROR+"dists/stable/main/binary-aarch64/Packages",AGENT,32*1024*1024,cancel,via),StandardCharsets.UTF_8);
     }
-    private static void download(Item item,File target,OpenAiClient.Cancel cancel) throws Exception {
+    private static void download(Item item,File target,OpenAiClient.Cancel cancel,Network via) throws Exception {
         if(!item.file.matches("pool/[A-Za-z0-9+._/~:%-]+\\.deb") || item.file.contains("..")) throw new IOException("Invalid package path: "+item.file);
-        HttpsURLConnection connection=Http.open(MIRROR+item.file,AGENT,cancel);
+        HttpsURLConnection connection=Http.open(MIRROR+item.file,AGENT,cancel,via);
         MessageDigest digest=MessageDigest.getInstance("SHA-256");
         try(InputStream in=connection.getInputStream(); OutputStream out=new FileOutputStream(target)) {
             byte[] buffer=new byte[65536]; int n; long total=0;
@@ -124,15 +135,15 @@ final class Packages {
     }
 
     private JSONObject manifest(OpenAiClient.Cancel cancel) throws Exception {
-        ShellBroker.Result result=shell.run("cat "+ShellBroker.quote(MANIFEST)+" 2>/dev/null",10000,cancel);
+        ShellBroker.Result result=shell.run("cat "+ShellBroker.quote(manifestFile)+" 2>/dev/null",10000,cancel);
         try { if(result.exitCode==0 && !result.truncated) return new JSONObject(result.output); } catch(Exception ignored) { }
         return new JSONObject();
     }
     private void save(JSONObject packages,OpenAiClient.Cancel cancel) throws Exception {
-        byte[] data=new JSONObject().put("prefix",ShellBroker.TOOLS).put("source",MIRROR).put("packages",packages).toString(2).getBytes(StandardCharsets.UTF_8);
-        String next=MANIFEST+".next";
-        ShellBroker.Result result=shell.run("mkdir -p "+ShellBroker.quote(ShellBroker.TOOLS)+" && cat > "+ShellBroker.quote(next)+" && mv -f "+ShellBroker.quote(next)+" "+ShellBroker.quote(MANIFEST),
-            ShellBroker.HOME,data,null,10000,cancel);
+        byte[] data=new JSONObject().put("prefix",paths.tools).put("source",MIRROR).put("packages",packages).toString(2).getBytes(StandardCharsets.UTF_8);
+        String next=manifestFile+".next";
+        ShellBroker.Result result=shell.run("mkdir -p "+ShellBroker.quote(paths.tools)+" && cat > "+ShellBroker.quote(next)+" && mv -f "+ShellBroker.quote(next)+" "+ShellBroker.quote(manifestFile),
+            paths.home,data,null,10000,cancel);
         if(result.exitCode!=0) throw new IOException(result.output);
     }
     /** Installed package versions recorded by previous installations. */
@@ -140,7 +151,7 @@ final class Packages {
         JSONObject packages=manifest(cancel).optJSONObject("packages"); return packages==null?new JSONObject():packages;
     }
     private long free(OpenAiClient.Cancel cancel) throws Exception {
-        ShellBroker.Result result=shell.run("df -k "+ShellBroker.quote(ShellBroker.ROOT)+" | tail -n 1",10000,cancel);
+        ShellBroker.Result result=shell.run("df -k "+ShellBroker.quote(paths.root)+" | tail -n 1",10000,cancel);
         String[] columns=result.output.trim().split("\\s+");
         try { return Long.parseLong(columns[3])*1024; } catch(Exception e) { return Long.MAX_VALUE; }
     }
@@ -150,15 +161,22 @@ final class Packages {
      * also brought to the index version. Returns what changed.
      */
     JSONObject install(Collection<String> wanted,boolean upgrade,Progress progress,OpenAiClient.Cancel cancel) throws Exception {
-        for(String name:wanted) if(!NAME.matcher(name).matches()) throw new IllegalArgumentException(Language.text(R.string.unknown_package)+name);
         if(!running.compareAndSet(false,true)) throw new IllegalStateException(Language.text(R.string.packages_busy));
+        try { return installLocked(wanted,upgrade,progress,cancel,null); }
+        finally { running.set(false); }
+    }
+    private JSONObject installLocked(Collection<String> wanted,boolean upgrade,Progress progress,OpenAiClient.Cancel cancel,Network via) throws Exception {
+        if(!paths.relocatable()) throw new IOException("Unsupported package prefix: "+paths.tools);
+        for(String name:wanted) if(!NAME.matcher(name).matches()) throw new IllegalArgumentException(Language.text(R.string.unknown_package)+name);
+        JSONObject packages=installed(cancel);
+        if(via!=null && complete(packages)) {
+            preferences(context,paths.adb).edit().putBoolean("automatic-done",true).apply();
+            return new JSONObject().put("up_to_date",true);
+        }
         File cache=new File(context.getCacheDir(),"packages");
         try {
-            JSONObject packages;
-            try { packages=installed(cancel); }
-            catch(IOException e) { if(cancel.stopped) throw e; throw new IOException(Language.text(R.string.packages_need_shell),e); }
             progress.update(Language.text(R.string.reading_package_index));
-            Map<String,Item> index=parse(index(cancel));
+            Map<String,Item> index=parse(index(cancel,route(via)));
             Set<String> names=new LinkedHashSet<>(wanted);
             if(upgrade) { Iterator<String> keys=packages.keys(); while(keys.hasNext()) { String key=keys.next(); if(index.containsKey(key)) names.add(key); } }
             List<Item> todo=new ArrayList<>(); long download=0,unpacked=0,largest=0;
@@ -168,38 +186,45 @@ final class Packages {
                 todo.add(item); download+=item.size; unpacked+=item.installed; largest=Math.max(largest,item.installed);
             }
             JSONArray changed=new JSONArray();
-            if(todo.isEmpty()) return new JSONObject().put("changed",changed).put("up_to_date",true).put("codex",version(packages,"codex"));
+            if(todo.isEmpty()) {
+                if(complete(packages)) preferences(context,paths.adb).edit().putBoolean("automatic-done",true).apply();
+                return new JSONObject().put("changed",changed).put("up_to_date",true).put("codex",version(packages,"codex"));
+            }
             long need=unpacked+largest+64L*1024*1024,available=free(cancel);
             if(available<need) throw new IOException(String.format(Language.locale(),Language.text(R.string.not_enough_space_for_packages),need>>20,available>>20));
             progress.update(String.format(Language.locale(),Language.text(R.string.packages_plan),todo.size(),download>>20,unpacked>>20));
-            ShellBroker.Result stage=shell.run("rm -rf "+ShellBroker.quote(STAGE)+" && mkdir -p "+ShellBroker.quote(STAGE),10000,cancel);
+            ShellBroker.Result stage=shell.run("rm -rf "+ShellBroker.quote(stageDir)+" && mkdir -p "+ShellBroker.quote(stageDir),10000,cancel);
             if(stage.exitCode!=0) throw new IOException(stage.output);
             if(!cache.isDirectory() && !cache.mkdirs()) throw new IOException("Cannot create "+cache);
             File deb=new File(cache,"package.deb");
             for(int i=0;i<todo.size();i++) {
                 Item item=todo.get(i); cancel.check();
-                progress.update(String.format(Language.locale(),Language.text(R.string.downloading_package),i+1,todo.size(),item.name,item.version,Math.max(1,item.size>>20)));
-                download(item,deb,cancel);
-                progress.update(String.format(Language.locale(),Language.text(R.string.unpacking_package),i+1,todo.size(),item.name));
-                String tar=STAGE+"/"+item.name+".tar";
-                try(Upload upload=new Upload(tar,cancel)) { repack(deb,upload); }
-                ShellBroker.Result result=shell.run("tar -xf "+ShellBroker.quote(tar)+" -C "+ShellBroker.quote(ShellBroker.ROOT)+"; code=$?; rm -f "+ShellBroker.quote(tar)+"; exit $code",
-                    ShellBroker.HOME,null,null,600000,cancel);
+                progress.item(i,todo.size(),String.format(Language.locale(),Language.text(R.string.downloading_package),i+1,todo.size(),item.name,item.version,Math.max(1,item.size>>20)));
+                download(item,deb,cancel,route(via));
+                progress.item(i,todo.size(),String.format(Language.locale(),Language.text(R.string.unpacking_package),i+1,todo.size(),item.name));
+                String tar=stageDir+"/"+item.name+".tar";
+                try(Upload upload=new Upload(tar,cancel)) { repack(deb,upload,paths); }
+                ShellBroker.Result result=shell.run("tar -xf "+ShellBroker.quote(tar)+" -C "+ShellBroker.quote(paths.root)+"; code=$?; rm -f "+ShellBroker.quote(tar)+"; exit $code",
+                    paths.home,null,null,600000,cancel);
                 if(result.exitCode!=0) throw new IOException(item.name+": "+result.output);
                 packages.put(item.name,new JSONObject().put("version",item.version).put("sha256",item.sha256));
                 save(packages,cancel); changed.put(item.name+" "+item.version);
             }
-            ShellBroker.Result finish=shell.run("cd "+ShellBroker.quote(ShellBroker.ROOT)+" || exit 1; rm -rf .packages; "+
-                "{ [ -e usr ] || [ -L usr ] || ln -s toolusr usr; }; mkdir -p home/tmp home/bin home/source home/build; chmod -R u+rwX toolusr; "+
-                "for n in java javac jar javap keytool jdeps jlink; do if [ -x toolusr/lib/jvm/java-21-openjdk/bin/$n ]; then ln -sf ../lib/jvm/java-21-openjdk/bin/$n toolusr/bin/$n; fi; done; true",
-                120000,cancel);
-            if(finish.exitCode!=0) throw new IOException(finish.output);
+            finish(cancel);
+            if(complete(packages)) preferences(context,paths.adb).edit().putBoolean("automatic-done",true).apply();
             return new JSONObject().put("changed",changed).put("up_to_date",false).put("codex",version(packages,"codex"));
         } finally {
             File[] files=cache.listFiles(); if(files!=null) for(File file:files) file.delete();
-            try { shell.run("rm -rf "+ShellBroker.quote(STAGE),10000,new OpenAiClient.Cancel()); } catch(Exception ignored) { }
-            running.set(false);
+            try { shell.run("rm -rf "+ShellBroker.quote(stageDir),10000,new OpenAiClient.Cancel()); } catch(Exception ignored) { }
         }
+    }
+    private void finish(OpenAiClient.Cancel cancel) throws Exception {
+        ShellBroker.Result finish=shell.run("cd "+ShellBroker.quote(paths.root)+" || exit 1; rm -rf .packages; "+
+            "{ [ -e usr ] || [ -L usr ] || ln -s "+paths.binDir+" usr; }; mkdir -p home/tmp home/bin home/source home/build; "+
+            "chmod -R u+rwX \"$PREFIX\" || exit 1; cd \"$PREFIX\" || exit 1; "+
+            "for n in java javac jar javap keytool jdeps jlink; do if [ -x lib/jvm/java-21-openjdk/bin/$n ]; then ln -sf ../lib/jvm/java-21-openjdk/bin/$n bin/$n; fi; done; true",
+            120000,cancel);
+        if(finish.exitCode!=0) throw new IOException(finish.output);
     }
     /** Installs whichever of the named packages are missing; a no-op when all are recorded. */
     void ensure(Collection<String> names,OpenAiClient.Cancel cancel) throws Exception {
@@ -207,23 +232,55 @@ final class Packages {
         for(String name:names) if(version(packages,name).isEmpty()) missing.add(name);
         if(!missing.isEmpty()) install(missing,false,text -> { },cancel);
     }
-    /** Installs Codex and the basic tools once, on an unmetered network, after the terminal connects. */
-    static void automatic(Context context) {
+    private static SharedPreferences preferences(Context app,boolean adb) {
+        return app.getSharedPreferences(adb?"packages":"packages-local",Context.MODE_PRIVATE);
+    }
+    static void localInstalled(Context context) {
+        preferences(context,false).edit().remove("automatic-attempt").remove("automatic-done").apply();
+    }
+    private static boolean complete(JSONObject packages) {
+        for(String name:CORE) if(version(packages,name).isEmpty()) return false;
+        return true;
+    }
+    /** A manual install uses Android's default route. Automatic setup pins the validated
+     * unmetered network so that a Wi-Fi loss cannot move the next package onto mobile data. */
+    private Network route(Network via) throws IOException {
+        if(via!=null && !via.equals(unmetered(context))) throw new IOException(Language.text(R.string.packages_waiting));
+        return via;
+    }
+    static boolean eligible(NetworkCapabilities caps) {
+        return caps!=null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+    private static Network unmetered(Context app) {
+        ConnectivityManager manager=app.getSystemService(ConnectivityManager.class);
+        Network network=manager==null?null:manager.getActiveNetwork();
+        return network!=null && eligible(manager.getNetworkCapabilities(network))?network:null;
+    }
+    /** Called on connection and when a validated unmetered default network appears. */
+    static synchronized void automatic(Context context,ShellBroker shell,Progress notice) {
         Context app=context.getApplicationContext();
-        SharedPreferences prefs=app.getSharedPreferences("packages",Context.MODE_PRIVATE);
-        long now=System.currentTimeMillis();
-        if(prefs.getBoolean("automatic-done",false) || running.get() || now-prefs.getLong("automatic-attempt",0)<6*3600*1000L) return;
-        ConnectivityManager network=app.getSystemService(ConnectivityManager.class);
-        if(network==null || network.getActiveNetwork()==null || network.isActiveNetworkMetered()) return;
+        SharedPreferences prefs=preferences(app,shell.paths.adb);
+        if(prefs.getBoolean("automatic-done",false)) { notice.update(""); return; }
+        if(running.get()) return;
+        long now=System.currentTimeMillis(),elapsed=now-prefs.getLong("automatic-attempt",0);
+        if(elapsed>=0 && elapsed<6*3600*1000L) { notice.update(Language.text(R.string.packages_retry)); return; }
+        Network via=unmetered(app);
+        if(via==null) { notice.update(Language.text(R.string.packages_waiting)); return; }
+        if(!running.compareAndSet(false,true)) return;
         prefs.edit().putLong("automatic-attempt",now).apply();
         new Thread(() -> {
-            Packages packages=new Packages(app);
             try {
-                if(!version(packages.installed(new OpenAiClient.Cancel()),"codex").isEmpty()) { prefs.edit().putBoolean("automatic-done",true).apply(); return; }
-                packages.install(Arrays.asList(CORE),false,text -> notify(app,text,true),new OpenAiClient.Cancel());
-                prefs.edit().putBoolean("automatic-done",true).apply();
+                Packages packages=new Packages(app,shell);
+                packages.installLocked(Arrays.asList(CORE),false,text -> { notice.update(text); notify(app,text,true); },new OpenAiClient.Cancel(),via);
+                notice.update("");
                 notify(app,Language.text(R.string.codex_cli_ready),false);
-            } catch(Exception e) { notify(app,Language.text(R.string.package_installation_failed)+message(e),false); }
+            } catch(Exception e) {
+                boolean lost=!via.equals(unmetered(app));
+                if(lost) prefs.edit().remove("automatic-attempt").apply();
+                notice.update(Language.text(lost?R.string.packages_waiting:R.string.packages_retry));
+                notify(app,lost?Language.text(R.string.packages_waiting):Language.text(R.string.package_installation_failed)+message(e),false);
+            } finally { running.set(false); }
         },"meshell-packages").start();
     }
     private static void notify(Context context,String text,boolean active) {
@@ -253,7 +310,7 @@ final class Packages {
         }
         private void send() throws IOException {
             try {
-                ShellBroker.Result result=shell.run((started?"cat >> ":"cat > ")+ShellBroker.quote(path),ShellBroker.HOME,Arrays.copyOf(buffer,length),null,120000,cancel);
+                ShellBroker.Result result=shell.run((started?"cat >> ":"cat > ")+ShellBroker.quote(path),paths.home,Arrays.copyOf(buffer,length),null,120000,cancel);
                 if(result.exitCode!=0) throw new IOException(result.output);
             } catch(IOException e) { throw e; } catch(Exception e) { throw new IOException(e); }
             started=true; length=0;
@@ -367,13 +424,13 @@ final class Packages {
         raw(out,name,type,mode,size,mtime,link);
     }
     /** Maps an archive path inside the Termux prefix to the extraction root, or null for anything else. */
-    static String target(String original) {
+    static String target(String original,ShellPaths paths) {
         String path=original; while(path.startsWith("./")) path=path.substring(2); if(path.startsWith("/")) path=path.substring(1);
         if(!path.startsWith(PREFIX)) return null;
         String relative=path.substring(PREFIX.length()); while(relative.endsWith("/")) relative=relative.substring(0,relative.length()-1);
         if(relative.isEmpty()) return null;
         for(String part:relative.split("/")) if(part.isEmpty() || part.equals(".") || part.equals("..")) return null;
-        return "toolusr/"+relative;
+        return paths.binDir+"/"+relative;
     }
     /** A relative symlink from one archive path to another; SELinux forbids hard links for the shell user. */
     static String relative(String from,String to) {
@@ -384,32 +441,34 @@ final class Packages {
         for(int i=common;i<b.length;i++) { if(i>common) link.append('/'); link.append(b[i]); }
         return link.toString();
     }
-    /** Converts a .deb into a tar rooted at {@link ShellBroker#ROOT} with the prefix rewritten. */
-    static void repack(File deb,OutputStream out) throws IOException {
-        try(InputStream in=payload(new BufferedInputStream(new FileInputStream(deb),1<<16))) { repack(in,out); }
+    /** Converts a .deb into a tar rooted at the active shell root with the prefix rewritten. */
+    static void repack(File deb,OutputStream out,ShellPaths paths) throws IOException {
+        try(InputStream archive=new BufferedInputStream(new FileInputStream(deb),1<<16); InputStream in=payload(archive)) { repack(in,out,paths); }
     }
-    static void repack(InputStream tar,OutputStream out) throws IOException {
-        Set<String> seen=new HashSet<>(); String oldPrefix=new String(OLD,StandardCharsets.US_ASCII),newPrefix=new String(NEW,StandardCharsets.US_ASCII);
+    static void repack(InputStream tar,OutputStream out,ShellPaths paths) throws IOException {
+        if(!paths.relocatable()) throw new IOException("Package prefix must match Termux length");
+        byte[] prefix=paths.tools.getBytes(StandardCharsets.US_ASCII);
+        Set<String> seen=new HashSet<>();
         Entry e;
         while((e=next(tar))!=null) {
             long padding=(512-e.size%512)%512;
-            String name=target(e.name);
+            String name=target(e.name,paths);
             boolean regular=e.type=='0' || e.type==0 || e.type=='7';
             if(name==null || !seen.add(name) || !(regular || e.type=='5' || e.type=='2' || e.type=='1')) { skip(tar,e.size+padding); continue; }
             if(e.type=='5') { header(out,name,'5',e.mode|0700,0,e.mtime,""); skip(tar,e.size+padding); }
-            else if(e.type=='2') { header(out,name,'2',0777,0,e.mtime,e.link.replace(oldPrefix,newPrefix)); skip(tar,e.size+padding); }
+            else if(e.type=='2') { header(out,name,'2',0777,0,e.mtime,e.link.replace(ShellPaths.TERMUX,paths.tools)); skip(tar,e.size+padding); }
             else if(e.type=='1') {
-                String to=target(e.link); skip(tar,e.size+padding);
+                String to=target(e.link,paths); skip(tar,e.size+padding);
                 if(to!=null) header(out,name,'2',0777,0,e.mtime,relative(name,to));
             } else {
                 header(out,name,'0',e.mode|0600,e.size,e.mtime,"");
-                relocate(tar,e.size,out); out.write(new byte[(int)padding]); skip(tar,padding);
+                relocate(tar,e.size,out,prefix); out.write(new byte[(int)padding]); skip(tar,padding);
             }
         }
         out.write(new byte[1024]);
     }
     /** Copies file data, rewriting the prefix in ELF files and text; other binary formats keep their checksums. */
-    static void relocate(InputStream in,long size,OutputStream out) throws IOException {
+    private static void relocate(InputStream in,long size,OutputStream out,byte[] prefix) throws IOException {
         int keep=OLD.length-1; byte[] buffer=new byte[(1<<16)+keep]; int length=(int)Math.min(4096,size);
         fully(in,buffer,length); long left=size-length;
         boolean elf=length>=4 && buffer[0]==0x7F && buffer[1]=='E' && buffer[2]=='L' && buffer[3]=='F',text=true;
@@ -421,7 +480,7 @@ final class Packages {
         }
         while(true) {
             int n=(int)Math.min(buffer.length-length,left); fully(in,buffer,length,n); length+=n; left-=n;
-            for(int i=0;i+OLD.length<=length;i++) if(buffer[i]==OLD[0] && matches(buffer,i)) { System.arraycopy(NEW,0,buffer,i,NEW.length); i+=OLD.length-1; }
+            for(int i=0;i+OLD.length<=length;i++) if(buffer[i]==OLD[0] && matches(buffer,i)) { System.arraycopy(prefix,0,buffer,i,prefix.length); i+=OLD.length-1; }
             if(left==0) { out.write(buffer,0,length); return; }
             int emit=length-keep; out.write(buffer,0,emit); System.arraycopy(buffer,emit,buffer,0,keep); length=keep;
         }

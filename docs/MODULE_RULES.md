@@ -20,13 +20,13 @@ Portable export includes only contract fields and declares the effective permiss
 
 The separate [`meshell-tools`](https://github.com/ilya-bondarev/meshell-tools) project owns catalogue metadata, the index and statistics, and the GitHub issue protocol for ratings and submissions; `MarketRules` writes that protocol and the app never parses it. The catalogue vendors a pinned snapshot of this app-owned schema with its source commit and SHA-256 and does not edit it independently. `Marketplace` reads `index.json` and `stats.json` from the catalogue's Pages site, installs from the GitHub release asset named in the index (counted by GitHub) and rejects a download whose SHA-256 differs. There is no automatic install or update; each needs the user's confirmation.
 
-Modules run with the broker's ADB-shell capabilities, not a per-module sandbox. Import, export, publishing and catalogue browsing never execute an action.
+Shell actions run with the selected broker’s capabilities, not a per-module sandbox. Local mode uses the companion’s private files and app UID. The user must explicitly select ADB mode for privileged device operations; declaring `screen`, `system` or `storage` is not an Android permission grant. Resolve a broker at dispatch and keep it for dependency installation, working directory and execution. The host passes approved `env_secrets` into that environment; modules can see credentials given to them. Standard mode can request setup without starting an interactive PTY. Import, export, publishing and catalogue browsing never execute an action.
 
 The built-in `mathematics` module dispatches to `MathModule` for paper task queues and uses the normal tools-enabled chat profile for its tutor. Its queue is independent of custom-module definitions and cannot execute shell commands. See [mathematics rules](MATH_RULES.md).
 
 ## Catalogue illustrations
 
-`ModuleArt` draws trusted, bundled scenes for known catalogue author/ID pairs only. `res/raw/module_art.json` is a byte-for-byte snapshot of `meshell-tools/scripts/module_art.json`; update the snapshot and appearance tests together. Neither metadata nor commands supply drawing code. Other entries keep their normal badges. Lists and permission dialogs are static; opening a detail or action page plays one short entrance if theme and system motion are enabled. No image downloads or background timers.
+`ModuleArt` draws trusted, bundled scenes for known catalogue author/ID pairs only. `res/raw/module_art.json` is a byte-for-byte snapshot of `meshell-tools/scripts/module_art.json`. Neither metadata nor commands supply drawing code. Other entries keep their normal badges. Lists and permission dialogs are static; opening a detail or action page plays one short entrance if theme and system motion are enabled. No image downloads or background timers.
 
 ## Action results
 

@@ -15,6 +15,8 @@ public final class BootstrapProvider extends ContentProvider {
         android.content.SharedPreferences prefs=context.getSharedPreferences("broker",Context.MODE_PRIVATE);
         String existing=prefs.getString("token",null);
         if(existing!=null) return existing;
+        // Pairing must never silently redirect local sessions to the more privileged UID.
+        LocalTerminal.adb(context);
         byte[] bytes=new byte[32]; new SecureRandom().nextBytes(bytes);
         char[] hex=new char[64], digits="0123456789abcdef".toCharArray();
         for(int i=0;i<32;i++) { hex[i*2]=digits[(bytes[i]&255)>>>4]; hex[i*2+1]=digits[bytes[i]&15]; }

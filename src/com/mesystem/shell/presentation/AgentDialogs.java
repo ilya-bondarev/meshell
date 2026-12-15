@@ -76,12 +76,26 @@ final class AgentDialogs {
     static void tasks(Context c,ChatEngine chat,Runnable opened) {
         List<AgentTask> tasks=chat.activeTasks(); if(tasks.isEmpty()) return;
         ChoiceSheet sh=new ChoiceSheet(c,Language.text(chat.advanced()?R.string.active_tasks:R.string.ws_replying)+tasks.size());
-        for(AgentTask task:tasks) sh.row(IconView.CHAT,chat.advanced()?task.label()+" · "+task.phase:task.title,false,() -> {
-            ChoiceSheet one=new ChoiceSheet(c,task.title); one.row(IconView.CHAT,Language.text(R.string.open_chat),false,() -> chat.selectThread(task.thread,opened));
-            one.danger(IconView.STOP,Language.text(R.string.stop_task),() -> chat.cancel(task.thread,task.notificationId)); one.show();
-        });
+        for(AgentTask task:tasks) sh.row(task.parent==null?IconView.CHAT:IconView.BRANCH,
+            chat.advanced()?(task.parent==null?"":"↳ "+task.parent.config.name+" / ")+task.label()+" · "+task.phase:task.title,
+            false,() -> task(c,chat,task,opened));
         if(tasks.size()>1) sh.danger(IconView.STOP,Language.text(R.string.stop_all),() -> new ThemeDialog(c).setTitle(Language.text(R.string.stop_all_tasks))
             .setMessage(Language.text(chat.advanced()?R.string.commands_may_have_run_stopping_does_not_undo_changes:R.string.ws_stop_note)).setPositiveButton(Language.text(R.string.stop),(x,n) -> chat.cancelAll()).setNegativeButton(Language.text(R.string.cancel),null).show()); sh.show();
+    }
+    static void task(Context c,ChatEngine chat,AgentTask task,Runnable opened) {
+        ChoiceSheet one=new ChoiceSheet(c,task.title);
+        one.row(IconView.CHAT,Language.text(R.string.open_chat),false,() -> chat.selectThread(task.thread,opened));
+        if(task.parent!=null) {
+            one.row(IconView.BRANCH,Language.text(R.string.team_parent),false,() -> chat.selectThread(task.parent.thread,opened));
+            one.row(IconView.COMPOSE,Language.text(R.string.live_send),false,() -> {
+                EditText input=Ui.input(c,Language.text(R.string.live_hint),true);
+                new ThemeDialog(c).setTitle(task.title).setView(input).setNegativeButton(R.string.cancel,null)
+                    .setPositiveButton(R.string.live_send,(d,n) -> {
+                        if(!chat.redirectAgent(task,input.getText().toString())) toast(c,Language.text(R.string.live_stale));
+                    }).show();
+            });
+        } else if(task.teamLimit>0) one.danger(IconView.BRANCH,Language.text(R.string.team_stop),() -> chat.stopTeam(task));
+        one.danger(IconView.STOP,Language.text(R.string.stop_task),() -> chat.cancel(task.thread,task.notificationId)); one.show();
     }
     static void chat(Context c,ChatEngine chat,Runnable origin) {
         if(!chat.ready) return; long thread=chat.threadId(); AgentConfig current=chat.configuration(); ChoiceSheet sh=new ChoiceSheet(c,current.name+" · "+current.model);

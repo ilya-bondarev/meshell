@@ -83,9 +83,15 @@ final class ContextBudget {
         } catch(org.json.JSONException damaged) { /* Original answer is still readable. */ }
         return from;
     }
-    static JSONArray history(List<ChatStore.Message> messages,long exclude,int budget) throws Exception {
+    static JSONArray history(List<ChatStore.Message> messages,long exclude,int budget,JSONObject model,JSONArray... fixed) throws Exception {
         if(budget<=0) throw new IllegalArgumentException("No room for conversation history. Compact the active chain or increase context.");
         List<JSONArray> turns=new ArrayList<>(); JSONArray turn=null;
+        // Only the current turn may upload a recording. Never expand a whole conversation of clips.
+        long latest=0;
+        for(int i=messages.size()-1;i>=0;i--) {
+            ChatStore.Message m=messages.get(i);
+            if(m.id!=exclude && "user".equals(m.role)) { latest=m.id; break; }
+        }
         for(ChatStore.Message message:messages) {
             if(message.id==exclude) continue;
             // A durable compact prefix may end at a user message. Retain its assistant suffix too.
@@ -100,26 +106,44 @@ final class ContextBudget {
                 append(turn,parts); text="";
             }
             if(!"[]".equals(message.actions)) text+="\n[Executed tools; message_id="+message.id+"]"+ActionLog.context(message.actions);
+            if("assistant".equals(message.role) && !"[]".equals(message.attachments))
+                text+="\n[Assistant media stored locally; bytes not resent.]";
             if(turn!=null && (!text.isEmpty() || !message.attachments.equals("[]"))) {
                 JSONObject entry=message(message.role,text);
                 if("user".equals(message.role) && !message.attachments.equals("[]")) {
                     JSONArray files=new JSONArray(message.attachments);
-                    entry.put("_attachments",files).put("_attachment_cost",Attachments.estimate(files));
+                    if(message.id!=latest) for(int i=files.length()-1;i>=0;i--) if(Attachments.voice(files.optJSONObject(i))) {
+                        files.remove(i);
+                        entry.getJSONArray("content").put(new JSONObject().put("type","input_text")
+                            .put("text","[Earlier voice note stored locally, audio not resent. Ask if its exact contents matter.]"));
+                    }
+                    entry.put("_attachments",files).put("_attachment_message",message.id);
                 }
                 turn.put(entry);
             }
         }
+        // A nearly full attachment projection must leave room to disclose an omitted prefix.
+        JSONObject notice=message("user","[Context budget omitted older turns, not summarized. Original history remains local. Do not assume missing decisions or action outcomes; verify them before modifying or paid actions.]");
+        int noticeCost=estimate(notice);
         int first=turns.size(),used=0;
+        Attachments.Inline inline=new Attachments.Inline(model);
+        for(JSONArray window:fixed) inline.reserve(window);
         while(first>0) {
-            int cost=estimate(turns.get(first-1));
+            JSONArray candidate=turns.get(first-1);
+            int cost=estimate(candidate);
+            for(int i=0;i<candidate.length();i++) {
+                JSONObject entry=candidate.getJSONObject(i); JSONArray files=entry.optJSONArray("_attachments");
+                if(files==null) continue;
+                int extra=inline.project(files,entry.getLong("_attachment_message"),budget-used-cost-(first>1?noticeCost:0));
+                entry.remove("_attachment_message"); entry.put("_attachment_cost",extra); cost+=extra;
+            }
             if(used+cost>budget) break;
             used+=cost; first--;
         }
         if(first==turns.size() && !turns.isEmpty()) throw new IllegalArgumentException("The last message exceeds the context window. Increase the budget in settings.");
         JSONArray result=new JSONArray();
         if(first>0) {
-            JSONObject notice=message("user","[Context budget omitted older turns, not summarized. Original history remains local. Do not assume missing decisions or action outcomes; verify them before modifying or paid actions.]");
-            int cost=estimate(notice);
+            int cost=noticeCost;
             while(first<turns.size() && used+cost>budget) used-=estimate(turns.get(first++));
             if(first==turns.size()) throw new IllegalArgumentException("The last message and omission notice exceed the context window. Increase context.");
             result.put(notice);
@@ -127,12 +151,16 @@ final class ContextBudget {
         for(int i=first;i<turns.size();i++) append(result,turns.get(i));
         return result;
     }
-    static void materializeAttachments(JSONArray input) throws Exception {
+    static Attachments.Links materializeAttachments(JSONArray input,JSONObject model) throws Exception {
+        Attachments.Links links=new Attachments.Links(OpenAiClient.acceptsImages(model));
         for(int i=0;i<input.length();i++) {
             JSONObject entry=input.getJSONObject(i); JSONArray files=entry.optJSONArray("_attachments");
             entry.remove("_attachments"); entry.remove("_attachment_cost");
-            if(files!=null) Attachments.append(entry.getJSONArray("content"),files);
+            if(files==null) continue;
+            if(!OpenAiClient.acceptsAudio(model) && Attachments.voice(files)!=null) throw new IllegalArgumentException(Language.text(R.string.voice_unsupported));
+            Attachments.append(entry.getJSONArray("content"),files,links);
         }
+        return links;
     }
     static void append(JSONArray target,JSONArray source) throws Exception { for(int i=0;i<source.length();i++) target.put(source.get(i)); }
     static final String CHECKPOINT="_context_window", CHECKPOINT_MODEL="_context_model";

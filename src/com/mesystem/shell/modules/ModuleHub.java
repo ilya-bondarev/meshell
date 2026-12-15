@@ -13,7 +13,6 @@ final class ModuleHub {
     private final ModuleStore store;
     private final ModuleDefinition definitions;
     final SecretVault vault;
-    final ShellBroker shell;
     final TelemetryModule telemetry;
     final GitHubModule github;
     final Marketplace market;
@@ -23,7 +22,7 @@ final class ModuleHub {
     private final java.util.LinkedHashMap<String,JSONObject> jobs=new java.util.LinkedHashMap<>();
     final SharedPreferences prefs;
     /** id, title, description, icon, permissions. Built-in permissions use the module vocabulary plus Android's overlay. */
-    private String[][] builtins() { return new String[][]{
+    String[][] builtins() { return new String[][]{
         {MathModule.ID,Language.text(R.string.math_title),Language.text(R.string.math_description),"26",""},
         {"notes",Language.text(R.string.notes),Language.text(R.string.local_text_notes),"28",""},
         {"device",Language.text(R.string.device),Language.text(R.string.cpu_memory_and_sensors),"24",""},
@@ -32,10 +31,10 @@ final class ModuleHub {
     }; }
     ModuleHub(Context context) {
         this.context=context; definitions=new ModuleDefinition(context.getResources());
-        store=new ModuleStore(context); vault=((MeShellApp)context).vault(); shell=new ShellBroker(context);
+        store=new ModuleStore(context); vault=((MeShellApp)context).vault();
         prefs=context.getSharedPreferences("modules",Context.MODE_PRIVATE);
         mathematics=new MathModule(context);
-        telemetry=new TelemetryModule(context,shell); github=new GitHubModule(context,shell,vault); market=new Marketplace(context,this);
+        telemetry=new TelemetryModule(context); github=new GitHubModule(context,vault); market=new Marketplace(context,this);
     }
     JSONArray extensions() throws Exception { return store.extensions(); }
     JSONArray notes() throws Exception { return store.notes(); }
@@ -170,12 +169,13 @@ final class ModuleHub {
                     JSONObject definition=actions.getJSONObject(n); if(!action.equals(definition.getString("id"))) continue;
                     List<String> missing=missing(list.getJSONObject(i),store.meta(id));
                     if(!missing.isEmpty()) throw new IllegalStateException(Language.text(R.string.module_needs_consent)+String.join(", ",missing));
+                    ShellBroker shell=new ShellBroker(context);
                     JSONArray packages=list.getJSONObject(i).optJSONArray("packages");
-                    if(packages!=null && packages.length()>0) { List<String> names=new ArrayList<>(); for(int k=0;k<packages.length();k++) names.add(packages.getString(k)); new Packages(context).ensure(names,cancel); }
+                    if(packages!=null && packages.length()>0) { List<String> names=new ArrayList<>(); for(int k=0;k<packages.length();k++) names.add(packages.getString(k)); new Packages(context,shell).ensure(names,cancel); }
                     Map<String,String> env=new HashMap<>(); JSONObject names=definition.optJSONObject("env_secrets");
                     if(names!=null) { java.util.Iterator<String> keys=names.keys(); while(keys.hasNext()) { String key=keys.next(); Object value=vault.get(names.getString(key));
                         if(!(value instanceof String)) throw new IllegalArgumentException(Language.text(R.string.environment_variable_requires_a_string_secret)); env.put(key,(String)value); } }
-                    result=shell.run(definition.getString("command"),definition.optString("cwd",ShellBroker.HOME),args.optString("stdin","").getBytes(java.nio.charset.StandardCharsets.UTF_8),env,
+                    result=shell.run(definition.getString("command"),definition.optString("cwd",shell.paths.home),args.optString("stdin","").getBytes(java.nio.charset.StandardCharsets.UTF_8),env,
                         Math.max(1000,Math.min(900000,definition.optInt("timeout_ms",30000))),cancel).json();
                     return new JSONObject(vault.redact(result.toString()));
                 }

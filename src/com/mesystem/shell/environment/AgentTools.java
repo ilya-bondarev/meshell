@@ -14,27 +14,32 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class AgentTools {
-    final ShellBroker shell;
     final SecretVault vault;
     private final DeviceTools devices;
     private final Context context;
     AgentTools(Context context) {
-        this.context=context; vault=((MeShellApp)context.getApplicationContext()).vault(); shell=new ShellBroker(context);
+        this.context=context; vault=((MeShellApp)context.getApplicationContext()).vault();
         devices=new DeviceTools(context);
     }
-    static final String INSTRUCTIONS="MeShell tool environment reference. "+
+    String instructions() {
+        ShellPaths paths=new ShellBroker(context).paths;
+        return "MeShell tool environment reference. "+
         "environment_info reports the installed app version, permissions, paths, available compilers, connected devices and self-update status. "+
-        "run_shell executes Android sh locally on the phone as uid 2000 (ADB shell), not root or a desktop computer. Each call has its own cwd; the user terminal has a separate PTY. Results include output, exit_code and timeout status. "+
-        "MeShell source: /data/local/tmp/meshell/home/source. HOME: /data/local/tmp/meshell/home. Shared files: /sdcard/MeShell. Tool availability is reported by the environment tools. "+
+        "run_shell executes Android sh locally on the phone "+(paths.adb?"as ADB shell":"in the private MeShell Terminal Android app sandbox, NOT ADB shell")+", not a desktop computer. Each call has its own cwd; the user terminal has a separate PTY. Results include output, exit_code and timeout status. "+
+        "HOME: "+paths.home+". Workspace: "+paths.workspace+". "+
+        "For downloadable files created in the workspace, give a Markdown link to that absolute path, encoding spaces as %20. Never invent sandbox URLs. "+
+        (paths.adb?"MeShell source: "+paths.source+". ":"Files are private to the terminal. No system control, access to /sdcard in general, or MeShell host data. The terminal component needs one user-confirmed install in Settings. ")+
         "read_file reads UTF-8 line ranges; write_file atomically replaces a text file; replace_text replaces exactly one matching fragment; list_dir lists a directory. "+
         "Tool outputs in context can be excerpts. read_tool_result reads original saved output or arguments by message_id and action_index in this chat, without executing anything; omit action_index to list recent saved actions. Re-read needed evidence rather than re-run modifying or paid tools. "+
-        "device_ui returns the Android UI tree and coordinates; device_screenshot returns a screenshot. Android input/am/cmd commands are available through run_shell. usb_devices reports attached USB devices and permissions; usb_transfer performs control or bulk transfers. "+
+        (paths.adb?"device_ui returns the Android UI tree and coordinates; device_screenshot returns a screenshot. Android input/am/cmd commands are available through run_shell. ":"")+
+        "usb_devices reports attached USB devices and permissions; usb_transfer performs control or bulk transfers. "+
         "vault_list returns secret aliases and types, not values. env_secrets maps CLI environment variable names to vault aliases. Secret generation and file import keep secret values in the vault. "+
         "module_list lists modules, actions and parameters; module_run executes an enabled action. module_install and module_manage configure modules. module_catalog searches the community catalogue; the user installs from Modules → Catalogue. "+
         "Chats have separate histories and cancellation, but share the phone, files and accounts. Tool calls are ordered; a sequence of calls is not a transaction. "+
-        "packages_install installs or updates Termux packages (Codex CLI, git, curl, ssh and zip by default; build_tools adds clang, Java and aapt2) into /data/local/tmp/meshell/toolusr, which is on PATH for run_shell and the terminal. "+
-        "build_self builds a signed APK; install_self starts a separate updater and restarts the app. environment_info reports the update result. Build and installation are unavailable while other tasks are active. "+
+        "packages_install installs or updates Termux packages (Codex CLI, git, curl, ssh and zip by default; build_tools adds clang, Java and aapt2) into "+paths.tools+", which is on PATH for run_shell and the terminal. "+
+        (paths.adb?"build_self builds a signed APK; install_self starts a separate updater and restarts the app. environment_info reports the update result. Build and installation are unavailable while other tasks are active. ":"")+
         "Agent tasks run only during an active request, are displayed in a notification and can be stopped. Ordinary process death never resumes work. Only an explicitly requested planned restart can hand off one new request to the same chat.";
+    }
 
     static JSONObject field(String type,String description) throws Exception { return new JSONObject().put("type",type).put("description",description); }
     static void tool(JSONArray tools,String name,String description,JSONObject properties,String... required) throws Exception {
@@ -43,6 +48,7 @@ final class AgentTools {
             .put("parameters",new JSONObject().put("type","object").put("properties",properties).put("required",needed).put("additionalProperties",false)));
     }
     JSONArray schema() throws Exception {
+        boolean adb=LocalTerminal.adb(context);
         JSONArray tools=new JSONArray();
         tool(tools,"environment_info","Version, permissions, paths, compilers, devices and self-update result.",new JSONObject());
         tool(tools,"run_shell","Run Android sh on the phone. Returns output, exit_code and timeout; separate from the user PTY.",new JSONObject()
@@ -62,8 +68,8 @@ final class AgentTools {
         tool(tools,"replace_text","Replace exactly one matching fragment. Ambiguous matches fail.",new JSONObject()
             .put("path",field("string","Absolute path")) .put("old",field("string","Exact old fragment")) .put("new",field("string","New fragment")),"path","old","new");
         tool(tools,"list_dir","List a phone directory.",new JSONObject().put("path",field("string","Absolute path")),"path");
-        tool(tools,"device_ui","Android UI tree with coordinates. An idle error is not a current snapshot.",new JSONObject());
-        tool(tools,"device_screenshot","Phone screenshot for visual analysis.",new JSONObject());
+        if(adb) tool(tools,"device_ui","Android UI tree with coordinates. An idle error is not a current snapshot.",new JSONObject());
+        if(adb) tool(tools,"device_screenshot","Phone screenshot for visual analysis.",new JSONObject());
         tool(tools,"usb_devices","Connected USB devices, interfaces and permissions.",new JSONObject());
         tool(tools,"usb_transfer","USB control/bulk transfer. Android asks permission for the device.",new JSONObject()
             .put("device",field("string","Device name from usb_devices")) .put("kind",field("string","control or bulk"))
@@ -81,9 +87,9 @@ final class AgentTools {
             .put("names",new JSONObject().put("type","array").put("items",new JSONObject().put("type","string")).put("description","Termux package names; default codex git curl openssh zip unzip"))
             .put("build_tools",field("boolean","Also clang, lld, make, openjdk-21, aapt2, aapt"))
             .put("upgrade",field("boolean","Also update every installed package")));
-        tool(tools,"build_self","Build a signed MeShell APK from phone sources.",new JSONObject());
-        tool(tools,"restart_self","Restart MeShell, optionally rebuild and install first. Use only at user request, as the last and only tool call of a step. Return to this chat. Set continue_chat only when the user explicitly wants one new inference after restart. Never retry a scheduled restart.",new JSONObject().put("rebuild",field("boolean","Build, verify and install first (default false)")).put("continue_chat",field("boolean","Continue this unfinished answer once if the journal is settled (default false)")));
-        tool(tools,"install_self","Install the built APK. App restarts; check environment_info afterwards.",new JSONObject());
+        if(adb) tool(tools,"build_self","Build a signed MeShell APK from phone sources.",new JSONObject());
+        if(adb) tool(tools,"restart_self","Restart MeShell, optionally rebuild and install first. Use only at user request, as the last and only tool call of a step. Return to this chat. Set continue_chat only when the user explicitly wants one new inference after restart. Never retry a scheduled restart.",new JSONObject().put("rebuild",field("boolean","Build, verify and install first (default false)")).put("continue_chat",field("boolean","Continue this unfinished answer once if the journal is settled (default false)")));
+        if(adb) tool(tools,"install_self","Install the built APK. App restarts; check environment_info afterwards.",new JSONObject());
         tool(tools,"module_list","List modules, states and actions. Use module_run for notes, device sensors, the floating mascot, GitHub and custom modules.",new JSONObject());
         tool(tools,"module_run","Run an enabled module action. Call module_list first for actions and parameters.",new JSONObject()
             .put("module",field("string","Module ID")) .put("action",field("string","Action"))
@@ -105,6 +111,7 @@ final class AgentTools {
         return write(path,content,null,cancel);
     }
     private JSONObject write(String path,String content,String expected,OpenAiClient.Cancel cancel) throws Exception {
+        ShellBroker shell=new ShellBroker(context);
         String parent=path.substring(0,path.lastIndexOf('/')); if(parent.isEmpty()) parent="/";
         String dir=parent+"/.meshell-"+UUID.randomUUID();
         Map<String,byte[]> files=new HashMap<>();
@@ -112,20 +119,25 @@ final class AgentTools {
         if(expected!=null) files.put("expected",expected.getBytes(StandardCharsets.UTF_8));
         String cmd="umask 077; mkdir -p "+ShellBroker.quote(parent)+" && mkdir "+ShellBroker.quote(dir)+" || exit 1; " +
             "trap "+ShellBroker.quote("rm -rf -- "+ShellBroker.quote(dir))+" EXIT; tar -xf - -C "+ShellBroker.quote(dir)+" || exit 1; " +
-            "exec 9>"+ShellBroker.quote(ShellBroker.HOME+"/file-write.lock")+"; flock -x 9 9>&9 || exit 1; "+
+            "exec 9>"+ShellBroker.quote(shell.paths.home+"/file-write.lock")+"; flock -x 9 9>&9 || exit 1; "+
             (expected==null?"":"cmp -s -- "+ShellBroker.quote(dir+"/expected")+" "+ShellBroker.quote(path)+" || { echo 'File changed; replacement refused'; exit 3; }; ")+
             "mv -f -- "+ShellBroker.quote(dir+"/next")+" "+ShellBroker.quote(path);
-        return shell.run(cmd,ShellBroker.HOME,ShellBroker.tar(files),null,30000,cancel).json().put("path",path);
+        return shell.run(cmd,shell.paths.home,ShellBroker.tar(files),null,30000,cancel).json().put("path",path);
     }
     JSONObject scheduleRestart(boolean install,String nonce,OpenAiClient.Cancel cancel) throws Exception {
-        String script=ShellBroker.SOURCE+"/device/install_self.sh";
-        String checks="test -r "+script+" || exit 2; "+(install?"test -s "+ShellBroker.HOME+"/build/MeShell.apk || exit 2; ":"");
+        ShellBroker shell=new ShellBroker(context);
+        requireAdb();
+        String script=shell.paths.source+"/device/install_self.sh";
+        String checks="test -r "+script+" || exit 2; "+(install?"test -s "+shell.paths.home+"/build/MeShell.apk || exit 2; ":"");
         String args=(install?" --install ":" --restart-only ")+ShellBroker.quote(nonce);
-        ShellBroker.Result result=shell.run(checks+"setsid sh "+script+args+" </dev/null >"+ShellBroker.HOME+"/update-result.txt 2>&1 &",5000,cancel);
+        ShellBroker.Result result=shell.run(checks+"setsid sh "+script+args+" </dev/null >"+shell.paths.home+"/update-result.txt 2>&1 &",5000,cancel);
         return result.json().put("scheduled",result.exitCode==0).put("state",result.exitCode==0?"Scheduled. Check update-result.txt after relaunch; do not repeat.":"Not scheduled: missing script or APK");
     }
+    void requireAdb() {
+        if(!LocalTerminal.adb(context)) throw new IllegalStateException(Language.text(R.string.adb_only));
+    }
     JSONObject execute(String name,JSONObject args,OpenAiClient.Cancel cancel) throws Exception {
-        cancel.check(); JSONObject value;
+        cancel.check(); JSONObject value; ShellBroker shell=new ShellBroker(context);
         switch(name) {
             case "environment_info":
                 value=new JSONObject().put("app_version",context.getPackageManager().getPackageInfo(context.getPackageName(),0).versionName)
@@ -137,15 +149,18 @@ final class AgentTools {
                     .put("model_catalog_updated",context.getSharedPreferences("chat-ui",Context.MODE_PRIVATE).getLong("model-catalog-updated",0))
                     .put("model_catalog_error",context.getSharedPreferences("chat-ui",Context.MODE_PRIVATE).getString("model-catalog-error",""))
                     .put("sol_migration_complete",context.getSharedPreferences("chat-ui",Context.MODE_PRIVATE).getBoolean("sol-migration-complete",false))
-                    .put("source",ShellBroker.SOURCE).put("home",ShellBroker.HOME).put("shared","/sdcard/MeShell")
-                    .put("usb",devices.usbDevices()).put("credentials",vault.list())
-                    .put("probe",shell.run("id; getenforce; command -v codex git curl clang javac java adb; test ! -f "+ShellBroker.HOME+"/update-result.txt || cat "+ShellBroker.HOME+"/update-result.txt",10000,cancel).json());
+                    .put("backend",shell.paths.adb?"adb":"local").put("source",shell.paths.adb?shell.paths.source:JSONObject.NULL)
+                    .put("home",shell.paths.home).put("prefix",shell.paths.tools).put("workspace",shell.paths.workspace)
+                    .put("shared",shell.paths.adb?shell.paths.workspace:JSONObject.NULL)
+                    .put("usb",devices.usbDevices()).put("credentials",vault.list());
+                try { value.put("probe",shell.run("id; getenforce; command -v codex git curl clang javac java adb; test ! -f "+shell.paths.home+"/update-result.txt || cat "+shell.paths.home+"/update-result.txt",10000,cancel).json()); }
+                catch(Exception e) { cancel.check(); value.put("probe_error",Packages.message(e)); }
                 break;
             case "run_shell": {
                 Map<String,String> env=new HashMap<>(); JSONObject names=args.optJSONObject("env_secrets");
                 if(names!=null) { Iterator<String> vars=names.keys(); while(vars.hasNext()) { String key=vars.next(); Object secret=vault.get(names.getString(key));
                     if(!(secret instanceof String)) throw new IllegalArgumentException("ENV requires a string secret"); env.put(key,(String)secret); } }
-                value=shell.run(args.getString("command"),args.optString("cwd",ShellBroker.HOME),args.optString("stdin","").getBytes(StandardCharsets.UTF_8),env,args.optInt("timeout_ms",120000),cancel).json(); break;
+                value=shell.run(args.getString("command"),args.optString("cwd",shell.paths.home),args.optString("stdin","").getBytes(StandardCharsets.UTF_8),env,args.optInt("timeout_ms",120000),cancel).json(); break;
             }
             case "read_file": {
                 int start=Math.max(1,args.optInt("start_line",1)),count=Math.max(1,Math.min(1000,args.optInt("line_count",250)));
@@ -161,11 +176,13 @@ final class AgentTools {
                 value=write(path,result.output.substring(0,at)+args.getString("new")+result.output.substring(at+old.length()),result.output,cancel); break;
             }
             case "device_ui": {
-                String file=ShellBroker.HOME+"/tmp/ui-"+UUID.randomUUID()+".xml";
+                requireAdb();
+                String file=shell.paths.home+"/tmp/ui-"+UUID.randomUUID()+".xml";
                 value=shell.run("uiautomator dump "+ShellBroker.quote(file)+"; test -f "+ShellBroker.quote(file)+" && cat "+ShellBroker.quote(file)+"; result=$?; rm -f "+ShellBroker.quote(file)+"; exit $result",20000,cancel).json(); break;
             }
             case "device_screenshot": {
-                String file=ShellBroker.HOME+"/tmp/screen-"+UUID.randomUUID()+".png";
+                requireAdb();
+                String file=shell.paths.home+"/tmp/screen-"+UUID.randomUUID()+".png";
                 ShellBroker.Result result=shell.run("screencap -p "+ShellBroker.quote(file)+" && CLASSPATH="+ShellBroker.quote(context.getApplicationInfo().sourceDir)+
                     " app_process /system/bin com.mesystem.shell.ScreenCapture "+ShellBroker.quote(file)+"; result=$?; rm -f "+ShellBroker.quote(file)+"; exit $result",30000,cancel);
                 java.util.regex.Matcher image=java.util.regex.Pattern.compile("MESHELL_IMAGE:([A-Za-z0-9+/=]+)").matcher(result.output);
@@ -188,12 +205,13 @@ final class AgentTools {
                 value=new JSONObject().put("saved",args.getString("name")).put("kind",kind); break;
             }
             case "build_self": {
+                requireAdb();
                 JSONObject signing=vault.object("meshell-signing"); Map<String,byte[]> files=new HashMap<>();
                 files.put("signing.p12",android.util.Base64.decode(signing.getString("keystore"),android.util.Base64.DEFAULT));
-                String dir=ShellBroker.HOME+"/tmp/sign-"+UUID.randomUUID(); Map<String,String> env=new HashMap<>(); env.put("MESHELL_KEY_PASSWORD",signing.getString("password"));
+                String dir=shell.paths.home+"/tmp/sign-"+UUID.randomUUID(); Map<String,String> env=new HashMap<>(); env.put("MESHELL_KEY_PASSWORD",signing.getString("password"));
                 env.put("MESHELL_KEY_ALIAS",signing.optString("alias","meshell"));
                 try { value=shell.run("umask 077; mkdir -p "+ShellBroker.quote(dir)+"; trap 'rm -rf -- "+dir+"' EXIT HUP INT TERM; tar -xf - -C "+ShellBroker.quote(dir)+
-                    " && sh "+ShellBroker.SOURCE+"/device/build_phone.sh "+ShellBroker.quote(dir+"/signing.p12"),ShellBroker.SOURCE,ShellBroker.tar(files),env,900000,cancel).json(); }
+                    " && sh "+shell.paths.source+"/device/build_phone.sh "+ShellBroker.quote(dir+"/signing.p12"),shell.paths.source,ShellBroker.tar(files),env,900000,cancel).json(); }
                 finally { try { shell.run("rm -rf -- "+ShellBroker.quote(dir),5000,new OpenAiClient.Cancel()); } catch(Exception ignored) { } }
                 break;
             }
@@ -203,7 +221,7 @@ final class AgentTools {
                 if(list!=null && list.length()>0) for(int i=0;i<list.length();i++) names.add(list.getString(i));
                 else names.addAll(Arrays.asList(Packages.CORE));
                 if(args.optBoolean("build_tools")) names.addAll(Arrays.asList(Packages.BUILD));
-                value=new Packages(context).install(names,args.optBoolean("upgrade"),text -> { },cancel); break;
+                value=new Packages(context,shell).install(names,args.optBoolean("upgrade"),text -> { },cancel); break;
             }
             case "module_list": value=new JSONObject().put("modules",((MeShellApp)context.getApplicationContext()).modules().list()); break;
             case "module_run": value=((MeShellApp)context.getApplicationContext()).modules().execute(args.getString("module"),args.getString("action"),args.optJSONObject("arguments")==null?new JSONObject():args.getJSONObject("arguments"),cancel); break;
@@ -218,6 +236,8 @@ final class AgentTools {
             default: throw new IllegalArgumentException("Unknown tool: "+name);
         }
         if(value.has("_image")) return value;
-        return new JSONObject(vault.redact(value.toString()).replace(BootstrapProvider.token(context),"[BROKER TOKEN REDACTED]"));
+        String redacted=vault.redact(value.toString());
+        String token=context.getSharedPreferences("broker",Context.MODE_PRIVATE).getString("token","");
+        return new JSONObject(token.isEmpty()?redacted:redacted.replace(token,"[BROKER TOKEN REDACTED]"));
     }
 }

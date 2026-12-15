@@ -64,11 +64,13 @@ final class CompactContext {
         if(!m.error.isEmpty()) text+="\n[Error]\n"+m.error;
         if(!"[]".equals(m.actions)) text+="\n[Executed tools; excerpts, originals kept in history]\n"+ActionLog.context(m.actions);
         if(!"[]".equals(m.attachments)) {
-            JSONArray files=new JSONArray(m.attachments);
+            JSONArray files=new JSONArray(m.attachments); StringBuilder list=new StringBuilder(text);
             for(int i=0;i<files.length();i++) {
                 JSONObject item=files.getJSONObject(i);
-                text+="\n[Attachment: "+item.optString("name")+", type "+item.optString("kind")+"; original kept in history, contents not inspected here]";
+                list.append("\n[Attachment: ").append(item.optString("name")).append(", type ").append(item.optString("kind"))
+                    .append("; original kept in history, contents not inspected here]");
             }
+            text=list.toString();
         }
         return ContextBudget.message(m.role,text);
     }

@@ -16,7 +16,9 @@ import java.util.regex.Pattern;
 /** Inline Markdown presentation shared by prose, headings and table cells. */
 final class MarkdownInline {
     private static final Pattern WEB_URL=Pattern.compile("(?i:https?://)[^\\s<>`]+");
-    private static final Pattern INLINE=Pattern.compile("\\*\\*(.+?)\\*\\*|__([^_]+)__|(?<!`)(`+)(?!`)([^\\n]+?)(?<!`)\\3(?!`)|~~(.+?)~~|\\[([^]\\n]+)]\\(|(?<!\\*)\\*([^*\\n]+)\\*|<("+WEB_URL.pattern()+")>|(?<![\\w@])("+WEB_URL.pattern()+")|\\\\([\\\\`*{}_\\[\\]()~])");
+    private static final Pattern LOCAL=Pattern.compile("(?:sandbox:/|file:///|meshell://attachment/|/sdcard/MeShell/|/storage/emulated/0/MeShell/|/data/user/[0-9]+/me\\.sh\\.term/home/projects/)[^\\s<>`]+" );
+    private static final Pattern TARGET=Pattern.compile("(?:"+WEB_URL.pattern()+"|"+LOCAL.pattern()+")");
+    private static final Pattern INLINE=Pattern.compile("\\*\\*(.+?)\\*\\*|__([^_]+)__|(?<!`)(`+)(?!`)([^\\n]+?)(?<!`)\\3(?!`)|~~(.+?)~~|\\[([^]\\n]+)]\\(|(?<!\\*)\\*([^*\\n]+)\\*|<("+TARGET.pattern()+")>|(?<![\\w@/])("+TARGET.pattern()+")|\\\\([\\\\`*{}_\\[\\]()~])");
     private static final int MAX_NESTING=16;
 
     static CharSequence render(String source,boolean streaming) {
@@ -46,7 +48,8 @@ final class MarkdownInline {
             } else if(m.group(6)!=null) {
                 int end=linkEnd(source,next);
                 String url=source.substring(next,end<0?source.length():end);
-                if(links && WEB_URL.matcher(url).matches()) {
+                if(url.indexOf(' ')>=0) url=url.replace(" ","%20");
+                if(links && TARGET.matcher(url).matches()) {
                     // A partial destination is display-only until its closing parenthesis arrives.
                     if(end>=0 || streaming) result.append(render(m.group(6),false,false,depth+1));
                     else result.append(source,m.start(),source.length());
@@ -57,7 +60,7 @@ final class MarkdownInline {
             } else if(m.group(8)!=null || m.group(9)!=null) {
                 String url=m.group(8)!=null?m.group(8):m.group(9);
                 int end=m.group(8)!=null?url.length():bareEnd(url);
-                if(links && WEB_URL.matcher(url.substring(0,end)).matches()) {
+                if(links && TARGET.matcher(url.substring(0,end)).matches()) {
                     result.append(url,0,end); link(result,start,url.substring(0,end));
                     result.append(url,end,url.length());
                 } else result.append(m.group());
@@ -75,12 +78,38 @@ final class MarkdownInline {
         result.append(source,from,source.length()); return result;
     }
     private static void link(SpannableStringBuilder result,int start,String url) {
-        if(result.length()>start) result.setSpan(new URLSpan(url),start,result.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if(result.length()>start) result.setSpan(LOCAL.matcher(url).matches()?new FileLinkSpan(url):new URLSpan(url),start,result.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+    interface Image { void add(int start,int end,String title,String url); }
+    // Emit complete inline image destinations only; keep literal and escaped code on the normal span path.
+    static void images(String source,Image out) {
+        if(source.indexOf("![")<0) return;
+        int code=0;
+        for(int i=0;i+1<source.length();i++) {
+            char ch=source.charAt(i);
+            if(ch=='\\' && code==0) { i++; continue; }
+            if(ch=='`') {
+                int end=i+1; while(end<source.length() && source.charAt(end)=='`') end++;
+                if(code==0) code=end-i; else if(code==end-i) code=0;
+                i=end-1; continue;
+            }
+            if(code!=0 || ch!='!' || source.charAt(i+1)!='[') continue;
+            int label=i+2;
+            while(label<source.length() && source.charAt(label)!=']' && source.charAt(label)!='[' && source.charAt(label)!='\n') label++;
+            if(!source.startsWith("](",label)) continue;
+            int start=label+2,end=linkEnd(source,start);
+            if(end<0) continue;
+            String url=source.substring(start,end);
+            if(MediaFetch.host(url)!=null) out.add(i,end+1,source.substring(i+2,label),url);
+            i=end;
+        }
     }
     private static int linkEnd(String source,int start) {
         int nesting=0;
+        boolean local=LOCAL.matcher(source).region(start,source.length()).lookingAt();
         for(int i=start;i<source.length();i++) {
             char ch=source.charAt(i);
+            if(ch==' ' && local) continue;
             if(Character.isWhitespace(ch) || ch=='<' || ch=='>') return -1;
             if(ch=='(') nesting++;
             else if(ch==')') { if(nesting==0) return i; nesting--; }

@@ -11,6 +11,8 @@ final class RetryPolicy {
         return last.id==message && "assistant".equals(last.role) && !"streaming".equals(last.state);
     }
     static boolean hasActions(ChatStore.Message message) {
+        // A delivered media file is an output of its own. Do not orphan or silently regenerate it.
+        if("assistant".equals(message.role) && !"[]".equals(message.attachments)) return true;
         try {
             if(new JSONArray(message.actions).length()>0) return true;
             JSONArray wire=new JSONArray(message.wire);

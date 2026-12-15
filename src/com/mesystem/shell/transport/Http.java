@@ -1,5 +1,6 @@
 package com.mesystem.shell;
 
+import android.net.Network;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,7 +11,11 @@ import javax.net.ssl.HttpsURLConnection;
 final class Http {
     private Http() { }
     static HttpsURLConnection open(String url,String agent,OpenAiClient.Cancel cancel) throws IOException {
-        HttpsURLConnection connection=(HttpsURLConnection)new URL(url).openConnection();
+        return open(url,agent,cancel,null);
+    }
+    static HttpsURLConnection open(String url,String agent,OpenAiClient.Cancel cancel,Network via) throws IOException {
+        URL target=new URL(url);
+        HttpsURLConnection connection=(HttpsURLConnection)(via==null?target.openConnection():via.openConnection(target));
         connection.setConnectTimeout(20000); connection.setReadTimeout(60000);
         connection.setRequestProperty("User-Agent",agent); cancel.attach(connection);
         int code=connection.getResponseCode();
@@ -18,7 +23,10 @@ final class Http {
         return connection;
     }
     static byte[] get(String url,String agent,int limit,OpenAiClient.Cancel cancel) throws IOException {
-        HttpsURLConnection connection=open(url,agent,cancel);
+        return get(url,agent,limit,cancel,null);
+    }
+    static byte[] get(String url,String agent,int limit,OpenAiClient.Cancel cancel,Network via) throws IOException {
+        HttpsURLConnection connection=open(url,agent,cancel,via);
         try(InputStream in=connection.getInputStream()) {
             ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] buffer=new byte[65536]; int n;
             while((n=in.read(buffer))>0) { cancel.check(); out.write(buffer,0,n); if(out.size()>limit) throw new IOException(Language.text(R.string.response_too_large)+url); }
